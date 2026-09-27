@@ -13,16 +13,16 @@
 //      (no `user-scalable=no`, no `maximum-scale` below 2).
 //   3. WCAG 2.4.2 — Page Titled: non-empty <title>.
 //   4. WCAG 1.1.1 — Non-text Content: <canvas> has accessible name.
-//   5. WCAG 1.1.1 / 2.1.1 — Persistent semantic fallback/help text
-//      describes canvas controls and exposes a direct game link.
+//   5. WCAG 1.1.1 / 2.1.1 — Persistent semantic fallback/help text,
+//      visible door disclosure, and recoverable boot/runtime failure paths.
 //   6. WCAG 4.1.3 — Status Messages: live door proximity is surfaced
 //      through the existing polite status region.
 //   7. WCAG 4.1.2 — Name, Role, Value: every interactive element
 //      (link, button, input) has an accessible name.
 //   8. WCAG 2.5.3 — Label in Name: aria-labelled controls include their
 //      visible text so speech-input users can target them.
-//   9. WCAG 2.1.1 — Keyboard: direct-play link reachable + activatable
-//      from the keyboard.
+//   9. WCAG 2.1.1 — Keyboard: controls, door disclosure, and canonical
+//      links are reachable in visual order, with Escape restoring focus.
 //   10. WCAG 2.4.7 — Focus Visible: focused link shows an outline (not
 //      `outline: none` without an alternate visible style).
 //   11. WCAG 1.4.3 — Contrast (Minimum): every (fg, bg) pair the eye
@@ -30,8 +30,8 @@
 //      Pairs declared inline — keep this in sync with the palette in
 //      src/render/canvas-room.ts and the noscript style in index.html.
 //   12. Font load — self-hosted Old Standard TT italic woff2 is present
-//      after font-display:swap settles; verifies the preload + @font-face
-//      pipeline without a visual regression diff.
+//      after font-display:swap settles; verifies the @font-face pipeline
+//      and the equation's exact style without a visual regression diff.
 //   13. Runtime errors — any unhandled page error during the walk is
 //      itself a user-facing defect; captured via page.on('pageerror').
 //
@@ -42,7 +42,7 @@
 // Or via the run-a11y-gate.mjs harness which builds + previews + runs
 // + tears down — the form haggis-eval's `a11y` gate shells out to.
 
-import { launchBrowser } from './browser-factory.mjs';
+import { launchBrowser, SMOKE_BOOT_TIMEOUT_MS } from './browser-factory.mjs';
 
 const URL_BASE = process.env.SCREENSHOT_URL ?? 'http://localhost:4173/';
 
@@ -133,17 +133,8 @@ function contrastRatio(fgHex, bgHex) {
 
 // Foreground / background pairs the visitor actually reads as text.
 // Keep in sync with src/render/canvas-room.ts PX + PALETTE tokens and
-// the noscript inline style in index.html. The plate pair composites
-// the translucent plate over the worst-case void backdrop before
-// computing the ratio — matches what an a11y auditor would measure
-// with a colour picker on a frame.
+// the noscript inline style in index.html.
 const TEXT_PAIRS = [
-  {
-    label: 'prompt text on prompt plate (over void)',
-    fg: '#f0e6c8',
-    bg: 'rgba(26, 14, 8, 0.92)',
-    bgUnder: '#1a0e08',
-  },
   {
     label: 'sign label (bone) on sign wood',
     fg: '#f0e6c8',
@@ -160,24 +151,18 @@ const TEXT_PAIRS = [
     bg: '#1a0e08',
   },
   {
-    label:
-      'cairn-stone text on ink-deep backdrop (scene-brand + scene-direct + scene-music resting)',
+    label: 'cairn-stone text on ink-deep backdrop (scene-brand + sound controls)',
     fg: '#b8a878',
     bg: '#1a0e08',
   },
   {
-    label: 'scene-direct link (focus neeps-orange) on backdrop',
+    label: 'door link (focus neeps-orange) on backdrop',
     fg: '#e4a020',
     bg: '#1a0e08',
   },
   {
     label: 'fallback panel text on ink-deep backdrop',
     fg: '#f0e6c8',
-    bg: '#1a0e08',
-  },
-  {
-    label: 'fallback panel link on ink-deep backdrop',
-    fg: '#e4a020',
     bg: '#1a0e08',
   },
 ];
@@ -190,8 +175,9 @@ try {
   page.on('pageerror', (e) => pageErrors.push(`[ERROR] ${e.message}`));
 
   await page.goto(URL_BASE, { waitUntil: 'networkidle' });
-  // Let the WASM boundary boot + first frame paint.
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => typeof window.__roomSnapshot === 'function', null, {
+    timeout: SMOKE_BOOT_TIMEOUT_MS,
+  });
 
   // 1. <html lang> — BCP-47 shape (e.g. "en", "en-GB").
   const lang = await page.evaluate(() => document.documentElement.lang);
@@ -249,9 +235,9 @@ try {
     );
   }
 
-  // 5. Persistent semantic fallback/help. This is the JS-on counterpart
-  //    to the noscript fallback: readable controls plus a semantic direct
-  //    game link for visitors who cannot or do not want to use canvas controls.
+  // 5. Persistent semantic fallback/help plus the registry-driven door ledger.
+  //    The help describes the canvas while the ledger supplies canonical links
+  //    for visitors who cannot or do not want to use canvas controls.
   const fallbackHelp = await page.evaluate(() => {
     const panel = document.querySelector('.scene-fallback');
     const canvas = document.querySelector('canvas.scene-canvas');
@@ -261,7 +247,7 @@ try {
       .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
       .filter((text) => text.length > 0)
       .join(' ');
-    const link = panel?.querySelector('a[href]');
+    const links = Array.from(document.querySelectorAll('.scene-door-index a[href]'));
     return {
       found: panel !== null,
       hidden: panel?.getAttribute('aria-hidden') === 'true',
@@ -269,8 +255,10 @@ try {
       text: panel?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
       describedBy,
       describedText,
-      linkHref: link?.getAttribute('href') ?? '',
-      linkName: link?.getAttribute('aria-label') ?? link?.textContent?.trim() ?? '',
+      links: links.map((link) => ({
+        href: link.getAttribute('href') ?? '',
+        name: link.getAttribute('aria-label') ?? link.textContent?.trim() ?? '',
+      })),
     };
   });
   const helpText = `${fallbackHelp.text} ${fallbackHelp.describedText}`;
@@ -281,10 +269,9 @@ try {
     /space/i.test(helpText) &&
     /chap a door/i.test(helpText) &&
     /tap a door/i.test(helpText);
-  const hasDirectFallback =
-    // WHS is on-origin since v0.2.1 (ADR-0003 Option B): the direct-play link
-    // resolves to the same-origin /wild/ route, not the old pages.dev host.
-    fallbackHelp.linkHref === '/wild/' && /Wild Haggis Survivors/i.test(fallbackHelp.linkName);
+  const hasCanonicalDoorLink = fallbackHelp.links.some(
+    (link) => link.href === '/wild/' && /Wild Haggis Survivors/i.test(link.name)
+  );
   record(
     '1.1.1',
     'persistent fallback/help instructions',
@@ -296,14 +283,13 @@ try {
   );
   record(
     '2.1.1',
-    'persistent fallback direct game link',
-    hasDirectFallback,
-    `href=${JSON.stringify(fallbackHelp.linkHref)} name=${JSON.stringify(fallbackHelp.linkName)}`
+    'canonical door link',
+    hasCanonicalDoorLink,
+    `links=${JSON.stringify(fallbackHelp.links)}`
   );
 
-  // 6. Live status: the visual canvas prompt is mirrored in the polite
-  //    status region when the haggis reaches a door, so proximity is not
-  //    visual-only. Drive right from the deterministic spawn (world x 340)
+  // 6. Live status is the single runtime prompt owner. Drive right from
+  //    the deterministic spawn (world x 340)
   //    into the WHS door's overlap zone (x≈760–940); do not press interact.
   //    Hold ~1.5s — at PLAYER_SPEED_PER_TICK=10 (retuned in v0.2.1) the
   //    crossing takes far longer than the old 100/tick speed did.
@@ -337,8 +323,8 @@ try {
   });
   const announcesDoor =
     /Wild Haggis Survivors door/i.test(liveDoorStatus.after) &&
-    /Enter, Space, or E/i.test(liveDoorStatus.after) &&
-    /tap the door/i.test(liveDoorStatus.after);
+    /ready/i.test(liveDoorStatus.after) &&
+    /chap or tap to enter/i.test(liveDoorStatus.after);
   record(
     '4.1.3',
     'live door status announcement',
@@ -358,23 +344,35 @@ try {
       const text = el.textContent?.trim() ?? '';
       const title = el.getAttribute('title');
       const alt = el.getAttribute('alt');
+      const ariaPressed = el.getAttribute('aria-pressed') ?? '';
+      const ariaExpanded = el.getAttribute('aria-expanded') ?? '';
       const name = ariaLabel ?? text ?? title ?? alt ?? '';
       return {
         tag,
+        className: el.className ?? '',
         accessibleName: typeof name === 'string' ? name.trim() : '',
         visibleText: text,
         ariaLabel: ariaLabel ?? '',
+        ariaPressed,
+        ariaExpanded,
         hidden: el.hasAttribute('aria-hidden') && el.getAttribute('aria-hidden') === 'true',
+        inert: el.closest('[inert]') !== null,
       };
     });
   });
   for (const el of interactives) {
-    if (el.hidden) continue;
+    if (el.hidden || el.inert) continue;
+    const isPressedToggle = /scene-(?:sfx|music)/.test(el.className);
+    const isDisclosure = /scene-door-toggle/.test(el.className);
+    const stateIsTruthful =
+      (!isPressedToggle || el.ariaPressed === 'true' || el.ariaPressed === 'false') &&
+      (!isDisclosure || el.ariaExpanded === 'true' || el.ariaExpanded === 'false');
     record(
       '4.1.2',
       `${el.tag} accessible name`,
-      el.accessibleName.length > 0,
-      `accessibleName=${JSON.stringify(el.accessibleName)}`
+      el.accessibleName.length > 0 && stateIsTruthful,
+      `accessibleName=${JSON.stringify(el.accessibleName)} ariaPressed=${JSON.stringify(el.ariaPressed)}` +
+        ` ariaExpanded=${JSON.stringify(el.ariaExpanded)}`
     );
     if (el.ariaLabel.length > 0 && el.visibleText.length > 0) {
       const visible = normalizeAccessibleText(el.visibleText);
@@ -388,9 +386,34 @@ try {
     }
   }
 
-  // 9. Launch links keyboard reachable. Tab from body and verify the
-  //    corner direct link receives focus first, then the semantic fallback
-  //    link receives focus second.
+  // 8b. WCAG 2.5.8 target-size floor. The hub is pointer-driven on touch,
+  //     so its persistent HTML controls must not regress to tiny decorative
+  //     labels even when the canvas itself remains the visual hero.
+  const targetSizes = await page.evaluate(() =>
+    ['.scene-sfx', '.scene-music', '.scene-door-toggle', '.scene-door-option[href]'].map(
+      (selector) => {
+        const el = document.querySelector(selector);
+        const rect = el?.getBoundingClientRect();
+        return {
+          selector,
+          width: rect?.width ?? 0,
+          height: rect?.height ?? 0,
+        };
+      }
+    )
+  );
+  for (const target of targetSizes) {
+    record(
+      '2.5.8',
+      `${target.selector} minimum target size`,
+      target.width >= 44 && target.height >= 44,
+      `size=${target.width.toFixed(1)}x${target.height.toFixed(1)}px (need 44x44)`
+    );
+  }
+
+  // 9. Keyboard order mirrors the visible utility order. The native Doors
+  //    disclosure must reveal the ledger before focus enters a canonical link;
+  //    Escape then closes it and restores focus to the disclosure control.
   await page.evaluate(() => document.body.focus());
   await page.keyboard.press('Tab');
   const focusedTag = await page.evaluate(() => {
@@ -403,12 +426,12 @@ try {
         }
       : null;
   });
-  const directReachable =
-    focusedTag !== null && focusedTag.tag === 'a' && /scene-direct/.test(focusedTag.className);
+  const sfxFirst =
+    focusedTag !== null && focusedTag.tag === 'button' && /scene-sfx/.test(focusedTag.className);
   record(
     '2.1.1',
-    'direct-play link reachable via Tab',
-    directReachable,
+    'sound control is first in keyboard order',
+    sfxFirst,
     `focused=${JSON.stringify(focusedTag)}`
   );
   await page.keyboard.press('Tab');
@@ -422,42 +445,356 @@ try {
         }
       : null;
   });
-  const fallbackReachable =
+  const musicSecond =
     secondFocusedTag !== null &&
-    secondFocusedTag.tag === 'a' &&
-    /Wild Haggis Survivors/i.test(secondFocusedTag.accessibleName);
+    secondFocusedTag.tag === 'button' &&
+    /scene-music/.test(secondFocusedTag.className);
   record(
     '2.1.1',
-    'fallback direct link reachable via Tab',
-    fallbackReachable,
+    'music control is second in keyboard order',
+    musicSecond,
     `focused=${JSON.stringify(secondFocusedTag)}`
   );
+  await page.keyboard.press('Tab');
+  const doorDisclosure = await page.evaluate(() => {
+    const el = document.activeElement;
+    const rect = el?.getBoundingClientRect();
+    return {
+      tag: el?.tagName.toLowerCase() ?? '',
+      className: el?.className ?? '',
+      accessibleName: el?.textContent?.trim() ?? '',
+      expanded: el?.getAttribute?.('aria-expanded') ?? '',
+      width: rect?.width ?? 0,
+      height: rect?.height ?? 0,
+      left: rect?.left ?? -1,
+      right: rect?.right ?? -1,
+      viewportWidth: window.innerWidth,
+    };
+  });
+  const disclosureThird =
+    doorDisclosure.tag === 'button' &&
+    /scene-door-toggle/.test(doorDisclosure.className) &&
+    /doors/i.test(doorDisclosure.accessibleName) &&
+    doorDisclosure.expanded === 'false' &&
+    doorDisclosure.width >= 44 &&
+    doorDisclosure.height >= 44 &&
+    doorDisclosure.left >= 0 &&
+    doorDisclosure.right <= doorDisclosure.viewportWidth;
+  record(
+    '2.1.1',
+    'visible door disclosure is third in keyboard order',
+    disclosureThird,
+    `focused=${JSON.stringify(doorDisclosure)}`
+  );
+  // Tab into the still-CLOSED ledger first. The stylesheet reveals it on
+  // :focus-within, so aria-expanded must follow or a screen-reader user is
+  // told the section is collapsed while it is visibly open (WCAG 4.1.2).
+  await page.keyboard.press('Tab');
+  const focusRevealedLedger = await page.evaluate(() => {
+    const focused = document.activeElement;
+    const toggle = document.querySelector('.scene-door-toggle');
+    const ledger = document.querySelector('.scene-door-index');
+    const rect = ledger?.getBoundingClientRect();
+    return {
+      focusedIsDoorLink: /scene-door-option/.test(String(focused?.className ?? '')),
+      expanded: toggle?.getAttribute('aria-expanded') ?? '',
+      openClass: ledger?.classList.contains('is-open') ?? false,
+      left: rect?.left ?? -1,
+      right: rect?.right ?? -1,
+      viewportWidth: window.innerWidth,
+    };
+  });
+  record(
+    '4.1.2',
+    'focusing a closed door ledger reports itself expanded',
+    focusRevealedLedger.focusedIsDoorLink &&
+      focusRevealedLedger.expanded === 'true' &&
+      focusRevealedLedger.openClass &&
+      focusRevealedLedger.left >= 0 &&
+      focusRevealedLedger.right <= focusRevealedLedger.viewportWidth,
+    `ledger=${JSON.stringify(focusRevealedLedger)}`
+  );
+  // Return focus to the disclosure so the following open-by-Enter steps and
+  // the declared keyboard order still hold.
+  await page.evaluate(() => document.querySelector('.scene-door-toggle')?.focus());
+  await page.keyboard.press('Enter');
+  const expandedLedger = await page.evaluate(() => {
+    const toggle = document.querySelector('.scene-door-toggle');
+    const ledger = document.querySelector('.scene-door-index');
+    const rect = ledger?.getBoundingClientRect();
+    return {
+      expanded: toggle?.getAttribute('aria-expanded') ?? '',
+      openClass: ledger?.classList.contains('is-open') ?? false,
+      left: rect?.left ?? -1,
+      right: rect?.right ?? -1,
+      viewportWidth: window.innerWidth,
+    };
+  });
+  record(
+    '2.1.1',
+    'door disclosure visibly opens the canonical ledger',
+    expandedLedger.expanded === 'true' &&
+      expandedLedger.openClass &&
+      expandedLedger.left >= 0 &&
+      expandedLedger.right <= expandedLedger.viewportWidth,
+    `ledger=${JSON.stringify(expandedLedger)}`
+  );
+  await page.keyboard.press('Tab');
+  const doorFocus = await page.evaluate(() => {
+    const el = document.activeElement;
+    const ledger = document.querySelector('.scene-door-index');
+    const rect = ledger?.getBoundingClientRect();
+    return {
+      tag: el?.tagName.toLowerCase() ?? '',
+      className: el?.className ?? '',
+      accessibleName: el?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      ledgerLeft: rect?.left ?? -1,
+      ledgerRight: rect?.right ?? -1,
+      viewportWidth: window.innerWidth,
+    };
+  });
+  const doorLinkRevealed =
+    doorFocus.tag === 'a' &&
+    /scene-door-option/.test(doorFocus.className) &&
+    /Wild Haggis Survivors/i.test(doorFocus.accessibleName) &&
+    doorFocus.ledgerLeft >= 0 &&
+    doorFocus.ledgerRight <= doorFocus.viewportWidth;
+  record(
+    '2.1.1',
+    'focused canonical door link is visibly revealed',
+    doorLinkRevealed,
+    `focus=${JSON.stringify(doorFocus)}`
+  );
+  await page.keyboard.press('Escape');
+  const escapedLedger = await page.evaluate(() => {
+    const toggle = document.querySelector('.scene-door-toggle');
+    const ledger = document.querySelector('.scene-door-index');
+    return {
+      focusedToggle: document.activeElement === toggle,
+      expanded: toggle?.getAttribute('aria-expanded') ?? '',
+      openClass: ledger?.classList.contains('is-open') ?? false,
+    };
+  });
+  record(
+    '2.1.1',
+    'Escape closes the ledger and restores disclosure focus',
+    escapedLedger.focusedToggle && escapedLedger.expanded === 'false' && !escapedLedger.openClass,
+    `state=${JSON.stringify(escapedLedger)}`
+  );
 
-  // 10. Focus visible — outline computed to something other than `none`
-  //    (or a non-zero outline width). Check both visible launch links
-  //    plus the opt-in music button and the chap-sound toggle.
-  const focusStyles = await page.evaluate(() => {
-    const selectors = [
-      'a.scene-direct',
-      '.scene-fallback a',
-      'button.scene-music',
-      'button.scene-sfx',
-    ];
-    return selectors.map((selector) => {
-      const el = document.querySelector(selector);
-      if (!el) return { selector, found: false };
-      el.focus();
-      const cs = window.getComputedStyle(el);
-      return {
-        selector,
-        found: true,
-        outlineStyle: cs.outlineStyle,
-        outlineWidth: cs.outlineWidth,
-        outlineColor: cs.outlineColor,
-        boxShadow: cs.boxShadow,
-      };
+  // Portrait composition must keep the room, status, and canonical link
+  // ledger in reading order without overlap or horizontal clipping.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const portraitGeometry = await page.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+    const frame = rect('.scene-frame');
+    const status = rect('.scene-status');
+    const ledger = rect('.scene-door-index');
+    return {
+      frameBottom: frame?.bottom ?? -1,
+      statusTop: status?.top ?? -1,
+      statusBottom: status?.bottom ?? -1,
+      ledgerTop: ledger?.top ?? -1,
+      ledgerLeft: ledger?.left ?? -1,
+      ledgerRight: ledger?.right ?? -1,
+      viewportWidth: window.innerWidth,
+    };
+  });
+  const portraitComposed =
+    portraitGeometry.frameBottom <= portraitGeometry.statusTop + 1 &&
+    portraitGeometry.statusBottom <= portraitGeometry.ledgerTop + 1 &&
+    portraitGeometry.ledgerLeft >= 0 &&
+    portraitGeometry.ledgerRight <= portraitGeometry.viewportWidth;
+  record(
+    '1.4.10',
+    'portrait room, status, and door ledger do not overlap or clip',
+    portraitComposed,
+    `geometry=${JSON.stringify(portraitGeometry)}`
+  );
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+  const compactPortraitGeometry = await page.evaluate(() => {
+    const ledger = document.querySelector('.scene-door-index')?.getBoundingClientRect();
+    const playableLinks = Array.from(
+      document.querySelectorAll('.scene-door-index .scene-door-option[href]')
+    ).map((link) => link.getBoundingClientRect());
+    return {
+      ledgerBottom: ledger?.bottom ?? Number.POSITIVE_INFINITY,
+      bottomBreathing: window.innerHeight - (ledger?.bottom ?? window.innerHeight),
+      ledgerLeft: ledger?.left ?? -1,
+      ledgerRight: ledger?.right ?? Number.POSITIVE_INFINITY,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      minimumPlayableHeight:
+        playableLinks.length === 0 ? 0 : Math.min(...playableLinks.map((rect) => rect.height)),
+    };
+  });
+  const compactPortraitComposed =
+    compactPortraitGeometry.ledgerBottom <= compactPortraitGeometry.viewportHeight &&
+    compactPortraitGeometry.bottomBreathing >= 24 &&
+    compactPortraitGeometry.ledgerLeft >= 0 &&
+    compactPortraitGeometry.ledgerRight <= compactPortraitGeometry.viewportWidth &&
+    compactPortraitGeometry.minimumPlayableHeight >= 44;
+  record(
+    '1.4.10',
+    '320x568 door ledger is fully visible with 44px playable targets',
+    compactPortraitComposed,
+    `geometry=${JSON.stringify(compactPortraitGeometry)}`
+  );
+
+  // Compact landscape preserves the room as the visual thesis while keeping
+  // live guidance readable. The status must remain attached to the centred
+  // frame instead of collapsing into either narrow utility rail.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+  const compactLandscapeGeometry = await page.evaluate(() => {
+    const frame = document.querySelector('.scene-frame')?.getBoundingClientRect();
+    const status = document.querySelector('.scene-status')?.getBoundingClientRect();
+    const frameCentre = frame ? frame.left + frame.width / 2 : -1;
+    const statusCentre = status ? status.left + status.width / 2 : -1;
+    return {
+      frameLeft: frame?.left ?? -1,
+      frameRight: frame?.right ?? -1,
+      statusLeft: status?.left ?? -1,
+      statusRight: status?.right ?? -1,
+      statusWidth: status?.width ?? 0,
+      statusHeight: status?.height ?? 0,
+      centreDelta: Math.abs(frameCentre - statusCentre),
+    };
+  });
+  const compactLandscapeComposed =
+    compactLandscapeGeometry.statusWidth >= 280 &&
+    compactLandscapeGeometry.statusHeight >= 44 &&
+    compactLandscapeGeometry.centreDelta <= 1 &&
+    compactLandscapeGeometry.statusLeft >= compactLandscapeGeometry.frameLeft &&
+    compactLandscapeGeometry.statusRight <= compactLandscapeGeometry.frameRight;
+  record(
+    '1.4.10',
+    '844x390 status is readable and centred within the room',
+    compactLandscapeComposed,
+    `geometry=${JSON.stringify(compactLandscapeGeometry)}`
+  );
+
+  // A real post-boot exception must tear down the running room before it
+  // reveals the same truthful recovery surface as a boot-time WASM failure.
+  const runtimeFailurePage = await ctx.newPage();
+  const runtimePageErrors = [];
+  runtimeFailurePage.on('pageerror', (error) => runtimePageErrors.push(error.message));
+  await runtimeFailurePage.goto(URL_BASE, { waitUntil: 'networkidle' });
+  await runtimeFailurePage.waitForFunction(
+    () => typeof window.__roomSnapshot === 'function',
+    null,
+    {
+      timeout: SMOKE_BOOT_TIMEOUT_MS,
+    }
+  );
+  await runtimeFailurePage.evaluate(() => {
+    window.requestAnimationFrame(() => {
+      throw new Error('forced post-boot runtime failure');
     });
   });
+  await runtimeFailurePage.waitForSelector(".scene[data-state='error'] .scene-fallback", {
+    state: 'visible',
+    timeout: 4000,
+  });
+  const runtimeFailureState = await runtimeFailurePage.evaluate(() => {
+    const panel = document.querySelector('.scene-fallback');
+    const reload = panel?.querySelector('.scene-reload');
+    const reloadRect = reload?.getBoundingClientRect();
+    return {
+      role: panel?.getAttribute('role') ?? '',
+      roomHookPresent: typeof window.__roomSnapshot === 'function',
+      links: Array.from(panel?.querySelectorAll('a[href]') ?? []).map(
+        (link) => link.getAttribute('href') ?? ''
+      ),
+      reloadWidth: reloadRect?.width ?? 0,
+      reloadHeight: reloadRect?.height ?? 0,
+    };
+  });
+  await runtimeFailurePage.close();
+
+  // A real WASM request failure must also leave every playable destination
+  // and reload action visible, truthful, and keyboard reachable.
+  const failurePage = await ctx.newPage();
+  await failurePage.route('**/*.wasm', (route) => route.abort('failed'));
+  await failurePage.goto(URL_BASE, { waitUntil: 'networkidle' });
+  await failurePage.waitForSelector(".scene[data-state='error'] .scene-fallback", {
+    state: 'visible',
+    timeout: SMOKE_BOOT_TIMEOUT_MS,
+  });
+  const failureState = await failurePage.evaluate(() => {
+    const panel = document.querySelector('.scene-fallback');
+    const actions = document.querySelector('.scene-fallback-actions');
+    const links = Array.from(panel?.querySelectorAll('a[href]') ?? []).map((link) => ({
+      href: link.getAttribute('href') ?? '',
+      text: link.textContent?.trim() ?? '',
+    }));
+    const reload = panel?.querySelector('.scene-reload');
+    const reloadRect = reload?.getBoundingClientRect();
+    return {
+      role: panel?.getAttribute('role') ?? '',
+      text: panel?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      actionsInert: actions?.hasAttribute('inert') ?? true,
+      links,
+      reloadText: reload?.textContent?.trim() ?? '',
+      reloadWidth: reloadRect?.width ?? 0,
+      reloadHeight: reloadRect?.height ?? 0,
+    };
+  });
+  const runtimeRecoveryLinks = runtimeFailureState.links;
+  const recoveryLinks = failureState.links.map((link) => link.href);
+  record(
+    '2.1.1',
+    'boot-time and post-boot failures expose truthful recovery actions',
+    runtimePageErrors.length === 0 &&
+      runtimeFailureState.role === 'alert' &&
+      !runtimeFailureState.roomHookPresent &&
+      runtimeRecoveryLinks.length === 2 &&
+      runtimeRecoveryLinks.includes('/wild/') &&
+      runtimeRecoveryLinks.includes('/just-five-more-minutes/') &&
+      runtimeFailureState.reloadWidth >= 44 &&
+      runtimeFailureState.reloadHeight >= 44 &&
+      failureState.role === 'alert' &&
+      !/corner link/i.test(failureState.text) &&
+      !failureState.actionsInert &&
+      recoveryLinks.length === 2 &&
+      recoveryLinks.includes('/wild/') &&
+      recoveryLinks.includes('/just-five-more-minutes/') &&
+      /reload the bothy/i.test(failureState.reloadText) &&
+      failureState.reloadWidth >= 44 &&
+      failureState.reloadHeight >= 44,
+    `runtime=${JSON.stringify({ ...runtimeFailureState, pageErrors: runtimePageErrors })} boot=${JSON.stringify(failureState)}`
+  );
+  await failurePage.close();
+
+  // 10. Focus visible. Exercise the real keyboard path because Chromium
+  //     intentionally does not apply :focus-visible to every scripted
+  //     HTMLElement.focus() call.
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+  const focusStyles = [];
+  for (let tabIndex = 0; tabIndex < 3; tabIndex += 1) {
+    await page.keyboard.press('Tab');
+    focusStyles.push(
+      await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!(el instanceof HTMLElement)) return { selector: 'unknown', found: false };
+        const cs = window.getComputedStyle(el);
+        return {
+          selector: `${el.tagName.toLowerCase()}.${el.className}`,
+          found: true,
+          outlineStyle: cs.outlineStyle,
+          outlineWidth: cs.outlineWidth,
+          outlineColor: cs.outlineColor,
+          boxShadow: cs.boxShadow,
+        };
+      })
+    );
+  }
   for (const focusStyle of focusStyles) {
     if (!focusStyle.found) {
       record(
@@ -505,13 +842,30 @@ try {
 
   // 12. Self-hosted font loads — verify Old Standard TT italic is
   //    available after the page has painted and font-display: swap
-  //    has had time to swap in. document.fonts.check() returns true
-  //    only if the face is fully loaded and matched.
+  //    has had time to swap in. The 700 wordmark face owns the explicit
+  //    preload; this proves the CSS-discovered italic face and exact role.
   await page.evaluate(() => document.fonts.ready);
-  const fontLoaded = await page.evaluate(() =>
-    document.fonts.check('italic 1em "Old Standard TT"')
+  const fontState = await page.evaluate(() => {
+    const equation = document.querySelector('.scene-brand-equation');
+    const style = equation instanceof HTMLElement ? getComputedStyle(equation) : null;
+    return {
+      loaded: document.fonts.check('italic 400 1em "Old Standard TT"'),
+      family: style?.fontFamily ?? '',
+      style: style?.fontStyle ?? '',
+      weight: style?.fontWeight ?? '',
+    };
+  });
+  const fontLoaded =
+    fontState.loaded &&
+    /Old Standard TT/.test(fontState.family) &&
+    fontState.style === 'italic' &&
+    fontState.weight === '400';
+  record(
+    'font',
+    'Old Standard TT italic woff2 loaded',
+    fontLoaded,
+    `state=${JSON.stringify(fontState)}`
   );
-  record('font', 'Old Standard TT italic woff2 loaded', fontLoaded, '');
 
   // 13. Page errors during a11y walk → fail the gate. A console error
   //    or unhandled exception during a screen-reader-style walk is

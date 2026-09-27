@@ -22,7 +22,6 @@ import {
 } from '../render/canvas-room';
 import { initializeHubBoundaryV2 } from '../wasm/boundary';
 import { loadGeneratedHubWasm } from '../wasm/generated-loader';
-import { createDebugOverlay, createFpsTracker } from '../debug/overlay';
 
 export const HUB_BOTHY_GAME_ID = 'hub-bothy';
 
@@ -102,7 +101,6 @@ export function createBothyGameModule(
       const renderer = createCanvasRoomRenderer(canvasSurface, boundary.room, {
         reducedMotion: options.reducedMotion,
         fixedPhaseSeconds,
-        enteredDoorIds: new Set(Object.keys(progress.doorEntries)),
       });
       const keyboard = createKeyboardInputSampler(window);
       const inputLog = new InputLogWriter({
@@ -121,14 +119,17 @@ export function createBothyGameModule(
       let destroyed = false;
 
       const room = createHubRoomController({ boundary, renderer });
+      const statusStartedAtMs = performance.now();
       const announceDoorStatus = createDoorStatusAnnouncer({
         status: shell.status,
+        scene: shell.scene,
         registry: HUB_GAME_REGISTRY,
         fallbackText: options.reducedMotion
           ? 'reduced motion · the bothy bides quiet'
-          : progress.visits >= 2
-            ? RETURNING_VISITOR_GREETING
-            : '',
+          : (nowMs) =>
+              progress.visits >= 2 && nowMs - statusStartedAtMs < 4_000
+                ? RETURNING_VISITOR_GREETING
+                : '',
       });
 
       const logicalSurface = { width: 540, height: 360 } as const;
@@ -183,16 +184,15 @@ export function createBothyGameModule(
       // Answer a chap on the coming-soon door. The hint banner trains every
       // visitor to "chap a door tae go in"; the locked door must respond to
       // that verb, not sit silent. Rotates a Scots retort through the status
-      // line (visible + screen-reader) and the over-door canvas sign. The
-      // rotation index is the persisted lifetime count, so the conversation
-      // picks up where it left off on the visitor's next visit.
+      // line shared by visible chrome and assistive technology. The rotation
+      // index is the persisted lifetime count, so the conversation picks up
+      // where it left off on the visitor's next visit.
       function chapLockedDoor(): void {
         const retort = chapRetortAt(progress.lockedChaps);
         progress = recordLockedChap(progress);
         progressStore.save(progress);
         playChapKnock();
         shell.status.textContent = retort.spoken;
-        renderer.notifyChap(retort.sign);
       }
 
       function maybeLaunchFromInteract(interactEdge: boolean): void {
@@ -275,7 +275,7 @@ export function createBothyGameModule(
       window.addEventListener('beforeunload', onBeforeUnload);
 
       room.render();
-      announceDoorStatus(room.lastSnapshot());
+      announceDoorStatus(room.lastSnapshot(), performance.now());
       firstFrameRafId = requestAnimationFrame(() => {
         performance.mark('hub:firstFrame');
       });
@@ -342,8 +342,9 @@ export function createBothyGameModule(
       winHooks.__seed = seed;
 
       const debugMode = new URLSearchParams(window.location.search).has('debug');
-      const overlay = debugMode ? createDebugOverlay(shell.scene) : null;
-      const fpsTracker = debugMode ? createFpsTracker(30) : null;
+      const debugTools = debugMode ? await import('../debug/overlay') : null;
+      const overlay = debugTools?.createDebugOverlay(shell.scene) ?? null;
+      const fpsTracker = debugTools?.createFpsTracker(30) ?? null;
 
       const config = { tickMs: 1000 / 60, maxTicksPerPump: 8 };
       let stepState = INITIAL_FIXED_STEP_STATE;
@@ -356,6 +357,17 @@ export function createBothyGameModule(
         }
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
+
+      // Losing the window can interrupt a drag without ever delivering
+      // pointerup or pointercancel, leaving the chieftain steering toward a
+      // pointer nobody is holding. Clearing the drag matches the keyboard
+      // sampler's own blur reset so both inputs stop dead together. The
+      // browser drops any pointer capture with the window, so only the
+      // steering state needs clearing here.
+      const onWindowBlur = (): void => {
+        pointerActive = false;
+      };
+      window.addEventListener('blur', onWindowBlur);
 
       const loop = (now: number): void => {
         if (destroyed) return;
@@ -376,7 +388,7 @@ export function createBothyGameModule(
           stepState = pumped.state;
         }
         room.render();
-        announceDoorStatus(room.lastSnapshot());
+        announceDoorStatus(room.lastSnapshot(), now);
         if (overlay !== null && fpsTracker !== null) {
           const snapshot = room.lastSnapshot();
           const { fps, frameMs } = fpsTracker.record(delta);
@@ -415,6 +427,7 @@ export function createBothyGameModule(
           shell.canvas.removeEventListener('pointerup', endPointer);
           shell.canvas.removeEventListener('pointercancel', endPointer);
           document.removeEventListener('visibilitychange', onVisibilityChange);
+          window.removeEventListener('blur', onWindowBlur);
           window.removeEventListener('beforeunload', onBeforeUnload);
           keyboard.destroy();
           room.destroy();

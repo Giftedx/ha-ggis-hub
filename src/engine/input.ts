@@ -22,12 +22,28 @@ export interface KeyboardInputSampler {
 }
 
 export interface KeyboardEventSource {
-  addEventListener(type: 'keydown' | 'keyup', listener: EventListener): void;
-  removeEventListener(type: 'keydown' | 'keyup', listener: EventListener): void;
+  addEventListener(type: 'keydown' | 'keyup' | 'blur', listener: EventListener): void;
+  removeEventListener(type: 'keydown' | 'keyup' | 'blur', listener: EventListener): void;
 }
 
 interface PreventDefaultEvent {
   preventDefault(): void;
+}
+
+interface ClosestEventTarget {
+  closest(selector: string): unknown;
+}
+
+const NATIVE_CONTROL_SELECTOR =
+  'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])';
+
+function isFromNativeControl(event: Event): boolean {
+  const candidate = event.target as Partial<ClosestEventTarget> | null;
+  return (
+    candidate != null &&
+    typeof candidate.closest === 'function' &&
+    candidate.closest(NATIVE_CONTROL_SELECTOR) !== null
+  );
 }
 
 function maybePreventDefault(event: Event, code: string): void {
@@ -45,8 +61,8 @@ const UP_KEYS = new Set(['ArrowUp', 'KeyW']);
 const DOWN_KEYS = new Set(['ArrowDown', 'KeyS']);
 const INTERACT_KEYS = new Set(['Enter', 'Space', 'KeyE']);
 
-// All keys the hub claims — used to preventDefault so arrow keys
-// don't scroll the page and Space doesn't trigger button activations.
+// All keys the hub claims while the room owns keyboard input. Native controls
+// keep their browser semantics when one of them is the event target.
 const HUB_KEYS = new Set<string>([
   ...LEFT_KEYS,
   ...RIGHT_KEYS,
@@ -77,10 +93,13 @@ export function createKeyboardInputSampler(target: KeyboardEventSource): Keyboar
     if (destroyed) {
       return;
     }
+    if (isFromNativeControl(event)) {
+      return;
+    }
     const code = keyCodeFromEvent(event);
     pressedKeys.add(code);
-    // Prevent default browser behaviour for hub-claimed keys (arrow-
-    // scroll, Space-activating focused elements, Enter-following links).
+    // Prevent page scroll and duplicate browser interaction only while the
+    // room, rather than a native control, owns this keyboard event.
     maybePreventDefault(event, code);
   };
 
@@ -91,11 +110,27 @@ export function createKeyboardInputSampler(target: KeyboardEventSource): Keyboar
     const code = keyCodeFromEvent(event);
     pressedKeys.delete(code);
     consumedInteractKeys.delete(code);
-    maybePreventDefault(event, code);
+    if (!isFromNativeControl(event)) {
+      maybePreventDefault(event, code);
+    }
+  };
+
+  // A browser delivers no keyup for keys still held when the window loses
+  // focus (alt-tab, clicking another app, or locking the screen), so those
+  // codes would stay pressed forever and the chieftain would walk off with
+  // nothing held. Dropping the whole set on blur is the only place that
+  // missing event can be observed.
+  const blur: EventListener = () => {
+    if (destroyed) {
+      return;
+    }
+    pressedKeys.clear();
+    consumedInteractKeys.clear();
   };
 
   target.addEventListener('keydown', keydown);
   target.addEventListener('keyup', keyup);
+  target.addEventListener('blur', blur);
 
   return {
     snapshot(): HubInputVector {
@@ -133,6 +168,7 @@ export function createKeyboardInputSampler(target: KeyboardEventSource): Keyboar
       consumedInteractKeys.clear();
       target.removeEventListener('keydown', keydown);
       target.removeEventListener('keyup', keyup);
+      target.removeEventListener('blur', blur);
     },
   };
 }

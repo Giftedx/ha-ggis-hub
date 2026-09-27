@@ -150,10 +150,14 @@ function makeCanvas(): FakeCanvas {
 
 function makeShell(): SceneElements {
   return {
-    scene: { append: vi.fn() } as unknown as HTMLElement,
+    scene: { append: vi.fn(), setAttribute: vi.fn() } as unknown as HTMLElement,
     canvas: makeCanvas() as unknown as HTMLCanvasElement,
     status: { textContent: '' } as HTMLElement,
     fallback: {} as HTMLElement,
+    fallbackTitle: {} as HTMLElement,
+    guide: {} as HTMLElement,
+    doorToggle: {} as HTMLButtonElement,
+    doorIndex: {} as HTMLElement,
     sfxButton: {} as HTMLButtonElement,
     musicButton: {} as HTMLButtonElement,
     musicAudio: {} as HTMLAudioElement,
@@ -255,7 +259,7 @@ async function mountHarness(options?: {
   vi.resetModules();
   const browser = installBrowserGlobals(options?.search ?? '');
   const boundary = makeBoundary(options?.snapshot ?? SNAPSHOT, options?.room ?? ROOM);
-  const renderer = { render: vi.fn(), notifyChap: vi.fn() };
+  const renderer = { render: vi.fn() };
   const keyboard = {
     snapshot: vi.fn(() => ({ x: 0, y: 0 })),
     interactHeld: vi.fn(() => false),
@@ -316,7 +320,10 @@ describe('createBothyGameModule', () => {
     expect(mocks.createCanvasRoomRenderer).toHaveBeenCalledWith(
       expect.objectContaining({ width: 540, height: 360 }),
       ROOM,
-      { reducedMotion: true, fixedPhaseSeconds: 2.5, enteredDoorIds: new Set() }
+      {
+        reducedMotion: true,
+        fixedPhaseSeconds: 2.5,
+      }
     );
     expect(renderer.render).toHaveBeenCalledWith(SNAPSHOT);
     browser.flushRaf(16);
@@ -405,17 +412,16 @@ describe('createBothyGameModule', () => {
   });
 
   it('chaps the locked door when pointer-down lands on it, without launching', async () => {
-    const { shell, navigator, renderer } = await mountHarness();
+    const { shell, navigator } = await mountHarness();
     (shell.canvas as unknown as FakeCanvas).dispatch('pointerdown', {
       clientX: 280,
       clientY: 40,
       pointerId: 8,
     });
     expect(navigator.navigate).not.toHaveBeenCalled();
-    // Tapping a coming-soon door is a deliberate chap: it answers with a
-    // rotating Scots retort (status line) + the canvas sign (renderer).
+    // Tapping a coming-soon door is a deliberate chap. Its rotating Scots
+    // retort is owned by the semantic status line.
     expect(shell.status.textContent).toBe(CHAP_RETORTS[0]!.spoken);
-    expect(renderer.notifyChap).toHaveBeenCalledWith(CHAP_RETORTS[0]!.sign);
   });
 
   it('samples pointer-drive input during the fixed-step loop and releases pointer capture', async () => {
@@ -496,6 +502,28 @@ describe('createBothyGameModule', () => {
     canvas.dispatch('pointerdown', { clientX: 390, clientY: 180, pointerId: 11 });
     canvas.dispatch('pointercancel', { pointerId: 11 });
     expect(canvas.releasePointerCapture).toHaveBeenCalledWith(11);
+  });
+
+  it('stops pointer steering when the window blurs mid-drag', async () => {
+    // A drag can be interrupted by alt-tab without pointerup or pointercancel
+    // ever arriving, which would leave the chieftain steering toward a
+    // pointer nobody is holding.
+    const { shell, winAddEventListener } = await mountHarness();
+    const calls = winAddEventListener.mock.calls as [string, EventListener][];
+    const blurEntry = calls.find(([type]) => type === 'blur');
+    expect(blurEntry).toBeDefined();
+
+    const canvas = shell.canvas as unknown as FakeCanvas;
+    // Start a drag well to the left of the player.
+    canvas.dispatch('pointerdown', { clientX: 0, clientY: 180, pointerId: 21 });
+    // A drag with no keyboard input still steers toward the pointer.
+    expect(canvas.setPointerCapture).toHaveBeenCalledWith(21);
+
+    blurEntry![1](new Event('blur'));
+    // A later pointerup must not report a drag that focus loss already ended.
+    vi.mocked(canvas.releasePointerCapture).mockClear();
+    canvas.dispatch('pointerup', { pointerId: 21 });
+    expect(canvas.releasePointerCapture).not.toHaveBeenCalled();
   });
 
   it('ignores pointer-up events that arrive without an active drag', async () => {
@@ -689,14 +717,13 @@ describe('createBothyGameModule', () => {
       interactionKind: 'locked',
       interactionDoorIndex: 2,
     };
-    const { browser, keyboard, navigator, shell, renderer } = await mountHarness({
+    const { browser, keyboard, navigator, shell } = await mountHarness({
       snapshot: atLockedDoor,
     });
     keyboard.consumeInteract.mockReturnValue(true);
     browser.flushRaf(100);
     expect(navigator.navigate).not.toHaveBeenCalled();
     expect(shell.status.textContent).toBe(CHAP_RETORTS[0]!.spoken);
-    expect(renderer.notifyChap).toHaveBeenCalledWith(CHAP_RETORTS[0]!.sign);
   });
 
   it('rotates the chap retort on repeated chaps so the door feels alive', async () => {
@@ -807,9 +834,15 @@ describe('hub progress wiring', () => {
 
   it('greets a returning visitor through the status fallback', async () => {
     const progressStore = makeProgressStore({ visits: 1 });
-    const { shell } = await mountHarness({ progressStore });
+    const { browser, shell } = await mountHarness({ progressStore });
     const { RETURNING_VISITOR_GREETING } = await import('./bothy-module');
     expect(shell.status.textContent).toBe(RETURNING_VISITOR_GREETING);
+
+    browser.flushRaf(3_999);
+    expect(shell.status.textContent).toBe(RETURNING_VISITOR_GREETING);
+
+    browser.flushRaf(4_000);
+    expect(shell.status.textContent).toBe('');
   });
 
   it('keeps the reduced-motion line ahead of the returning greeting', async () => {
@@ -818,7 +851,7 @@ describe('hub progress wiring', () => {
     expect(shell.status.textContent).toBe('reduced motion · the bothy bides quiet');
   });
 
-  it('hands previously-entered door ids to the renderer for the BACK IN prompt', async () => {
+  it('keeps host progress out of renderer options now that semantic HTML owns prompts', async () => {
     const progressStore = makeProgressStore({
       doorEntries: { 'wild-haggis-survivors': 2 },
     });
@@ -826,7 +859,7 @@ describe('hub progress wiring', () => {
     expect(mocks.createCanvasRoomRenderer).toHaveBeenCalledWith(
       expect.objectContaining({ width: 540, height: 360 }),
       ROOM,
-      expect.objectContaining({ enteredDoorIds: new Set(['wild-haggis-survivors']) })
+      expect.not.objectContaining({ enteredDoorIds: expect.anything() })
     );
   });
 

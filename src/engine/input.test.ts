@@ -14,10 +14,11 @@ class FakeKeyboardTarget {
     this.listeners.get(type)?.delete(listener);
   }
 
-  dispatch(type: string, code: string): { preventedDefault: boolean } {
+  dispatch(type: string, code: string, target?: unknown): { preventedDefault: boolean } {
     let preventedDefault = false;
     const event = {
       code,
+      target,
       preventDefault: () => {
         preventedDefault = true;
       },
@@ -96,12 +97,75 @@ describe('input sampling', () => {
     // Movement keys — preventDefault stops page scroll.
     expect(target.dispatch('keydown', 'ArrowDown').preventedDefault).toBe(true);
     expect(target.dispatch('keydown', 'ArrowRight').preventedDefault).toBe(true);
-    // Interact keys — preventDefault stops Space activating buttons.
+    // Interact keys — preventDefault keeps the canvas interaction local when
+    // no native control owns the event.
     expect(target.dispatch('keydown', 'Space').preventedDefault).toBe(true);
     expect(target.dispatch('keydown', 'Enter').preventedDefault).toBe(true);
     // Unrelated keys — no preventDefault, browser keeps default behaviour.
     expect(target.dispatch('keydown', 'Tab').preventedDefault).toBe(false);
     expect(target.dispatch('keydown', 'KeyM').preventedDefault).toBe(false);
+  });
+
+  it('leaves native controls in charge of keyboard activation', () => {
+    const target = new FakeKeyboardTarget();
+    const sampler = createKeyboardInputSampler(target);
+    const button = {
+      closest(selector: string): unknown {
+        return selector.includes('button') ? this : null;
+      },
+    };
+
+    expect(target.dispatch('keydown', 'Enter', button).preventedDefault).toBe(false);
+    expect(target.dispatch('keydown', 'Space', button).preventedDefault).toBe(false);
+    expect(target.dispatch('keydown', 'ArrowRight', button).preventedDefault).toBe(false);
+    expect(sampler.consumeInteract()).toBe(false);
+    expect(sampler.snapshot()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('still clears a held game key when focus reaches a native control before keyup', () => {
+    const target = new FakeKeyboardTarget();
+    const sampler = createKeyboardInputSampler(target);
+    const link = {
+      closest(selector: string): unknown {
+        return selector.includes('a[href]') ? this : null;
+      },
+    };
+
+    target.dispatch('keydown', 'KeyD');
+    expect(sampler.snapshot()).toEqual({ x: 1, y: 0 });
+    expect(target.dispatch('keyup', 'KeyD', link).preventedDefault).toBe(false);
+    expect(sampler.snapshot()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('drops every held key when the window loses focus', () => {
+    // A browser sends no keyup for keys still down when focus is lost, so
+    // without this the chieftain walks on with nothing held until the user
+    // happens to press and release a key.
+    const target = new FakeKeyboardTarget();
+    const sampler = createKeyboardInputSampler(target);
+
+    target.dispatch('keydown', 'KeyW');
+    target.dispatch('keydown', 'KeyD');
+    expect(sampler.snapshot()).toEqual({ x: 1, y: -1 });
+
+    target.dispatch('blur', '');
+
+    expect(sampler.snapshot()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('re-arms a held interact key after focus is lost and regained', () => {
+    // blur clears the consumed marker too, so returning to the tab cannot
+    // leave interact permanently latched off (or permanently latched on).
+    const target = new FakeKeyboardTarget();
+    const sampler = createKeyboardInputSampler(target);
+
+    target.dispatch('keydown', 'Enter');
+    expect(sampler.consumeInteract()).toBe(true);
+    expect(sampler.consumeInteract()).toBe(false);
+
+    target.dispatch('blur', '');
+    expect(sampler.interactHeld()).toBe(false);
+    expect(sampler.consumeInteract()).toBe(false);
   });
 
   it('movement keys are not interact keys', () => {
