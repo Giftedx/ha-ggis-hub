@@ -10,7 +10,7 @@
 // locked doors do not launch on interact. Walk/launch coverage is delegated
 // to smoke-door-launch.mjs.
 
-import { launchBrowser } from './browser-factory.mjs';
+import { launchBrowser, SMOKE_BOOT_TIMEOUT_MS } from './browser-factory.mjs';
 
 const URL_BASE = process.env.SCREENSHOT_URL ?? 'http://localhost:4173/';
 const EXPECTED_STATUS = "Comin' Wi' The Next Moon door — comin’ soon.";
@@ -40,8 +40,9 @@ try {
   });
 
   await page.goto(URL_BASE, { waitUntil: 'networkidle' });
-  // Let WASM boot and the haggis spawn at world (340, 540).
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => typeof window.__roomSnapshot === 'function', null, {
+    timeout: SMOKE_BOOT_TIMEOUT_MS,
+  });
 
   // Walk toward the locked future-bothy door (back wall, x: 410–590). Spawn
   // is at x=340, so ArrowUp alone never overlaps the door's hitbox — the
@@ -50,9 +51,11 @@ try {
   await page.keyboard.down('ArrowUp');
   await page.keyboard.down('ArrowRight');
   try {
-    await page.waitForFunction(() => window.__roomSnapshot?.()?.interactionKind === 'locked', {
-      timeout: 30_000,
-    });
+    await page.waitForFunction(
+      () => window.__roomSnapshot?.()?.interactionKind === 'locked',
+      null,
+      { timeout: 30_000 }
+    );
   } finally {
     await page.keyboard.up('ArrowUp');
     await page.keyboard.up('ArrowRight');

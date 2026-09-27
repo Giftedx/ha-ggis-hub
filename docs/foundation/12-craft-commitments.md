@@ -21,36 +21,36 @@ Every primitive below refuses a specific library or class of library. The hand-r
 
 ### Rust core primitives
 
-| Primitive | Refuses | Why hand-roll | API surface (sketch) | Lands in |
-|---|---|---|---|---|
-| Fixed-timestep loop with capped accumulator | game-engine loops; any "raf-loop" library | gameplay truth must be deterministic, cap-safe across slow devices, and decoupled from the renderer | `Sim::tick(input: InputSnapshot) -> RenderSnapshot`; bounded accumulator advances N ticks per frame within a hard cap | First Perfect Slice |
-| Deterministic seedable RNG — xoshiro128\*\* | `rand` crate, getrandom for runtime RNG | deterministic replay, agent eval, well-known algorithm with public reference vectors, fits in 16 bytes of state | `Rng::seed(u64)`, `rng.next_u32()`, `rng.next_bounded(max: u32)` | First Perfect Slice |
-| AABB collision + door proximity | any 2D physics crate | only AABB is needed; anything heavier brings lifecycle gravity for nothing | `Aabb::intersects(&Aabb) -> bool`; `proximity(player, door, radius) -> ProximityState` | First Perfect Slice |
-| Input buffer (rolling window) | any input-handling crate or DOM helper | one place owning debounce, key remap, hold detection, and tick-aligned sampling | `InputBuffer::sample(raw: RawInput, tick: u32) -> InputSnapshot` | First Perfect Slice |
-| Game registry validator | a schema-validation crate (serde-valid, validator, garde) | 5–10 invariants are clearer as explicit code than as derived schema constraints | `validate(&Registry) -> Result<(), ValidationErrors>` | First Perfect Slice |
-| Save schema + versioned migration framework | a serde-migration helper crate | few schema versions; explicit `match` over `SaveVersion` is clearer than implicit migration chains | `SaveV1::migrate(prev: SaveAny) -> Result<SaveV1, MigrationError>`; golden fixtures per version | Save-introduction slice (after First Perfect Slice) |
+| Primitive                                   | Refuses                                                   | Why hand-roll                                                                                                   | API surface (sketch)                                                                                                  | Lands in                                            |
+| ------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Fixed-timestep loop with capped accumulator | game-engine loops; any "raf-loop" library                 | gameplay truth must be deterministic, cap-safe across slow devices, and decoupled from the renderer             | `Sim::tick(input: InputSnapshot) -> RenderSnapshot`; bounded accumulator advances N ticks per frame within a hard cap | First Perfect Slice                                 |
+| Deterministic seedable RNG — xoshiro128\*\* | `rand` crate, getrandom for runtime RNG                   | deterministic replay, agent eval, well-known algorithm with public reference vectors, fits in 16 bytes of state | `Rng::seed(u64)`, `rng.next_u32()`, `rng.next_bounded(max: u32)`                                                      | First Perfect Slice                                 |
+| AABB collision + door proximity             | any 2D physics crate                                      | only AABB is needed; anything heavier brings lifecycle gravity for nothing                                      | `Aabb::intersects(&Aabb) -> bool`; `proximity(player, door, radius) -> ProximityState`                                | First Perfect Slice                                 |
+| Input buffer (rolling window)               | any input-handling crate or DOM helper                    | one place owning debounce, key remap, hold detection, and tick-aligned sampling                                 | `InputBuffer::sample(raw: RawInput, tick: u32) -> InputSnapshot`                                                      | First Perfect Slice                                 |
+| Game registry validator                     | a schema-validation crate (serde-valid, validator, garde) | 5–10 invariants are clearer as explicit code than as derived schema constraints                                 | `validate(&Registry) -> Result<(), ValidationErrors>`                                                                 | First Perfect Slice                                 |
+| Save schema + versioned migration framework | a serde-migration helper crate                            | few schema versions; explicit `match` over `SaveVersion` is clearer than implicit migration chains              | `SaveV1::migrate(prev: SaveAny) -> Result<SaveV1, MigrationError>`; golden fixtures per version                       | Save-introduction slice (after First Perfect Slice) |
 
 ### TypeScript host primitives
 
-| Primitive | Refuses | Why hand-roll | API surface (sketch) | Lands in |
-|---|---|---|---|---|
-| WASM boundary loader | a generated wrapper as the public API | own the lifecycle, the panic-hook installation, the error pathway, the failure-fallback UI handoff | `loadHubCore(): Promise<HubCore>`; throws structured errors that the fallback UI consumes | First Perfect Slice |
-| Tiny route + history primitive | `react-router`, `wouter`, `tinyrouter`, any router library | ~50–100 LOC for the routes the hub actually needs; full control over deep-link/refresh semantics | `createRouter(routes: RouteMap): Router`; `router.go(path)`; `router.subscribe(cb)` | First Perfect Slice |
-| Direct-play launcher + reduced-motion gate | any UI helper kit | ~10 LOC of HTML and a `matchMedia` call; load-bearing UX feature, not worth a dep | factory that returns the button DOM and wires the click handler | First Perfect Slice |
-| Error boundary + clean-failure fallback UI | a framework-coupled error boundary | must work without React/Vue/Svelte; must keep the direct-play link reachable even when WASM/renderer dies | window-level `error`/`unhandledrejection` handler + fallback DOM template | First Perfect Slice |
+| Primitive                                  | Refuses                                                    | Why hand-roll                                                                                             | API surface (sketch)                                                                      | Lands in            |
+| ------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------- |
+| WASM boundary loader                       | a generated wrapper as the public API                      | own the lifecycle, the panic-hook installation, the error pathway, the failure-fallback UI handoff        | `loadHubCore(): Promise<HubCore>`; throws structured errors that the fallback UI consumes | First Perfect Slice |
+| Tiny route + history primitive             | `react-router`, `wouter`, `tinyrouter`, any router library | ~50–100 LOC for the routes the hub actually needs; full control over deep-link/refresh semantics          | `createRouter(routes: RouteMap): Router`; `router.go(path)`; `router.subscribe(cb)`       | First Perfect Slice |
+| Direct-play launcher + reduced-motion gate | any UI helper kit                                          | ~10 LOC of HTML and a `matchMedia` call; load-bearing UX feature, not worth a dep                         | factory that returns the button DOM and wires the click handler                           | First Perfect Slice |
+| Error boundary + clean-failure fallback UI | a framework-coupled error boundary                         | must work without React/Vue/Svelte; must keep canonical door links reachable even when WASM/renderer dies | window-level `error`/`unhandledrejection` handler + fallback DOM template                 | Shipped (`src/app/runtime-error-boundary.ts`) |
 
 ### Presentation primitives
 
-| Primitive | Refuses | Why hand-roll | API surface (sketch) | Lands in |
-|---|---|---|---|---|
+| Primitive                | Refuses                         | Why hand-roll                                                                                                                                                                | API surface (sketch)                                              | Lands in            |
+| ------------------------ | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------- |
 | CSS layout for the bothy | Tailwind, Bootstrap, any UI kit | the bothy is one screen with a handful of elements; handwritten CSS is smaller, faster, and ours; matches the [suckless standard](11-quality-manifesto.md#suckless-standard) | hand-authored `style.css`; CSS custom properties for theme tokens | First Perfect Slice |
 
 ### Owner column
 
-Each primitive's owner is either *human*, *agent*, or *either*. The default is *either*, given the [Autopilot rules](11-quality-manifesto.md#autopilot-rules) gates. Exceptions are recorded when the primitive needs taste calibration that agents currently cannot supply:
+Each primitive's owner is either _human_, _agent_, or _either_. The default is _either_, given the [Autopilot rules](11-quality-manifesto.md#autopilot-rules) gates. Exceptions are recorded when the primitive needs taste calibration that agents currently cannot supply:
 
-- *human-led*: CSS layout (visual taste).
-- *agent-led acceptable*: everything else above. An agent may produce the first draft; review still gates merge.
+- _human-led_: CSS layout (visual taste).
+- _agent-led acceptable_: everything else above. An agent may produce the first draft; review still gates merge.
 
 ## Section B: Hard-language commitments
 
@@ -77,7 +77,7 @@ Each non-default language gets at least one **committed artifact** that has to l
 ### Go — `haggis-eval` CLI
 
 - **Artifact**: `tools/haggis-eval/`, a single Go binary.
-- **Role**: orchestrate the full eval set into one FNV-signed tamper-evident report. Runs Rust workspace tests + clippy + fmt, docs/report claim drift (`scripts/check-doc-claims.mjs`), Playwright browser smokes, the determinism + visual + security gates, the hand-rolled perf gate (per-asset bundle budgets via `scripts/perf-budgets.mjs` + W3C Paint Timing API medians via `scripts/run-paint-gate.mjs` — no `size-limit` or Lighthouse npm deps), the hand-rolled a11y gate (29 WCAG 2.2 AA spot-checks via `scripts/run-a11y-gate.mjs` — no axe-core / pa11y dep), and the C-vs-Rust hash + WAT-vs-Rust RNG differential tests. Aggregates results, prints a human report, writes an FNV-signed JSON report (keyless FNV-1a, not cryptographic signing), provides `verify-report` to recompute the report checksum, exits non-zero on any failure.
+- **Role**: orchestrate the full eval set into one FNV-signed tamper-evident report. Runs Rust workspace tests + clippy + fmt, docs/report claim drift (`scripts/check-doc-claims.mjs`), Playwright browser smokes, the determinism + visual + security gates, the hand-rolled perf gate (per-asset bundle budgets via `scripts/perf-budgets.mjs` + W3C Paint Timing API medians via `scripts/run-paint-gate.mjs` — no `size-limit` or Lighthouse npm deps), the hand-rolled a11y gate (38 WCAG 2.2 AA spot-checks via `scripts/run-a11y-gate.mjs` — no axe-core / pa11y dep), and the C-vs-Rust hash + WAT-vs-Rust RNG differential tests. Aggregates results, prints a human report, writes an FNV-signed JSON report (keyless FNV-1a, not cryptographic signing), provides `verify-report` to recompute the report checksum, exits non-zero on any failure.
 - **Size**: ~500–1500 LOC.
 - **Earns its keep by**: replacing what would otherwise be a tangled shell pipeline or a Python harness whose dependencies are themselves a maintenance burden. Go's strength — small typed binaries that orchestrate processes — fits exactly. Gives agents a single command that answers "is this slice good?".
 - **Tests**: Go unit tests for the orchestration logic; the binary is itself exercised by the release gate.
@@ -227,6 +227,6 @@ Dependencies that are unused, replaceable by simple local code, or responsible f
 
 ## Non-goals
 
-- This doc does not catalogue every file the project will ever produce. It catalogues the primitives we *commit* to hand-rolling and the artifacts we *commit* to writing in a hard language.
+- This doc does not catalogue every file the project will ever produce. It catalogues the primitives we _commit_ to hand-rolling and the artifacts we _commit_ to writing in a hard language.
 - This doc does not duplicate the [Dependency policy](#dependency-policy). It is the positive-space counterpart: the things we are not going to reach for a library for.
 - This doc does not reopen the renderer decision; [ADR-0005](../decisions/0005-canvas2d-first-room-renderer.md) selected the first-room Canvas2D renderer. If a future custom renderer replaces it, add that commitment here.

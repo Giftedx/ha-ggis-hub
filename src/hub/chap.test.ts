@@ -22,29 +22,10 @@ describe('CHAP_RETORTS table', () => {
     expect(CHAP_RETORTS.length).toBeGreaterThan(1);
   });
 
-  it('pairs an uppercase canvas sign with a fuller spoken status line for every retort', () => {
+  it('ships only spoken copy because the semantic status owns chap responses', () => {
     for (const retort of CHAP_RETORTS) {
-      expect(retort.sign).toBe(retort.sign.toUpperCase());
+      expect(Object.keys(retort)).toEqual(['spoken']);
       expect(retort.spoken.length).toBeGreaterThan(0);
-      // The spoken status line is a fuller sentence than the terse canvas sign.
-      expect(retort.spoken.length).toBeGreaterThan(retort.sign.length);
-    }
-  });
-
-  it('keeps every canvas sign within the pixel-font charset and prompt width budget', () => {
-    for (const retort of CHAP_RETORTS) {
-      // Pixel-font signage is single-case A-Z plus space, apostrophe, period
-      // (the launchable prompt proves these glyphs render). No commas/dashes.
-      expect(retort.sign).toMatch(/^[A-Z '.]+$/);
-      // "ENTER SPACE E TAP" (17 glyphs) ships and fits the 540px prompt at
-      // scale 2; keep chap signs no wider than that proven bound.
-      expect(retort.sign.length).toBeLessThanOrEqual(17);
-    }
-  });
-
-  it('never reuses the passive COMIN SOON line as a chap sign so a chap always reads as a response', () => {
-    for (const retort of CHAP_RETORTS) {
-      expect(retort.sign).not.toBe("COMIN' SOON.");
     }
   });
 });

@@ -1,0 +1,22 @@
+.debug-overlay {
+  position: fixed;
+  top: calc(var(--top) + 3.25rem);
+  right: var(--right);
+  z-index: 7;
+  max-width: calc(100vw - var(--left) - var(--right));
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  overflow: hidden;
+  color: var(--cream);
+  background-color: #1b0d07;
+  background-image: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: 0 0.5rem 1.4rem #080301a6;
+  font:
+    600 0.66rem/1.4 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  pointer-events: none;
+}

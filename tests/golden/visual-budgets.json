@@ -1,11 +1,22 @@
 {
-  "_comment": "Per-scene golden hashes + Hamming-distance tolerances for the visual gate. Visual captures freeze renderer animation with visualGatePhase so the Hamming budget measures real palette/layout drift instead of frame-timing variance from hearth flicker, dust, breath, or particles. Re-capture is still deliberate and human-reviewable; verify should stay at 0 Hamming distance on a stable renderer, with toleranceBits reserved for browser/OS antialiasing noise and true-positive drift headroom.",
-  "schema": 1,
+  "_comment": "Per-scene whole-room and protagonist-detail aHashes with independent Hamming tolerances. visualGatePhase freezes animation so both budgets measure art drift, not frame timing. Re-capture remains deliberate and human-reviewed; a stable renderer should verify at distance 0 on both signals.",
+  "schema": 2,
   "scenes": {
     "bothy-idle-seed-42": {
-      "hash": "8003e007e007fc0ff837f037f03790772035203080318031f01ff81ff80fc001",
+      "hash": "8007e007f00ff40ff86ff86ff8ef90ef3061206080618061d819f83ffc0fc001",
       "toleranceBits": 8,
-      "capturedAt": "2026-06-12T22:23:09.690Z"
+      "detail": {
+        "hash": "3f60e0fff9c0e9ffff03d1ffff4390fffc7700f0f8fd00e0f8df70c0e87f08fffc7ec0f2feffcff3ecff8fe324ff0f00e0fd01007cc20f0000ff3f0080ff7f00e0cffd8060ffff8120ff7fc080fc7fe000c16ff4000080fc0031b0fc0030b2f4800162fc001844fc000000fc000000fe000000e0000000f0000000fcf80300fe",
+        "toleranceBits": 24,
+        "size": 32,
+        "region": {
+          "left": 120,
+          "top": 155,
+          "width": 140,
+          "height": 115
+        }
+      },
+      "capturedAt": "2026-07-13T16:56:13.642Z"
     }
   }
 }

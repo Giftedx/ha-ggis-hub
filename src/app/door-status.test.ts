@@ -44,9 +44,9 @@ describe('formatDoorStatus', () => {
     ).toBe('reduced motion · the bothy bides quiet');
   });
 
-  it('announces the launchable door with every supported interaction key', () => {
+  it('announces the launchable door without assuming the visitor input device', () => {
     expect(formatDoorStatus(snapshotWithInteraction('launchable', 0), HUB_GAME_REGISTRY)).toBe(
-      'Wild Haggis Survivors door — press Enter, Space, or E tae chap, or tap the door.'
+      'Wild Haggis Survivors door ready — chap or tap to enter.'
     );
   });
 
@@ -82,6 +82,21 @@ describe('formatDoorStatus', () => {
 });
 
 describe('createDoorStatusAnnouncer', () => {
+  it('re-evaluates a time-aware idle fallback so transient copy can yield to guidance', () => {
+    const status = { textContent: '' } as HTMLElement;
+    const announce = createDoorStatusAnnouncer({
+      status,
+      registry: HUB_GAME_REGISTRY,
+      fallbackText: (nowMs) => (nowMs < 4_000 ? 'back again' : ''),
+    });
+
+    announce(BASE_SNAPSHOT, 0);
+    expect(status.textContent).toBe('back again');
+
+    announce(BASE_SNAPSHOT, 4_000);
+    expect(status.textContent).toBe('');
+  });
+
   it('writes status text only when the announcement changes', () => {
     const writes: string[] = [];
     const status = {
@@ -102,8 +117,52 @@ describe('createDoorStatusAnnouncer', () => {
 
     expect(writes).toEqual([
       '',
-      'Wild Haggis Survivors door — press Enter, Space, or E tae chap, or tap the door.',
+      'Wild Haggis Survivors door ready — chap or tap to enter.',
       "Comin' Wi' The Next Moon door — comin’ soon.",
     ]);
+  });
+
+  it('exposes the active launchable game to the single semantic presentation surface', () => {
+    const attributes = new Map<string, string>();
+    const scene = {
+      setAttribute(name: string, value: string): void {
+        attributes.set(name, value);
+      },
+    } as HTMLElement;
+    const status = { textContent: '' } as HTMLElement;
+    const announce = createDoorStatusAnnouncer({
+      status,
+      registry: HUB_GAME_REGISTRY,
+      scene,
+    });
+
+    announce(snapshotWithInteraction('launchable', 1));
+
+    expect(attributes.get('data-interaction')).toBe('launchable');
+    expect(attributes.get('data-door-id')).toBe('just-five-more-minutes');
+    expect(attributes.get('data-message')).toBe('true');
+  });
+
+  it('hides the contextual action for locked and idle states', () => {
+    const attributes = new Map<string, string>();
+    const scene = {
+      setAttribute(name: string, value: string): void {
+        attributes.set(name, value);
+      },
+    } as HTMLElement;
+    const options: Parameters<typeof createDoorStatusAnnouncer>[0] = {
+      status: { textContent: '' } as HTMLElement,
+      registry: HUB_GAME_REGISTRY,
+      scene,
+    };
+    const announce = createDoorStatusAnnouncer(options);
+
+    announce(snapshotWithInteraction('locked', 2));
+    expect(attributes.get('data-interaction')).toBe('locked');
+
+    announce(BASE_SNAPSHOT);
+    expect(attributes.get('data-interaction')).toBe('none');
+    expect(attributes.get('data-door-id')).toBe('none');
+    expect(attributes.get('data-message')).toBe('false');
   });
 });

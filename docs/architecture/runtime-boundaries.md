@@ -71,7 +71,11 @@ Rules:
 
 Failures must produce controlled states:
 
-- WASM initialization failure -> readable fallback with direct links.
-- Renderer failure -> readable fallback with direct links.
+- App-model failure before ordinary shell construction -> standalone recovery shell with playable links and reload.
+- WASM initialization failure -> readable fallback with playable links and reload.
+- Renderer failure -> readable fallback with playable links and reload.
 - Game launch URL missing -> disabled/locked prompt, not crash.
-- Unexpected runtime exception -> error boundary and console diagnostics in development.
+- Unexpected runtime exception or unhandled rejection -> the one-shot window boundary in
+  `src/app/runtime-error-boundary.ts` prevents cascade handling, logs the initiating reason,
+  settles room and audio cleanup, then exposes the same alert recovery panel. A real post-boot
+  throw in `scripts/smoke-a11y.mjs` proves the room hook is removed before recovery appears.

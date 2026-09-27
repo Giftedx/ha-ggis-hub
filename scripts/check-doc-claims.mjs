@@ -11,6 +11,7 @@ export const CURRENT_CLAIM_FILES = [
   'docs/README.md',
   'docs/foundation/07-quality-gates.md',
   'docs/foundation/12-craft-commitments.md',
+  'docs/architecture/README.md',
   'docs/architecture/evaluation-strategy.md',
   'docs/architecture/testing-strategy.md',
   'docs/plans/2026-05-22-implementation-sequence.md',
@@ -26,6 +27,13 @@ const SIGNED_JSON_PATTERN = /\bsigned JSON reports?\b/i;
 const SIGNED_JSON_QUALIFIER_PATTERN = /\b(?:FNV-signed|tamper-evident)\b/i;
 const SIGNED_JSON_NEGATION_PATTERN =
   /\b(?:not|never|does not|do not|without)\b[^.]{0,100}\bsigned JSON reports?\b/i;
+const STALE_GATE_COUNT_PATTERNS = [
+  /\b(?:13|22|26|29|32)\s+(?:hand-rolled\s+)?WCAG 2\.2 AA\b/i,
+  /\b(?:13|22|26|29|32)\/(?:13|22|26|29|32)\s+checks\b/i,
+  /\b(?:3|5|6|7)\s+chromium smokes\b/i,
+  /\b(?:4|5|6|7)\s+core smokes\b/i,
+  /\b(?:3|5|6|7)\s+browser smokes\b/i,
+];
 
 export function formatPlainGateList(gates) {
   return gates.join(' + ');
@@ -84,8 +92,41 @@ export function collectDocClaimFailures({ files, slicesConfig }) {
       snippet: `\`pre-merge\` (${plainPreMerge})`,
     },
     {
+      file: 'tools/haggis-eval/README.md',
+      snippet: '9 chromium smokes: 8 core + a11y',
+    },
+    {
+      file: 'tools/haggis-eval/README.md',
+      snippet: '8 core smokes',
+    },
+    {
+      file: 'tools/haggis-eval/README.md',
+      snippet: '38 hand-rolled WCAG 2.2 AA spot-checks',
+    },
+    {
       file: 'docs/foundation/07-quality-gates.md',
       snippet: `The pre-merge slice runs ${backtickPreMerge}.`,
+    },
+    {
+      file: 'docs/foundation/07-quality-gates.md',
+      snippet: '9 chromium smokes (8 core + a11y)',
+    },
+    {
+      file: 'docs/foundation/07-quality-gates.md',
+      snippet: '8 core smokes on firefox',
+    },
+    {
+      file: 'docs/foundation/07-quality-gates.md',
+      snippet: '8 core smokes on webkit',
+    },
+    {
+      file: 'docs/foundation/07-quality-gates.md',
+      snippet: '38 WCAG 2.2 AA spot-checks',
+    },
+    {
+      file: 'docs/architecture/README.md',
+      snippet:
+        '[data-and-save-boundaries.md](data-and-save-boundaries.md) | implemented | Registry, settings, and progress save boundaries.',
     },
   ];
 
@@ -107,6 +148,8 @@ export function collectDocClaimFailures({ files, slicesConfig }) {
 function collectForbiddenLineFailures(file, text) {
   const failures = [];
   const lines = text.split(/\r?\n/);
+  const changelogHistoryStart =
+    file === 'CHANGELOG.md' ? lines.findIndex((line) => /^## \[0\./.test(line)) : -1;
   lines.forEach((line, index) => {
     if (CRYPTO_SIGNING_PATTERN.test(line) && !CRYPTO_NEGATION_PATTERN.test(line)) {
       failures.push({
@@ -123,6 +166,19 @@ function collectForbiddenLineFailures(file, text) {
     ) {
       failures.push({
         id: 'generic-signed-report-claim',
+        file,
+        line: index + 1,
+        detail: line.trim(),
+      });
+    }
+    const preservesHistoricalChangelogCount =
+      changelogHistoryStart >= 0 && index >= changelogHistoryStart;
+    if (
+      !preservesHistoricalChangelogCount &&
+      STALE_GATE_COUNT_PATTERNS.some((pattern) => pattern.test(line))
+    ) {
+      failures.push({
+        id: 'stale-gate-count-claim',
         file,
         line: index + 1,
         detail: line.trim(),

@@ -47,16 +47,16 @@ node scripts/perf-budgets.mjs                         # per-asset budgets
 node scripts/run-paint-gate.mjs                       # paint-timing budgets (FCP/LCP/DCL/load)
 
 # Browser-driven (vite preview internally)
-node scripts/run-browser-smokes.mjs    # 7 chromium smokes (incl. a11y gate)
-PLAYWRIGHT_BROWSER=firefox node scripts/run-browser-smokes.mjs  # 6 core smokes on firefox
-PLAYWRIGHT_BROWSER=webkit  node scripts/run-browser-smokes.mjs  # 6 core smokes on webkit
+node scripts/run-browser-smokes.mjs    # 9 chromium smokes (8 core + a11y)
+PLAYWRIGHT_BROWSER=firefox node scripts/run-browser-smokes.mjs  # 8 core smokes on firefox
+PLAYWRIGHT_BROWSER=webkit  node scripts/run-browser-smokes.mjs  # 8 core smokes on webkit
 node scripts/run-determinism-smoke.mjs # state-hash equality + browser .haggislog replay hash
-node scripts/run-visual-gate.mjs verify # perceptual aHash
+node scripts/run-visual-gate.mjs verify # whole-room + protagonist-detail aHashes
 node scripts/run-a11y-gate.mjs          # WCAG 2.2 AA spot-checks (hand-rolled)
 node scripts/run-soak-gate.mjs          # memory-growth soak (15s; heap budget 5 MB)
 
 # Supply-chain
-cargo deny check                        # license compliance + RustSec advisories + source policy
+cargo deny check                        # broad licence policy + RustSec advisories + source policy
 cargo machete                           # unused Rust dependencies
 gitleaks detect --source . --no-banner  # secret scan across git history
 osv-scanner --recursive .               # cross-ecosystem CVE scan (Cargo + npm + Go)
@@ -65,6 +65,24 @@ osv-scanner --recursive .               # cross-ecosystem CVE scan (Cargo + npm 
 cargo test -p hub-hardlang --test differential_hash
 cargo test -p hub-hardlang --test differential_rng -- --include-ignored
 ```
+
+The six Vite-preview runners bind and probe explicit `127.0.0.1` loopback ports (`43173` through
+`43178` by default) so another dev server on `localhost` or Vite's common `4173` preview port cannot
+impersonate a healthy hub preview. They then use one process-aware readiness check. Its default
+startup window is 20 seconds; operators may set `HAGGIS_PREVIEW_READY_TIMEOUT_MS` to an integer from
+1,000 through 120,000ms for unusually loaded hosts. HTTP 5xx responses and connection failures retry
+within that window, while a preview process that exits fails immediately with its code or signal.
+This changes only harness readiness: smoke coverage, paint budgets, and product boot behaviour
+remain fixed.
+Once a preview answers, browser smokes allow up to 30 seconds for their exact initial host hook or
+DOM condition on a cold browser. Post-interaction assertions retain their shorter, scenario-specific
+limits, so host startup resilience does not dilute behavioural failure detection.
+
+Production targets ES2022 and the modern browser floor continuously exercised by current Chromium,
+Firefox, and WebKit. Vite's module-preload compatibility polyfill is explicitly disabled; native
+module preloading and Vite's dynamic-import dependency helper retain diagnostics, recovery, and
+mascot-fallback chunk loading. Supporting older browsers requires a deliberate target and gate
+change rather than silently charging every current visitor for an untested shim.
 
 The live production probe is deliberately opt-in rather than part of PR/release CI because production can temporarily lag a branch under review:
 
@@ -195,7 +213,7 @@ Programmer art is allowed during internal iteration. Public-facing placeholder s
 - Initial WASM gzip: <= 300 KB lean / <= 500 KB substantial.
 - Total initial critical-path gzip: <= 750 KB.
 - Performance (paint timing): asserted via the hand-rolled `haggis-eval perf paint-timing` gate (`scripts/run-paint-gate.mjs`) reading the W3C Paint Timing API + a `hub:firstFrame` user-mark. Budgets in `perf-budgets.json paint.max_ms` calibrated against Linux CI medians.
-- Accessibility: asserted via the hand-rolled `haggis-eval a11y` gate (`scripts/run-a11y-gate.mjs` → `scripts/smoke-a11y.mjs`), 29 WCAG 2.2 AA spot-checks covering page language (3.1.1), viewport zoom (1.4.4), page title (2.4.2), canvas accessible name and fallback help (1.1.1), live door status (4.1.3), interactive element accessible name (4.1.2), label-in-name (2.5.3), keyboard reachability (2.1.1), focus indicator visibility (2.4.7), computed contrast ratio (1.4.3) on every declared text pair, self-hosted font load verification, and a runtime page-error check. No axe-core dep; the hub's a11y surface is small + stable enough that focused asserts are more honest than a generic 80-rule engine.
+- Accessibility: asserted via the hand-rolled `haggis-eval a11y` gate (`scripts/run-a11y-gate.mjs` → `scripts/smoke-a11y.mjs`), 38 WCAG 2.2 AA spot-checks covering page language (3.1.1), viewport zoom (1.4.4), page title (2.4.2), canvas accessible name and fallback help (1.1.1), the single live door status (4.1.3), interactive element accessible name plus truthful toggle/disclosure state (4.1.2), label-in-name (2.5.3), native door disclosure, keyboard order, Escape focus restoration, and real boot-time plus post-boot recovery with room teardown (2.1.1), focus indicator visibility (2.4.7), portrait reflow at 390×844 and the supported 320×568 floor with at least 24px ledger breathing room plus 844×390 status composition (1.4.10), 44px persistent target sizes (2.5.8), computed contrast ratio (1.4.3) on every declared text pair, self-hosted font load verification, and a contained runtime page-error check. No axe-core dep; the hub's a11y surface is small + stable enough that focused asserts are more honest than a generic 80-rule engine.
 - Lighthouse best practices: the signal this score provides is covered by existing gates without the Lighthouse dependency — security gate (CSP, HSTS, X-Frame-Options, COOP, CORP, Permissions-Policy), browser smoke (JS errors[] checked on every run), and `verify-dist.mjs` (doctype, charset, lang attribute, favicon, manifest). The bundle has no third-party JS libraries, so the "vulnerable library version" check is N/A. Not adding the Lighthouse dep per the hand-roll-over-library policy.
 - LCP: <= 2.5s.
 - CLS: <= 0.05.
@@ -234,7 +252,7 @@ Product:
 - The domain joke is visible.
 - The haggis hub is playable.
 - Wild Haggis Survivors can be launched.
-- A direct launch button exists outside the canvas.
+- A visible native Doors control and semantic direct links exist outside the canvas.
 - Reduced-motion or non-game fallback path exists.
 
 Engineering:

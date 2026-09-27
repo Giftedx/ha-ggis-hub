@@ -12,7 +12,7 @@ Browser
   | loads static assets from CDN
   v
 TypeScript/Vite host
-  |-- DOM shell, routes, direct links
+  |-- responsive DOM shell, routes, canonical door links
   |-- input capture and audio unlock
   |-- hub-owned settings persistence
   |-- renderer lifecycle
@@ -35,7 +35,7 @@ Rust hub-core
 - Rust core owns deterministic truth.
 - WASM wrapper owns serialization and boundary shape.
 - TypeScript host owns browser APIs.
-- Renderer owns pixels only.
+- Renderer owns pixels only; semantic HTML owns instructions and runtime status copy.
 - Deployment config owns headers, caching, redirects, and source-map posture.
 
 ## Top-level layout
@@ -56,7 +56,7 @@ src/
   render/
   wasm/
 tests/
-  golden/          # visual gate: aHash goldens + tolerance config
+  golden/          # visual gate: whole-room + focal-detail aHash goldens/tolerances
 tools/
   haggis-eval/     # Go CLI orchestrating the full eval set
 public/

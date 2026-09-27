@@ -57,13 +57,22 @@ export function createMusicController({
 
   function setPausedState(): void {
     button.className = 'scene-music';
-    button.textContent = 'music';
+    button.textContent = 'music off';
+    button.ariaPressed = 'false';
+    button.ariaBusy = 'false';
     const track = currentTrack();
     button.setAttribute(
       'aria-label',
-      track === undefined ? 'Hub music unavailable' : `Play hub music: ${track.title}`
+      track === undefined ? 'Music off — unavailable' : `Music off — play ${track.title}`
     );
     button.disabled = track === undefined;
+  }
+
+  function setLoadingState(track: MusicTrackModel): void {
+    setPausedState();
+    button.textContent = 'music…';
+    button.ariaBusy = 'true';
+    button.setAttribute('aria-label', `Music… loading ${track.title}`);
   }
 
   function setPlayingState(): void {
@@ -71,8 +80,9 @@ export function createMusicController({
     // WCAG 2.5.3 label-in-name: the accessible name must contain the
     // visible "music on" text, so the label leads with it.
     button.textContent = 'music on';
-    button.setAttribute('aria-label', 'Hub music on — press to pause');
-    button.disabled = false;
+    button.ariaPressed = 'true';
+    button.ariaBusy = 'false';
+    button.setAttribute('aria-label', 'Music on — press to pause');
   }
 
   function persistMusicSettings(enabled: boolean): void {
@@ -99,6 +109,7 @@ export function createMusicController({
     inFlight = true;
     wantsPlayback = true;
     applyCurrentTrack();
+    setLoadingState(track);
     try {
       await audio.play();
       if (!audio.paused) {

@@ -11,6 +11,7 @@
 // + tears down.
 
 import { chromium } from 'playwright';
+import { SMOKE_BOOT_TIMEOUT_MS } from './browser-factory.mjs';
 
 const URL_BASE = process.env.SCREENSHOT_URL ?? 'http://localhost:4177/';
 const SOAK_SECS = Number(process.env.HAGGIS_SOAK_SECS ?? '15');
@@ -33,8 +34,8 @@ try {
   await page.goto(`${URL_BASE}?seed=42`);
 
   // Wait until the game is running (WASM loaded + first render done).
-  await page.waitForFunction(() => typeof window.__stateHash === 'function', {
-    timeout: 15000,
+  await page.waitForFunction(() => typeof window.__stateHash === 'function', null, {
+    timeout: SMOKE_BOOT_TIMEOUT_MS,
   });
   log('game running — settling 2s before baseline sample…');
   await page.waitForTimeout(2000);

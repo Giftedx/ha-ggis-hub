@@ -1,15 +1,9 @@
-/* Old Standard TT — self-hosted latin subset, v22.
-   Source: Google Fonts (fonts.google.com/specimen/Old+Standard+TT).
-   License: SIL Open Font License 1.1 (OFL-1.1). */
 @font-face {
   font-family: 'Old Standard TT';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
   src: url('/fonts/old-standard-tt-latin-400.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
@@ -18,9 +12,6 @@
   font-weight: 400;
   font-display: swap;
   src: url('/fonts/old-standard-tt-latin-400i.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
@@ -29,33 +20,21 @@
   font-weight: 700;
   font-display: swap;
   src: url('/fonts/old-standard-tt-latin-700.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
-  color-scheme: light dark;
-  /* Hub Dawn Bothy tokens — locked in docs/decisions/0006-hub-visual-direction-highland-dawn-bothy.md.
-     The hub has its OWN palette/typography; it does NOT adopt WHS's DESIGN.md tokens. */
-  --hub-peat-brown:     #3a2418;
-  --hub-oat-tan:        #c4a878;
-  --hub-tatties-cream:  #f0e6c8;
-  --hub-neeps-orange:   #e4a020;
-  --hub-heather-purple: #7a4a9c;
-  --hub-dawn-pink:      #f4c8b8;
-  --hub-whisky-amber:   #c8842a;
-  --hub-bracken-green:  #5a7a5a;
-  --hub-cairn-stone:    #b8a878;
-  --hub-ember-red:      #c44218;
-  --hub-ink-deep:       #1a0e08;
-
-  color: var(--hub-tatties-cream);
-  background: var(--hub-peat-brown);
-  font-family: 'Old Standard TT', Georgia, "Iowan Old Style", "Apple Garamond",
-               Baskerville, "Times New Roman", serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  color-scheme: dark;
+  --peat: #120905;
+  --panel: linear-gradient(180deg, #1b0d07f5, #0d0503f2);
+  --cream: #f0e6c8;
+  --bright: #fff4d7;
+  --brass: #e4a020;
+  --line: #d8c8985c;
+  --display: 'Old Standard TT', Georgia, serif;
+  --utility: ui-sans-serif, system-ui, sans-serif;
+  color: var(--cream);
+  background: var(--peat);
+  font-family: var(--display);
 }
 
 * {
@@ -64,285 +43,480 @@
 
 html,
 body {
-  width: 100%;
-  height: 100%;
+  min-width: 18rem;
   margin: 0;
-  padding: 0;
   overflow: hidden;
-  background: var(--hub-ink-deep);
+  background: var(--peat);
 }
 
-#app {
+#app,
+.scene {
   position: fixed;
   inset: 0;
 }
 
 .scene {
+  --top: max(0.75rem, env(safe-area-inset-top));
+  --right: max(1.15rem, env(safe-area-inset-right));
+  --bottom: max(0.75rem, env(safe-area-inset-bottom));
+  --left: max(1.15rem, env(safe-area-inset-left));
+  --ph: 4.75rem;
+  overflow: hidden;
+  background: var(--peat);
+  isolation: isolate;
+}
+
+.scene::before {
+  content: '';
+  position: absolute;
+  inset: -2rem;
+  z-index: -2;
+  background: url('/art/bothy-storybook-backdrop.webp') center / cover no-repeat;
+  filter: blur(1rem) brightness(0.4) saturate(0.8);
+}
+
+.scene::after {
+  content: '';
   position: absolute;
   inset: 0;
-  display: block;
-  background: var(--hub-peat-brown);
-  /* Contain ::before's negative z-index fill within this element. */
-  isolation: isolate;
+  z-index: -1;
+  background: radial-gradient(circle, transparent 25%, #080301c7 100%);
+  pointer-events: none;
+}
+
+.scene-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(calc(100vw - 2.5rem), calc((100vh - 1.5rem) * 1.5));
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: #3a2418;
+  border: 1px solid #d8c89852;
+  box-shadow:
+    0 1rem 3rem #080301b8,
+    inset 0 0 0 1px #0803019c;
+  transform: translate(-50%, -50%);
+}
+
+.scene-frame::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #f4c8b82e;
+  box-shadow: inset 0 0 2rem #1209058f;
+  pointer-events: none;
 }
 
 .scene-canvas {
   display: block;
-  /* 3:2 playfield is centred on the viewport. On widescreens the extra
-     area is the deep peat-brown frame (bothy as a framed picture). On
-     portrait / tall viewports the letterbox bars are filled by a blurred
-     blow-up of the backdrop (.scene::before) so the scene fills the phone
-     instead of floating in dead brown. Transparent so that fill shows. */
-  width: 100vw;
-  height: 100vh;
-  object-fit: contain;
-  background: transparent;
-  image-rendering: auto;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
 }
 
-/* Portrait / tall viewports (narrower than the 3:2 playfield): a 3:2 painted
-   room cannot fill a tall phone without cropping the side-wall doors or
-   distorting the painting, so fill the top/bottom letterbox with a blurred,
-   dimmed blow-up of the backdrop. The crisp room sits centred over it; the
-   phone reads as full of scene. Widescreen (aspect >= 3:2) keeps the clean
-   framed border, so the landscape visual golden is unaffected. */
-@media (max-aspect-ratio: 3 / 2) {
-  .scene::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: url('/art/bothy-storybook-backdrop.webp') center center / cover no-repeat;
-    filter: blur(28px) brightness(0.5) saturate(0.85);
-    transform: scale(1.12);
-    pointer-events: none;
-  }
+.scene-brand,
+.scene-controls,
+.scene-guide,
+.scene-status,
+.scene-door-toggle,
+.scene-door-index {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: 0 0.5rem 1.4rem #080301a6;
 }
 
 .scene-brand {
   position: fixed;
-  left: 1.2rem;
-  bottom: 0.85rem;
+  top: var(--top);
+  left: var(--left);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  min-width: 9.25rem;
   margin: 0;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
-  font-style: italic;
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  opacity: 0.55;
-  text-shadow: 0 1px 8px var(--hub-ink-deep);
+  padding: 0.45rem 0.85rem 0.55rem;
   pointer-events: none;
-  z-index: 2;
-  user-select: none;
 }
 
-.scene-direct {
-  position: fixed;
-  right: 1.2rem;
-  bottom: 0.85rem;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
+.scene-brand-wordmark {
+  color: var(--bright);
+  font-size: 1.7rem;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  text-shadow: 0 1px #080301;
+}
+
+.scene-brand-equation {
+  color: #ceb47f;
+  font-size: 0.78rem;
   font-style: italic;
-  font-size: 0.72rem;
-  font-weight: 500;
-  text-decoration: none;
-  letter-spacing: 0.04em;
-  opacity: 0.55;
-  text-shadow: 0 1px 8px var(--hub-ink-deep);
-  pointer-events: auto;
-  transition: color 200ms ease, opacity 200ms ease;
-  z-index: 2;
+  font-weight: 400;
+  line-height: 1.1rem;
 }
 
-.scene-direct:hover,
-.scene-direct:focus-visible {
-  color: var(--hub-neeps-orange);
-  opacity: 0.92;
-}
-
-/* Keyboard focus indicator. Colour-shift alone isn't enough — WCAG
-   2.4.7 wants a visible non-colour signal too, so the outline is
-   explicit. Lantern-warm neeps-orange ring matches the hover/focus
-   text colour so the indicator reads as part of the bothy palette. */
-.scene-direct:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
-  border-radius: 2px;
+.scene-controls {
+  position: fixed;
+  top: var(--top);
+  right: var(--right);
+  z-index: 5;
+  display: flex;
+  overflow: hidden;
 }
 
 .scene-music,
 .scene-sfx {
-  position: fixed;
-  top: 0.85rem;
-  right: 1.2rem;
-  margin: 0;
-  padding: 0.34rem 0.52rem 0.38rem;
-  color: var(--hub-cairn-stone);
-  background: rgba(26, 14, 8, 0.74);
-  border: 1px solid rgba(184, 168, 120, 0.34);
-  border-radius: 3px;
-  font: inherit;
-  font-size: 0.72rem;
-  font-style: italic;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  opacity: 0.68;
+  min-width: 5.4rem;
+  min-height: 44px;
+  padding: 0.62rem 0.8rem;
+  color: #d5c69f;
+  background: transparent;
+  border: 0;
+  font: 600 0.7rem/1 var(--utility);
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
   cursor: pointer;
-  z-index: 2;
-  transition: color 200ms ease, border-color 200ms ease, opacity 200ms ease;
 }
 
-/* Sounds pill sits left of the music pill. State lives in its text
-   ("sounds on" / "sounds aff") — no persistent highlight, because a
-   default-on control lit orange all session would shout. */
-.scene-sfx {
-  right: 6.1rem;
+.scene-music {
+  border-left: 1px solid var(--line);
 }
 
-.scene-music:hover,
-.scene-music:focus-visible,
 .scene-music.is-playing,
-.scene-sfx:hover,
-.scene-sfx:focus-visible {
-  color: var(--hub-neeps-orange);
-  border-color: rgba(228, 160, 32, 0.66);
-  opacity: 0.95;
+:is(.scene-music, .scene-sfx):is(:hover, :focus-visible) {
+  color: var(--bright);
+  background: #c8842a2e;
 }
 
-.scene-music:focus-visible,
-.scene-sfx:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
+.scene-music.is-playing {
+  color: var(--brass);
+}
+
+.scene-controls button:active:not(:disabled),
+a.scene-door-option:active,
+.scene-door-toggle:active {
+  box-shadow: inset 0 -2px var(--brass);
 }
 
 .scene-music:disabled {
+  color: #9b8b686e;
   cursor: not-allowed;
-  opacity: 0.38;
 }
 
-.scene-fallback {
-  /* Screen-reader-only by default — charter playable path is discoverable
-     without a visible tutorial plate. Semantic content + direct link stay
-     in the DOM for WCAG fallback path; link expands on keyboard focus. */
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-  color: var(--hub-tatties-cream);
-  background: var(--hub-ink-deep);
-  font-family: inherit;
-  font-size: 0.78rem;
-  line-height: 1.35;
-  letter-spacing: 0.01em;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.scene-fallback h2,
-.scene-fallback p {
-  margin: 0;
-}
-
-.scene-fallback h2 {
-  color: var(--hub-cairn-stone);
-  font-size: 0.82rem;
-  font-style: italic;
-  letter-spacing: 0.04em;
-}
-
-.scene-fallback p + p {
-  margin-top: 0.35rem;
-}
-
-.scene-fallback a {
-  color: var(--hub-neeps-orange);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  pointer-events: auto;
-}
-
-.scene-fallback a:focus,
-.scene-fallback a:focus-visible {
-  position: fixed;
-  top: 0.9rem;
-  left: 1.2rem;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 0.55rem 0.7rem 0.6rem;
-  overflow: visible;
-  clip: auto;
-  white-space: normal;
-  max-width: min(21rem, calc(100vw - 2.4rem));
-  background: var(--hub-ink-deep);
-  border: 1px solid rgba(184, 168, 120, 0.28);
-  border-radius: 3px;
-  z-index: 3;
-}
-
-.scene-fallback a:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
+.scene-guide,
 .scene-status {
   position: fixed;
-  top: 0.9rem;
+  bottom: var(--bottom);
   left: 50%;
-  transform: translateX(-50%);
+  z-index: 5;
+  width: min(34rem, calc(100vw - 2.3rem));
+  min-height: 44px;
   margin: 0;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
-  font-size: 0.9rem;
-  font-style: italic;
-  letter-spacing: 0.02em;
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0.78;
+  padding: 0.72rem 1rem;
+  color: #ddcfaa;
+  font: 600 0.74rem/1.35 var(--utility);
+  text-align: center;
+  transform: translateX(-50%);
 }
 
+.scene-guide {
+  display: none;
+}
+
+.scene[data-state='ready'][data-interaction='none'][data-message='false'] .scene-guide {
+  display: block;
+}
+
+.scene-guide-touch,
 .scene-status:empty {
   display: none;
 }
 
-@media (max-width: 420px) {
-  .scene-fallback a:focus,
-  .scene-fallback a:focus-visible {
-    top: 0.65rem;
-    left: 0.7rem;
-    max-width: calc(100vw - 1.4rem);
-    padding: 0.45rem 0.55rem;
-    font-size: 0.72rem;
-    line-height: 1.25;
+.scene[data-state='loading'] .scene-status {
+  top: 50%;
+  bottom: auto;
+  width: auto;
+  min-width: 12rem;
+  transform: translate(-50%, -50%);
+}
+
+.scene[data-state='loading'] .scene-status::before {
+  content: '';
+  display: inline-block;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-right: 0.6rem;
+  background: var(--brass);
+  border-radius: 50%;
+  animation: hearth-breathe 1.4s ease-in-out infinite;
+}
+
+.scene-door-toggle {
+  position: fixed;
+  right: var(--right);
+  bottom: var(--bottom);
+  z-index: 6;
+  min-width: 5.4rem;
+  min-height: 44px;
+  padding: 0.62rem 0.8rem;
+  color: #d5c69f;
+  font: 700 0.7rem/1 var(--utility);
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.scene-door-toggle:is(:hover, :focus-visible),
+.scene-door-toggle[aria-expanded='true'] {
+  color: var(--bright);
+  background: #c8842a2e;
+}
+
+/* The ledger is the canonical link surface. On desktop it enters only when
+   keyboard focus reaches a door; portrait screens have room to keep it open. */
+.scene-door-index {
+  position: fixed;
+  bottom: calc(var(--bottom) + 3.5rem);
+  left: -100vw;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  width: min(46rem, calc(100vw - 2.3rem));
+  overflow: hidden;
+  background: var(--line);
+}
+
+.scene-door-index:is(.is-open, :focus-within) {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.scene-door-index-heading {
+  grid-column: 1 / -1;
+  padding: 0.6rem 0.8rem;
+  color: #cbb98e;
+  background: var(--panel);
+  font: 700 0.62rem/1 var(--utility);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.scene-door-option {
+  display: flex;
+  min-width: 0;
+  min-height: 62px;
+  padding: 0.68rem 0.78rem;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.4rem;
+  color: var(--cream);
+  background: var(--panel);
+  text-decoration: none;
+}
+
+a.scene-door-option:is(:hover, :focus-visible) {
+  color: var(--bright);
+  background: #2b190f;
+}
+
+.scene-door-option strong {
+  overflow: hidden;
+  font: 400 0.88rem/1.05 var(--display);
+  text-overflow: ellipsis;
+}
+
+.scene-door-option small {
+  color: #c8b587;
+  font: 700 0.56rem/1 var(--utility);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.scene-door-option:not(a) {
+  color: #9f916f;
+}
+
+.scene-fallback {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+:is(.scene-music, .scene-sfx, .scene-door-toggle, a.scene-door-option):focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: -3px;
+}
+
+@keyframes hearth-breathe {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.72);
   }
 }
 
-/* Dev-mode diagnostics overlay — visible only when ?debug=1 is in the URL.
-   Monospace, top-right, pointer-events off so it never blocks interaction. */
-.debug-overlay {
-  position: fixed;
-  top: 0.7rem;
-  right: 0.8rem;
-  margin: 0;
-  padding: 0.45rem 0.7rem;
-  background: rgba(26, 14, 8, 0.88);
-  color: var(--hub-tatties-cream);
-  font-family: 'Menlo', 'Consolas', 'Courier New', monospace;
-  font-size: 0.72rem;
-  line-height: 1.55;
-  letter-spacing: 0.01em;
-  pointer-events: none;
-  z-index: 10;
-  border: 1px solid rgba(184, 168, 120, 0.2);
-  border-radius: 3px;
-  white-space: pre;
-  user-select: none;
+@media (pointer: coarse) {
+  .scene-guide-keyboard {
+    display: none;
+  }
+
+  .scene-guide-touch {
+    display: inline;
+  }
+}
+
+@media (max-aspect-ratio: 3 / 2) {
+  .scene-frame {
+    top: calc(var(--top) + var(--ph));
+    width: min(100vw, 60rem);
+    transform: translateX(-50%);
+  }
+
+  .scene-guide,
+  .scene-status {
+    top: calc(var(--top) + var(--ph) + 66.6667vw + 0.9rem);
+    bottom: auto;
+  }
+
+  .scene-door-index,
+  .scene-door-index:is(.is-open, :focus-within) {
+    top: calc(var(--top) + var(--ph) + 66.6667vw + 4.75rem);
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .scene-door-toggle {
+    display: none;
+  }
+
+  .scene[data-door-id='wild-haggis-survivors']
+    .scene-door-option[data-game-id='wild-haggis-survivors'],
+  .scene[data-door-id='just-five-more-minutes']
+    .scene-door-option[data-game-id='just-five-more-minutes'] {
+    display: none;
+  }
+}
+
+@media (min-width: 601px) and (max-aspect-ratio: 3 / 2) {
+  .scene[data-interaction='launchable'] .scene-door-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .scene {
+    --top: max(0.6rem, env(safe-area-inset-top));
+    --right: max(0.6rem, env(safe-area-inset-right));
+    --bottom: max(0.6rem, env(safe-area-inset-bottom));
+    --left: max(0.6rem, env(safe-area-inset-left));
+    --ph: 3.8rem;
+  }
+
+  .scene-brand {
+    min-width: 0;
+    padding: 0.42rem 0.62rem;
+  }
+
+  .scene-brand-wordmark {
+    font-size: 1.25rem;
+  }
+
+  .scene-brand-equation {
+    font-size: 0.67rem;
+    line-height: 0.82rem;
+  }
+
+  .scene-music,
+  .scene-sfx {
+    min-width: 4.4rem;
+    padding-inline: 0.55rem;
+    font-size: 0.64rem;
+  }
+
+  .scene-guide,
+  .scene-status,
+  .scene-door-index {
+    width: calc(100vw - 1.2rem);
+  }
+
+  .scene-guide,
+  .scene-status {
+    padding: 0.7rem 0.8rem;
+    font-size: 0.7rem;
+  }
+
+  .scene-door-index {
+    grid-template-columns: 1fr;
+  }
+
+  .scene-door-option {
+    min-height: 50px;
+    padding: 0.62rem 0.75rem;
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .scene {
+    --top: 0.4rem;
+    --right: 0.4rem;
+    --bottom: 0.4rem;
+    --left: 0.4rem;
+  }
+
+  .scene-frame {
+    top: 50%;
+    width: min(calc(100vw - 14rem), 150vh);
+    transform: translate(-50%, -50%);
+  }
+
+  .scene-brand-wordmark {
+    font-size: 1.2rem;
+  }
+
+  .scene-brand-equation {
+    font-size: 0.64rem;
+    line-height: 0.78rem;
+  }
+
+  .scene-music,
+  .scene-sfx {
+    min-width: 4rem;
+    font-size: 0.62rem;
+  }
+
+  .scene-guide,
+  .scene-status {
+    top: auto;
+    bottom: var(--bottom);
+    left: 50%;
+    width: min(22rem, calc(100vw - 15rem), calc(150vh - 1rem));
+    min-height: 44px;
+    padding: 0.65rem 0.8rem;
+    font-size: 0.68rem;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .scene-door-index {
+    top: auto;
+    bottom: calc(var(--bottom) + 3.5rem);
+    width: min(36rem, calc(100vw - 1rem));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene[data-state='loading'] .scene-status::before {
+    animation: none;
+  }
 }

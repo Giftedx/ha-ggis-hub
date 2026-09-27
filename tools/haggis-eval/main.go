@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"time"
 
@@ -108,7 +109,7 @@ func main() {
 	}
 }
 
-func usage(w *os.File) {
+func usage(w io.Writer) {
 	fmt.Fprintln(w, "haggis-eval — ha.ggis Hub eval orchestrator")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Usage: haggis-eval <subcommand>")
@@ -121,13 +122,13 @@ func usage(w *os.File) {
 	fmt.Fprintln(w, "  coverage                   vitest --coverage (v8; thresholds: lines=100% stmts=100% fns=100% branches=100%)")
 	fmt.Fprintln(w, "  security                   Deploy-config gate (public/_headers + _redirects)")
 	fmt.Fprintln(w, "  perf                       Bundle-size budgets + paint-timing (scripts/perf-budgets.mjs + scripts/run-paint-gate.mjs)")
-	fmt.Fprintln(w, "  browser                    Playwright smokes on chromium (door-launch + door-tap + pointer-drive + music-toggle + a11y)")
-	fmt.Fprintln(w, "  multi-browser              Core smokes (no a11y) on firefox + webkit")
+	fmt.Fprintln(w, "  browser                    9 chromium smokes (8 core + a11y: door-launch, door-tap, pointer-drive, music-toggle, sfx-toggle, reduced-motion, locked-door, debug-overlay)")
+	fmt.Fprintln(w, "  multi-browser              8 core smokes on firefox + webkit (no a11y)")
 	fmt.Fprintln(w, "  determinism                Same seed + same input hash equality; browser .haggislog replay hash")
 	fmt.Fprintln(w, "  differential rng           WAT vs Rust xoshiro128**, 1M draws")
 	fmt.Fprintln(w, "  differential hash          C vs Rust FNV-1a, vectors + 100k fuzz")
 	fmt.Fprintln(w, "  visual [verify|capture]    Perceptual aHash diff vs tests/golden/ (default verify)")
-	fmt.Fprintln(w, "  a11y                       Hand-rolled WCAG 2.2 AA spot-checks (lang, contrast, focus, names)")
+	fmt.Fprintln(w, "  a11y                       38 WCAG 2.2 AA spot-checks (lang, names, disclosure, recovery, reflow, targets, focus, contrast, font)")
 	fmt.Fprintln(w, "  soak                       Memory-growth soak (15s RAF loop; GC before/after; heap budget 5 MB)")
 	fmt.Fprintln(w, "  supply-chain               cargo deny + cargo machete + gitleaks (secret scan) + osv-scanner (cross-ecosystem CVE scan)")
 	fmt.Fprintln(w, "  production                 Opt-in live probe for ha.ggis.xyz, apex redirect, headers/assets, /wild/, /just-five-more-minutes/, and /__version")

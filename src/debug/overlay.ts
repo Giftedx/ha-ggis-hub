@@ -1,7 +1,8 @@
+import './overlay.css';
+
 // Dev-only diagnostics overlay. Mounted when the page is loaded with
-// `?debug=1` (or `?debug`). Never affects production bundles — the
-// createDebugOverlay export is tree-shakeable and only called from the
-// conditional branch in main.ts.
+// `?debug=1` (or `?debug`). Its code and presentation stay together in the
+// capability chunk loaded by the conditional branch in bothy-module.ts.
 
 export interface DebugStats {
   readonly fps: number;

@@ -4,12 +4,12 @@
 // the visitor actually SEES.
 //
 // Approach: capture the playfield canvas at a deterministic seed plus
-// fixed animation phase, resize to 16x16 grayscale via sharp, compute
-// a 256-bit average-hash (aHash) per scene, compare against the
-// recorded golden hash in tests/golden/visual-budgets.json via Hamming
-// distance. Threshold is per-scene; the current 8 / 256 budget is
-// reserved for browser/OS rendering noise and real layout/palette
-// drift, not animation timing.
+// fixed animation phase, then compute two grayscale average hashes:
+// a 16x16 / 256-bit whole-room signal for layout + palette and a
+// 32x32 / 1024-bit protagonist-region signal for character detail.
+// Both compare against tests/golden/visual-budgets.json via Hamming
+// distance. Per-signal thresholds are reserved for browser/OS noise,
+// not animation timing or accepted art drift.
 //
 // Modes:
 //   capture  — take screenshot, save golden PNG + hash. Use when
@@ -26,10 +26,10 @@
 // subcommand.
 
 import { chromium } from 'playwright';
-import sharp from 'sharp';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ahashFromPngBytes, hammingDistanceHex } from './visual-hash.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
@@ -60,6 +60,15 @@ const SCENES = [
     // calibration that sourced this from 4 consecutive Linux CI runs
     // (stable 3-bit drift against the Windows-captured golden).
     toleranceBits: 8,
+    // Whole-room aHash can miss a character-sized replacement after the
+    // 540×360 frame is reduced to 16×16. Pin the fixed-seed protagonist
+    // region independently at 32×32 so mascot silhouette/detail drift has
+    // its own 1024-bit signal rather than borrowing room-scale tolerance.
+    detail: {
+      region: { left: 120, top: 155, width: 140, height: 115 },
+      size: 32,
+      toleranceBits: 24,
+    },
   },
 ];
 
@@ -75,75 +84,29 @@ if (MODE !== 'capture' && MODE !== 'verify') {
 mkdirSync(GOLDEN_DIR, { recursive: true });
 
 // Load existing budgets or seed a fresh file.
-let budgets = { schema: 1, scenes: {} };
+let budgets = { schema: 2, scenes: {} };
 if (existsSync(BUDGET_FILE)) {
   try {
     budgets = JSON.parse(readFileSync(BUDGET_FILE, 'utf8'));
   } catch (err) {
     log('failed to parse existing visual-budgets.json — rewriting fresh');
-    budgets = { schema: 1, scenes: {} };
+    budgets = { schema: 2, scenes: {} };
   }
 }
-
-// Compute aHash from a sharp Buffer:
-//   1. resize to 16x16 grayscale (raw pixel array)
-//   2. compute mean intensity
-//   3. each pixel > mean -> bit 1, else bit 0
-//   4. assemble 256-bit hash as 64-char hex
-async function ahashFromPngBytes(pngBytes) {
-  const { data } = await sharp(pngBytes)
-    .resize(16, 16, { fit: 'fill', kernel: 'lanczos3' })
-    .grayscale()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-
-  // data is 256 bytes, each is the gray pixel value 0..255.
-  let sum = 0;
-  for (const v of data) sum += v;
-  const mean = sum / data.length;
-
-  // Build 32 bytes = 256 bits. Bit i (within byte) corresponds to
-  // pixel (byteIdx*8 + bitIdx) in row-major order.
-  const hashBytes = Buffer.alloc(32, 0);
-  for (let i = 0; i < 256; i += 1) {
-    if (data[i] > mean) {
-      const byteIdx = i >> 3;
-      const bitIdx = i & 7;
-      hashBytes[byteIdx] |= 1 << bitIdx;
-    }
-  }
-  return hashBytes.toString('hex');
-}
-
-function hammingDistanceHex(aHex, bHex) {
-  if (aHex.length !== bHex.length) {
-    throw new Error(`hash length mismatch: ${aHex.length} vs ${bHex.length}`);
-  }
-  const a = Buffer.from(aHex, 'hex');
-  const b = Buffer.from(bHex, 'hex');
-  let distance = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    let diff = a[i] ^ b[i];
-    while (diff !== 0) {
-      distance += diff & 1;
-      diff >>>= 1;
-    }
-  }
-  return distance;
-}
+budgets.schema = 2;
 
 async function captureScene(page, scene) {
   await page.setViewportSize(scene.viewport);
   const url = `${URL_BASE}?seed=${scene.seed}&visualGatePhase=${scene.phaseSeconds}`;
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForTimeout(scene.settleMs);
-  // Capture the canvas element specifically, not the page chrome.
-  // Falls back to a full screenshot if the canvas isn't found.
+  // Serialize the backing bitmap rather than taking an element screenshot.
+  // Playwright element screenshots include HTML chrome that overlaps the
+  // element's rectangle; toDataURL keeps this gate about rendered room pixels.
   const canvas = await page.$('canvas.scene-canvas');
-  const pngBytes = canvas
-    ? await canvas.screenshot({ type: 'png' })
-    : await page.screenshot({ type: 'png' });
-  return pngBytes;
+  if (!canvas) return page.screenshot({ type: 'png' });
+  const dataUrl = await canvas.evaluate((element) => element.toDataURL('image/png'));
+  return Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
 }
 
 const browser = await chromium.launch();
@@ -160,6 +123,10 @@ try {
     log(`scene: ${scene.name}`);
     const pngBytes = await captureScene(page, scene);
     const hash = await ahashFromPngBytes(pngBytes);
+    const detailHash = await ahashFromPngBytes(pngBytes, {
+      size: scene.detail.size,
+      region: scene.detail.region,
+    });
 
     if (MODE === 'capture') {
       const pngPath = resolve(GOLDEN_DIR, `${scene.name}.png`);
@@ -167,11 +134,18 @@ try {
       budgets.scenes[scene.name] = {
         hash,
         toleranceBits: scene.toleranceBits,
+        detail: {
+          hash: detailHash,
+          toleranceBits: scene.detail.toleranceBits,
+          size: scene.detail.size,
+          region: scene.detail.region,
+        },
         capturedAt: new Date().toISOString(),
       };
       log(`  captured: ${pngPath}`);
       log(`  hash:     ${hash}`);
-      report.scenes.push({ name: scene.name, mode: 'capture', hash });
+      log(`  detail:   ${detailHash}`);
+      report.scenes.push({ name: scene.name, mode: 'capture', hash, detailHash });
       continue;
     }
 
@@ -184,12 +158,35 @@ try {
       report.scenes.push({ name: scene.name, mode: 'verify', status: 'no-golden', hash });
       continue;
     }
+    if (!golden.detail) {
+      log(`  no protagonist-detail golden — run 'capture' to accept the reviewed art`);
+      log(`  current detail: ${detailHash}`);
+      exitCode = 1;
+      report.scenes.push({
+        name: scene.name,
+        mode: 'verify',
+        status: 'no-detail-golden',
+        hash,
+        detailHash,
+      });
+      continue;
+    }
     const distance = hammingDistanceHex(hash, golden.hash);
     const tolerance = golden.toleranceBits ?? scene.toleranceBits;
-    const ok = distance <= tolerance;
+    const detailDistance = hammingDistanceHex(detailHash, golden.detail.hash);
+    const detailTolerance = golden.detail.toleranceBits ?? scene.detail.toleranceBits;
+    const detailBits = scene.detail.size * scene.detail.size;
+    const wholeOk = distance <= tolerance;
+    const detailOk = detailDistance <= detailTolerance;
+    const ok = wholeOk && detailOk;
     log(`  golden:   ${golden.hash}`);
     log(`  current:  ${hash}`);
-    log(`  hamming:  ${distance} / 256 (tolerance ${tolerance})  ${ok ? 'OK' : 'DRIFT'}`);
+    log(`  hamming:  ${distance} / 256 (tolerance ${tolerance})  ${wholeOk ? 'OK' : 'DRIFT'}`);
+    log(`  detail golden:  ${golden.detail.hash}`);
+    log(`  detail current: ${detailHash}`);
+    log(
+      `  detail hamming: ${detailDistance} / ${detailBits} (tolerance ${detailTolerance})  ${detailOk ? 'OK' : 'DRIFT'}`
+    );
     report.scenes.push({
       name: scene.name,
       mode: 'verify',
@@ -198,6 +195,10 @@ try {
       golden: golden.hash,
       distance,
       tolerance,
+      detailHash,
+      detailGolden: golden.detail.hash,
+      detailDistance,
+      detailTolerance,
     });
     if (!ok) exitCode = 1;
   }

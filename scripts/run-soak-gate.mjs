@@ -5,17 +5,23 @@
 // Exit 0: soak passed. Exit 1: heap grew past budget or page errors.
 
 import { spawnSync } from 'node:child_process';
-import { request } from 'node:http';
 import { spawnPnpm, spawnPnpmSync } from './pinned-pnpm.mjs';
+import {
+  assertPreviewPortAvailable,
+  previewReadyTimeoutMs,
+  waitForPreview,
+} from './preview-readiness.mjs';
 
 const NODE = process.execPath;
 
-const PORT = process.env.HAGGIS_SOAK_PORT ?? '4177';
+const PORT = process.env.HAGGIS_SOAK_PORT ?? '43178';
+const HOST = '127.0.0.1';
 const portNumber = Number(PORT);
 if (!/^(?:[1-9]\d{0,4})$/.test(PORT) || !Number.isInteger(portNumber) || portNumber > 65535) {
   throw new Error(`Invalid preview port: ${PORT}`);
 }
-const BASE = `http://localhost:${PORT}/`;
+const BASE = `http://${HOST}:${PORT}/`;
+const PREVIEW_READY_TIMEOUT_MS = previewReadyTimeoutMs();
 
 function log(...args) {
   console.log('[run-soak-gate]', ...args);
@@ -30,34 +36,18 @@ function buildDist() {
   }
 }
 
-function waitForPort(url, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const deadline = Date.now() + timeoutMs;
-    const attempt = () => {
-      const req = request(url, { method: 'HEAD' }, (res) => {
-        res.resume();
-        if (res.statusCode && res.statusCode < 500) resolve();
-        else if (Date.now() > deadline) reject(new Error(`bad status ${res.statusCode}`));
-        else setTimeout(attempt, 200);
-      });
-      req.on('error', () => {
-        if (Date.now() > deadline) reject(new Error('timeout'));
-        else setTimeout(attempt, 200);
-      });
-      req.end();
-    };
-    attempt();
-  });
-}
-
 buildDist();
+await assertPreviewPortAvailable(portNumber, HOST);
 
-log(`starting preview on :${PORT}…`);
+log(`starting preview on ${HOST}:${PORT} (ready timeout ${PREVIEW_READY_TIMEOUT_MS}ms)…`);
 const isPosix = process.platform !== 'win32';
-const preview = spawnPnpm(['exec', 'vite', 'preview', '--port', PORT, '--strictPort'], {
-  stdio: ['ignore', 'pipe', 'pipe'],
-  detached: isPosix,
-});
+const preview = spawnPnpm(
+  ['exec', 'vite', 'preview', '--host', HOST, '--port', PORT, '--strictPort'],
+  {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: isPosix,
+  }
+);
 
 const previewOut = [];
 preview.stdout.on('data', (b) => previewOut.push(b.toString()));
@@ -78,7 +68,7 @@ function killPreview() {
 
 let exitCode = 0;
 try {
-  await waitForPort(BASE, 8000);
+  await waitForPreview(BASE, preview, { timeoutMs: PREVIEW_READY_TIMEOUT_MS });
   log(`preview ready at ${BASE}`);
 
   const r = spawnSync(NODE, ['scripts/smoke-soak.mjs'], {

@@ -8,31 +8,32 @@ Every other gate verifies mechanism (typecheck, vitest, build, perf budgets, det
 
 | File | Purpose |
 |---|---|
-| `visual-budgets.json` | Per-scene aHash + tolerance. The source of truth for "what the bothy should look like." |
+| `visual-budgets.json` | Per-scene whole-room + protagonist-detail aHashes and tolerances. The source of truth for "what the bothy should look like." |
 | `<scene-name>.png` | The captured golden screenshot. Human-reviewable. The hash above is computed from this. |
 
 ## How the gate works
 
 1. The gate script (`scripts/smoke-visual-gate.mjs`) opens the deployed hub at a deterministic seed and animation phase (`?seed=42&visualGatePhase=0`).
-2. Captures the playfield canvas as PNG bytes.
-3. Resizes to 16×16 grayscale via `sharp`.
-4. Computes a **256-bit average hash (aHash)**: each downsampled pixel is 1 if brighter than the frame mean, 0 otherwise.
-5. Compares against the recorded golden hash via **Hamming distance**.
-6. Passes if the distance is within the per-scene tolerance (currently 8 / 256 ≈ 3%).
+2. Serializes the canvas backing bitmap as PNG bytes via `toDataURL` so overlapping HTML chrome and CSS framing cannot pollute the room-art golden.
+3. Computes a 16×16 grayscale **whole-room aHash** (256 bits) for composition and palette.
+4. Crops the fixed-seed protagonist region and computes a 32×32 grayscale **detail aHash** (1024 bits) for mascot silhouette and surface changes.
+5. Compares both hashes against the recorded goldens via **Hamming distance**.
+6. Passes only when both distances are within tolerance: 8/256 for the room and 24/1024 for the protagonist.
 
 The fixed animation phase keeps particles, hearth flicker, dust motes, dawn pulse, and haggis breath from spending the Hamming budget on timing noise. The tolerance is reserved for browser/OS antialiasing noise and real layout or palette drift.
 
 ## Why aHash
 
-We're catching **perceptual** drift (the bothy now looks visibly different), not pixel-exact diffs (which would fail on every frame because of particles). aHash on a small downsampled grayscale image is the simplest tool that works:
+We're catching **perceptual** drift, not pixel-exact diffs. The two scales keep large composition and small character detail independently observable:
 
 - Different palette → mean shifts → every bit flips → big Hamming distance
 - Different layout → bright clusters move between cells → bits flip in that region
-- Same scene, sub-pixel browser/OS antialiasing noise → usually 0–8 bits flip → within tolerance
+- Different mascot art → the 32×32 detail hash changes even when the 16×16 room hash barely moves
+- Same scene, sub-pixel browser/OS antialiasing noise → stays within each signal's tolerance
 
-After the 2026-05-25 determinism pass, `bothy-idle-seed-42` is captured with `visualGatePhase=0`; three consecutive local verifies returned **0 / 256** Hamming distance. Before that freeze, normal animation timing alone could push local verifies to 10–12 bits against the golden, which was noise rather than an art regression.
+After the 2026-05-25 determinism pass, `bothy-idle-seed-42` is captured with `visualGatePhase=0`. The 2026-07-13 mascot replacement exposed the coarse hash's limit: it moved only **2/256** bits and falsely passed the 8-bit room tolerance, while the added protagonist signal moved **123/1024** bits and correctly exceeded its 24-bit tolerance. A stable accepted renderer verifies at 0 on both signals.
 
-This is dogfood-grade. If the project wants stronger guarantees later, swap aHash for `pHash` (DCT-based) or pixel-level `pixelmatch` — the script is one function-swap away.
+The gate remains intentionally simple and dependency-light; region signals can be added for future stable focal areas without making the entire canvas pixel-exact.
 
 ## When to capture vs verify
 
@@ -59,7 +60,8 @@ The script prints:
 ```
 [smoke-visual-gate]   golden:   <64 hex chars>
 [smoke-visual-gate]   current:  <64 hex chars>
-[smoke-visual-gate]   hamming:  N / 256 (tolerance T)  DRIFT
+[smoke-visual-gate]   hamming:         N / 256  (tolerance 8)  DRIFT
+[smoke-visual-gate]   detail hamming:  M / 1024 (tolerance 24) DRIFT
 ```
 
 Open the current screenshot side-by-side with the golden PNG in this directory. Decide:

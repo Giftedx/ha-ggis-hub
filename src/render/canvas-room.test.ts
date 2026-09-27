@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   STORYBOOK_BACKDROP_SRC,
+  computeHaggisSpriteLayout,
+  computeHaggisSpritePose,
   createCanvasRoomRenderer,
   computeVisualDoorBounds,
-  fitPromptLayout,
-  formatPromptText,
   type CanvasRoomSurface,
 } from './canvas-room';
-import { measurePixelText } from './sprites/pixel-font';
 import type { RoomDefinition } from '../wasm/boundary';
 import type { DecodedSnapshot } from '../wasm/snapshot-codec';
 
@@ -101,6 +100,9 @@ class RecordingCanvasContext {
   scale(x: number, y: number): void {
     this.calls.push(`scale:${x},${y}`);
   }
+  rotate(angle: number): void {
+    this.calls.push(`rotate:${angle}`);
+  }
 }
 
 class LoadedImage {
@@ -188,6 +190,91 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('computeHaggisSpritePose', () => {
+  it('holds a neutral authored pose at the idle phase origin', () => {
+    expect(computeHaggisSpritePose(0, false, false, false)).toEqual({
+      scaleX: 1,
+      scaleY: 1,
+      angle: 0,
+      bob: 0,
+    });
+  });
+
+  it('adds a restrained idle breath without rotating the character', () => {
+    const pose = computeHaggisSpritePose(Math.PI / (2 * 1.4), false, false, false);
+
+    expect(pose.scaleX).toBeCloseTo(0.994, 5);
+    expect(pose.scaleY).toBeCloseTo(1.012, 5);
+    expect(pose.angle).toBe(0);
+    expect(pose.bob).toBeCloseTo(-0.55, 5);
+  });
+
+  it('leans toward travel and mirrors the text-free art when facing left', () => {
+    expect(computeHaggisSpritePose(0, false, true, false)).toEqual({
+      scaleX: 1,
+      scaleY: 1,
+      angle: 0.045,
+      bob: 0,
+    });
+    expect(computeHaggisSpritePose(0, true, true, false)).toEqual({
+      scaleX: -1,
+      scaleY: 1,
+      angle: -0.045,
+      bob: 0,
+    });
+  });
+
+  it('adds a small grounded stride squash at the walk-cycle peak', () => {
+    const pose = computeHaggisSpritePose(1 / 12, false, true, false);
+
+    expect(pose.scaleX).toBeCloseTo(1.00875, 5);
+    expect(pose.scaleY).toBeCloseTo(0.975, 5);
+    expect(pose.angle).toBeCloseTo(0.057, 5);
+    expect(pose.bob).toBeCloseTo(-0.8, 5);
+  });
+
+  it('keeps only the directional silhouette under reduced motion', () => {
+    expect(computeHaggisSpritePose(19.25, true, true, true)).toEqual({
+      scaleX: -1,
+      scaleY: 1,
+      angle: 0,
+      bob: 0,
+    });
+  });
+});
+
+describe('computeHaggisSpriteLayout', () => {
+  const surface = { width: 540, height: 360 };
+
+  it('scales the mascot down at the back wall and up toward the foreground', () => {
+    const back = computeHaggisSpriteLayout(surface, 270, 96);
+    const middle = computeHaggisSpriteLayout(surface, 270, 236);
+    const front = computeHaggisSpriteLayout(surface, 270, 350);
+
+    expect(back.depthScale).toBe(0.82);
+    expect(back.width).toBe(85);
+    expect(middle.depthScale).toBeGreaterThan(back.depthScale);
+    expect(middle.width).toBe(97);
+    expect(front.depthScale).toBe(1.02);
+    expect(front.width).toBe(106);
+    expect(back.width).toBeLessThan(middle.width);
+    expect(middle.width).toBeLessThan(front.width);
+  });
+
+  it('keeps the complete painted footprint inside a 24px interior safe margin', () => {
+    const left = computeHaggisSpriteLayout(surface, -100, 350);
+    const right = computeHaggisSpriteLayout(surface, 900, 350);
+
+    expect(left.centerX - Math.ceil(left.width / 2)).toBeGreaterThanOrEqual(24);
+    expect(right.centerX + Math.ceil(right.width / 2)).toBeLessThanOrEqual(516);
+  });
+
+  it('clamps depth outside the playable range', () => {
+    expect(computeHaggisSpriteLayout(surface, 270, -100).depthScale).toBe(0.82);
+    expect(computeHaggisSpriteLayout(surface, 270, 900).depthScale).toBe(1.02);
+  });
+});
+
 describe('computeVisualDoorBounds', () => {
   it('returns one entry per door', () => {
     const surface = { width: 540, height: 360 };
@@ -262,31 +349,21 @@ describe('createCanvasRoomRenderer', () => {
     expect(context.calls.length).toBeGreaterThan(100);
   });
 
-  it('omits the prompt when there is no interaction', () => {
+  it('adds an active-door signal when an interaction is available', () => {
     const { surface, context: ctxA } = recordingSurface(1200, 800);
     createCanvasRoomRenderer(surface, ROOM).render(SNAPSHOT_NO_INTERACTION);
     const noInteractionCallCount = ctxA.calls.length;
     const { surface: surfaceB, context: ctxB } = recordingSurface(1200, 800);
     createCanvasRoomRenderer(surfaceB, ROOM).render(SNAPSHOT_AT_LAUNCHABLE);
-    // A scene WITH an interaction prompt should emit more draws than
-    // a scene with NO interaction (because the prompt adds glyphs).
+    // The active door adds its diegetic glow without painting prompt copy.
     expect(ctxB.calls.length).toBeGreaterThan(noInteractionCallCount);
   });
 
-  it('formats the launchable prompt with the registry-resolved title plus keyboard and tap hints', () => {
-    expect(formatPromptText('launchable', 'Wild Haggis Survivors')).toBe(
-      `AWA' IN — WILD HAGGIS SURVIVORS\nENTER SPACE E TAP`
-    );
-  });
+  it('never paints a duplicate canvas prompt when the semantic host owns interaction copy', () => {
+    const { surface, context: withoutPrompt } = recordingSurface(540, 360);
+    createCanvasRoomRenderer(surface, ROOM).render(SNAPSHOT_AT_LAUNCHABLE);
 
-  it('formats the locked prompt using the door title with a comin-soon suffix', () => {
-    expect(formatPromptText('locked', "Comin' Wi' The Next Moon")).toBe(
-      `COMIN' WI' THE NEXT MOON\nCOMIN' SOON.`
-    );
-  });
-
-  it('returns empty string when interaction kind is none', () => {
-    expect(formatPromptText('none', 'anything')).toBe('');
+    expect(withoutPrompt.calls).not.toContain('fillStyle:rgba(26, 14, 8, 0.92)');
   });
 
   it('renders without error in reduced-motion mode (particles + flicker suppressed)', () => {
@@ -306,7 +383,7 @@ describe('createCanvasRoomRenderer', () => {
     expect(context.calls).not.toContain('fillRect:54,14,432,108');
   });
 
-  it('draws the procedural haggis at storybook scale when the backdrop loads before the sprite', async () => {
+  it('keeps a silhouette visible, then draws the full procedural haggis when its fallback chunk is ready', async () => {
     // The backdrop WebP and the Wee Chieftain PNG are separate files that can
     // finish loading at different times. When the backdrop is painted but the
     // sprite is not yet ready, the procedural haggis must render over the
@@ -335,15 +412,19 @@ describe('createCanvasRoomRenderer', () => {
     vi.stubGlobal('Image', SelectiveImage);
     const fresh = await import('./canvas-room');
     const { surface, context } = recordingSurface(540, 360);
-    fresh
-      .createCanvasRoomRenderer(surface, ROOM, { fixedPhaseSeconds: 0 })
-      .render(SNAPSHOT_NO_INTERACTION);
+    const renderer = fresh.createCanvasRoomRenderer(surface, ROOM, { fixedPhaseSeconds: 0 });
+    renderer.render(SNAPSHOT_NO_INTERACTION);
     // Backdrop painted...
     expect(context.calls).toContain('drawImage:/art/bothy-storybook-backdrop.webp@0,0,540,360');
-    // ...but the haggis fell back to the procedural drawer (no sprite blit).
+    // ...and an immediate silhouette keeps the player visible while the
+    // failure-only procedural drawer loads.
+    expect(context.calls).toContain('fillStyle:#3a1e12');
     expect(context.calls.some((c) => c.startsWith('drawImage:/art/wee-chieftain-idle.png'))).toBe(
       false
     );
+    await vi.dynamicImportSettled();
+    renderer.render(SNAPSHOT_NO_INTERACTION);
+    expect(context.calls).toContain('fillStyle:#b46a38');
   });
 
   it('stages the Wee Chieftain as a room inhabitant instead of the dominant room mass', () => {
@@ -543,19 +624,20 @@ describe('createCanvasRoomRenderer', () => {
     expect(ctxDefault.calls.length).toBeGreaterThan(callsDefault);
   });
 
-  it('keeps the painted sprite front-facing when the haggis faces left (sprite path)', () => {
+  it('faces the painted sprite toward travel when the haggis moves left', () => {
     vi.stubGlobal('Image', LoadedImage);
     const { surface, context } = recordingSurface(540, 360);
     const renderer = createCanvasRoomRenderer(surface, ROOM, { fixedPhaseSeconds: 0 });
     // First render establishes prevPlayerX with the painted sprite loaded.
     renderer.render(SNAPSHOT_NO_INTERACTION);
-    // Second render: playerX drops 30 units → facingLeft, but the sprite
-    // must not mirror (readable "Haggis." lettering on the art).
+    // Second render: playerX drops 30 units → the text-free character art
+    // mirrors toward travel without changing any world-space behaviour.
     renderer.render({ ...SNAPSHOT_NO_INTERACTION, playerX: SNAPSHOT_NO_INTERACTION.playerX - 30 });
-    expect(context.calls).not.toContain('scale:-1,1');
+    expect(context.calls.some((call) => call.startsWith('scale:-'))).toBe(true);
     expect(context.calls.some((c) => c.startsWith('drawImage:/art/wee-chieftain-idle.png'))).toBe(
       true
     );
+    expect(context.calls).toContain('globalAlpha:0.18');
   });
 
   it('keeps the painted sprite inside the playfield at world-edge clamps', () => {
@@ -571,15 +653,21 @@ describe('createCanvasRoomRenderer', () => {
       c.startsWith('drawImage:/art/wee-chieftain-idle.png@')
     );
     expect(spriteDraws).toHaveLength(2);
-    for (const draw of spriteDraws) {
+    const spriteCenters = context.calls
+      .filter((call) => call.startsWith('translate:'))
+      .map((call) => Number(call.split(':')[1]!.split(',')[0]));
+    expect(spriteCenters).toHaveLength(2);
+    for (let index = 0; index < spriteDraws.length; index += 1) {
+      const draw = spriteDraws[index]!;
       const [, geometry] = draw.split('@');
       expect(geometry).toBeDefined();
       const parts = geometry!.split(',').map(Number);
       expect(parts).toHaveLength(4);
-      const x = parts[0]!;
+      const localX = parts[0]!;
       const width = parts[2]!;
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(x + width).toBeLessThanOrEqual(surfaceWidth);
+      expect(localX).toBe(-Math.round(width / 2));
+      expect(spriteCenters[index]).toBeGreaterThanOrEqual(width / 2);
+      expect(spriteCenters[index]).toBeLessThanOrEqual(surfaceWidth - width / 2);
     }
   });
 
@@ -676,225 +764,5 @@ describe('locked-door interaction rendering', () => {
     const { surface, context } = recordingSurface(540, 360);
     createCanvasRoomRenderer(surface, ROOM, { fixedPhaseSeconds: 0 }).render(SNAPSHOT_AT_LOCKED);
     expect(context.calls).toContain('fillStyle:#28182c');
-  });
-});
-
-describe('formatPromptText chap variant', () => {
-  it('swaps the locked second line to the chap sign when one is supplied', () => {
-    expect(formatPromptText('locked', "Comin' Wi' The Next Moon", 'NAE HAME YET.')).toBe(
-      `COMIN' WI' THE NEXT MOON\nNAE HAME YET.`
-    );
-  });
-
-  it('uppercases the chap sign so it renders in the single-case pixel font', () => {
-    expect(formatPromptText('locked', "Comin' Wi' The Next Moon", "no' the noo.")).toBe(
-      `COMIN' WI' THE NEXT MOON\nNO' THE NOO.`
-    );
-  });
-
-  it('keeps the passive COMIN SOON line when the chap sign is null or empty', () => {
-    expect(formatPromptText('locked', "Comin' Wi' The Next Moon", null)).toBe(
-      `COMIN' WI' THE NEXT MOON\nCOMIN' SOON.`
-    );
-    expect(formatPromptText('locked', "Comin' Wi' The Next Moon", '')).toBe(
-      `COMIN' WI' THE NEXT MOON\nCOMIN' SOON.`
-    );
-  });
-
-  it('ignores a chap sign for a launchable door', () => {
-    expect(formatPromptText('launchable', 'Wild Haggis Survivors', 'NAE HAME YET.')).toBe(
-      `AWA' IN — WILD HAGGIS SURVIVORS\nENTER SPACE E TAP`
-    );
-  });
-});
-
-describe('fitPromptLayout', () => {
-  const SURFACE_W = 540;
-  // The plate adds 8px around the text and must keep a margin off the
-  // canvas edges, so the widest line may measure at most SURFACE_W - 16.
-  const LIMIT = SURFACE_W - 16;
-
-  it('keeps every current registry prompt at full scale untouched', () => {
-    const texts = [
-      formatPromptText('launchable', 'Wild Haggis Survivors'),
-      formatPromptText('launchable', 'Just Five More Minutes', null, true),
-      formatPromptText('locked', "Comin' Wi' The Next Moon", 'NAE HAME YET.'),
-    ];
-    for (const text of texts) {
-      const layout = fitPromptLayout(SURFACE_W, text);
-      expect(layout.scale).toBe(2);
-      expect(layout.lines).toEqual(text.split('\n'));
-    }
-  });
-
-  it('drops to scale 1 when a long future title would spill off the plate', () => {
-    const longTitle = 'The Improbably Long Name O The Next Haggis Game';
-    const text = formatPromptText('launchable', longTitle);
-    expect(measurePixelText(text.split('\n')[0]!, 2)).toBeGreaterThan(LIMIT);
-
-    const layout = fitPromptLayout(SURFACE_W, text);
-
-    expect(layout.scale).toBe(1);
-    expect(layout.lines).toEqual(text.split('\n'));
-    for (const line of layout.lines) {
-      expect(measurePixelText(line, layout.scale)).toBeLessThanOrEqual(LIMIT);
-    }
-  });
-
-  it('floors at a bare ellipsis on a degenerate surface instead of looping forever', () => {
-    const layout = fitPromptLayout(20, 'HAGGIS\nENTER');
-    expect(layout.scale).toBe(1);
-    expect(layout.lines[0]).toBe('...');
-  });
-
-  it('truncates with an ellipsis when even scale 1 cannot hold a line', () => {
-    const absurd = `AWA' IN — ${'HAGGIS '.repeat(30).trim()}`;
-    expect(measurePixelText(absurd, 1)).toBeGreaterThan(LIMIT);
-
-    const layout = fitPromptLayout(SURFACE_W, `${absurd}\nENTER SPACE E TAP`);
-
-    expect(layout.scale).toBe(1);
-    expect(layout.lines[0]!.endsWith('...')).toBe(true);
-    expect(layout.lines[1]).toBe('ENTER SPACE E TAP');
-    for (const line of layout.lines) {
-      expect(measurePixelText(line, layout.scale)).toBeLessThanOrEqual(LIMIT);
-    }
-  });
-});
-
-describe('createCanvasRoomRenderer prompt overflow guard', () => {
-  it('never paints a prompt plate wider than the canvas for an absurd title', () => {
-    const longRoom: RoomDefinition = {
-      ...ROOM,
-      doors: [
-        {
-          // Unregistered id → title falls back to prettified kebab, which
-          // is exactly how an over-long future door name would arrive.
-          id: 'the-improbably-long-name-o-the-next-haggis-game-o-the-glen',
-          status: 'launchable',
-          bounds: { minX: 820, minY: 420, maxX: 940, maxY: 580 },
-        },
-      ],
-    };
-    const snapshot: DecodedSnapshot = {
-      ...SNAPSHOT_AT_LAUNCHABLE,
-      doors: longRoom.doors,
-    };
-    const { surface, context } = recordingSurface(540, 360);
-    createCanvasRoomRenderer(surface, longRoom, { fixedPhaseSeconds: 0 }).render(snapshot);
-
-    const plateWidths = context.calls
-      .filter((call) => call.startsWith('fillRect:'))
-      .map((call) => Number(call.split(':')[1]!.split(',')[2]));
-    for (const width of plateWidths) {
-      expect(width).toBeLessThanOrEqual(540);
-    }
-  });
-});
-
-describe('formatPromptText returning-visitor variant', () => {
-  it("greets a previously-entered door with AWA' BACK IN", () => {
-    expect(formatPromptText('launchable', 'Wild Haggis Survivors', null, true)).toBe(
-      `AWA' BACK IN — WILD HAGGIS SURVIVORS\nENTER SPACE E TAP`
-    );
-  });
-
-  it("keeps AWA' IN for a first-time door", () => {
-    expect(formatPromptText('launchable', 'Wild Haggis Survivors', null, false)).toBe(
-      `AWA' IN — WILD HAGGIS SURVIVORS\nENTER SPACE E TAP`
-    );
-    expect(formatPromptText('launchable', 'Wild Haggis Survivors')).toBe(
-      `AWA' IN — WILD HAGGIS SURVIVORS\nENTER SPACE E TAP`
-    );
-  });
-
-  it('ignores the previously-entered flag for locked doors', () => {
-    expect(formatPromptText('locked', "Comin' Wi' The Next Moon", null, true)).toBe(
-      `COMIN' WI' THE NEXT MOON\nCOMIN' SOON.`
-    );
-  });
-});
-
-describe('createCanvasRoomRenderer returning-door prompt', () => {
-  it('changes the launchable prompt glyphs when the door was previously entered', () => {
-    const firstTime = recordingSurface(540, 360);
-    createCanvasRoomRenderer(firstTime.surface, ROOM, { fixedPhaseSeconds: 0 }).render(
-      SNAPSHOT_AT_LAUNCHABLE
-    );
-
-    const returning = recordingSurface(540, 360);
-    createCanvasRoomRenderer(returning.surface, ROOM, {
-      fixedPhaseSeconds: 0,
-      enteredDoorIds: new Set(['wild-haggis-survivors']),
-    }).render(SNAPSHOT_AT_LAUNCHABLE);
-
-    // Same frozen phase + snapshot → the only thing that can differ is the
-    // prompt's first line, so the BACK IN greeting must move the glyph draws.
-    expect(returning.context.calls).not.toEqual(firstTime.context.calls);
-  });
-
-  it('leaves the prompt untouched for doors the visitor has not entered', () => {
-    const baseline = recordingSurface(540, 360);
-    createCanvasRoomRenderer(baseline.surface, ROOM, { fixedPhaseSeconds: 0 }).render(
-      SNAPSHOT_AT_LAUNCHABLE
-    );
-
-    const otherDoorEntered = recordingSurface(540, 360);
-    createCanvasRoomRenderer(otherDoorEntered.surface, ROOM, {
-      fixedPhaseSeconds: 0,
-      enteredDoorIds: new Set(['just-five-more-minutes']),
-    }).render(SNAPSHOT_AT_LAUNCHABLE);
-
-    expect(otherDoorEntered.context.calls).toEqual(baseline.context.calls);
-  });
-});
-
-describe('createCanvasRoomRenderer chap acknowledgement', () => {
-  it('changes the locked prompt glyphs after a chap so the chap reads on the door', () => {
-    const before = recordingSurface(540, 360);
-    createCanvasRoomRenderer(before.surface, ROOM, { fixedPhaseSeconds: 0 }).render(
-      SNAPSHOT_AT_LOCKED
-    );
-
-    const after = recordingSurface(540, 360);
-    const renderer = createCanvasRoomRenderer(after.surface, ROOM, { fixedPhaseSeconds: 0 });
-    renderer.notifyChap('NAE HAME YET.');
-    renderer.render(SNAPSHOT_AT_LOCKED);
-
-    // Same frozen phase + snapshot → the only thing that can differ is the
-    // prompt's second line, so a chap must move the recorded glyph draws.
-    expect(after.context.calls).not.toEqual(before.context.calls);
-  });
-
-  it('reverts the locked prompt to its passive line once the chap window passes', () => {
-    let now = 9_000;
-    vi.stubGlobal('performance', { now: () => now });
-
-    const baseline = recordingSurface(540, 360);
-    createCanvasRoomRenderer(baseline.surface, ROOM, { fixedPhaseSeconds: 0 }).render(
-      SNAPSHOT_AT_LOCKED
-    );
-
-    const chapped = recordingSurface(540, 360);
-    const renderer = createCanvasRoomRenderer(chapped.surface, ROOM, { fixedPhaseSeconds: 0 });
-    renderer.notifyChap('NAE HAME YET.');
-    now = 9_000 + 10_000; // far past any sane prompt window
-    renderer.render(SNAPSHOT_AT_LOCKED);
-
-    expect(chapped.context.calls).toEqual(baseline.context.calls);
-  });
-
-  it('leaves the launchable prompt untouched after a chap on the locked door', () => {
-    const baseline = recordingSurface(540, 360);
-    createCanvasRoomRenderer(baseline.surface, ROOM, { fixedPhaseSeconds: 0 }).render(
-      SNAPSHOT_AT_LAUNCHABLE
-    );
-
-    const after = recordingSurface(540, 360);
-    const renderer = createCanvasRoomRenderer(after.surface, ROOM, { fixedPhaseSeconds: 0 });
-    renderer.notifyChap('NAE HAME YET.');
-    renderer.render(SNAPSHOT_AT_LAUNCHABLE);
-
-    expect(after.context.calls).toEqual(baseline.context.calls);
   });
 });

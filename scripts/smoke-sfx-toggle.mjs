@@ -1,7 +1,7 @@
 // Browser smoke for the chap-sound toggle. Chap sounds default ON (they
 // only play inside the visitor's own chap gesture), so the pill must render
-// "sounds on" at rest, flip to "sounds aff" on click, persist the opt-out
-// into the versioned ggis_hub_settings record, and still be "aff" after a
+// "sound on" at rest, flip to "sound off" on click, persist the opt-out
+// into the versioned ggis_hub_settings record, and still be "off" after a
 // reload — the schema-2 envelope round-tripping in a real browser.
 
 import { launchBrowser } from './browser-factory.mjs';
@@ -21,15 +21,21 @@ try {
   const before = await page.evaluate(() => ({
     buttonText: document.querySelector('.scene-sfx')?.textContent?.trim() ?? null,
     buttonLabel: document.querySelector('.scene-sfx')?.getAttribute('aria-label') ?? null,
+    buttonPressed: document.querySelector('.scene-sfx')?.getAttribute('aria-pressed') ?? null,
   }));
-  if (before.buttonText !== 'sounds on') {
+  if (before.buttonText !== 'sound on') {
     throw new Error(
-      `expected initial sfx button text "sounds on", got ${JSON.stringify(before.buttonText)}`
+      `expected initial sfx button text "sound on", got ${JSON.stringify(before.buttonText)}`
     );
   }
-  if (before.buttonLabel !== 'Chap sounds on — press to turn them off') {
+  if (before.buttonLabel !== 'Sound on — press to turn chap sounds off') {
     throw new Error(
       `expected opt-out aria-label on the default-on toggle, got ${JSON.stringify(before.buttonLabel)}`
+    );
+  }
+  if (before.buttonPressed !== 'true') {
+    throw new Error(
+      `expected aria-pressed=true on the default-on toggle, got ${JSON.stringify(before.buttonPressed)}`
     );
   }
 
@@ -38,8 +44,9 @@ try {
     () => {
       const button = document.querySelector('.scene-sfx');
       return (
-        button?.textContent?.trim() === 'sounds aff' &&
-        button.getAttribute('aria-label') === 'Chap sounds aff — press to turn them on'
+        button?.textContent?.trim() === 'sound off' &&
+        button.getAttribute('aria-label') === 'Sound off — press to turn chap sounds on' &&
+        button.getAttribute('aria-pressed') === 'false'
       );
     },
     null,
@@ -63,7 +70,10 @@ try {
   // versioned envelope (digest verify + normalize) in a real browser.
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForFunction(
-    () => document.querySelector('.scene-sfx')?.textContent?.trim() === 'sounds aff',
+    () => {
+      const button = document.querySelector('.scene-sfx');
+      return button?.textContent?.trim() === 'sound off' && button.ariaPressed === 'false';
+    },
     null,
     { timeout: 4_000 }
   );

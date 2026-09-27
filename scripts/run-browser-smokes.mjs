@@ -6,17 +6,23 @@
 // Exit 0: all smokes passed. Exit 1: at least one failed.
 
 import { spawnSync } from 'node:child_process';
-import { request } from 'node:http';
 import { spawnPnpm, spawnPnpmSync } from './pinned-pnpm.mjs';
+import {
+  assertPreviewPortAvailable,
+  previewReadyTimeoutMs,
+  waitForPreview,
+} from './preview-readiness.mjs';
 
 const NODE = process.execPath;
 
-const PORT = process.env.HAGGIS_SMOKE_PORT ?? '4173';
+const PORT = process.env.HAGGIS_SMOKE_PORT ?? '43173';
+const HOST = '127.0.0.1';
 const portNumber = Number(PORT);
 if (!/^(?:[1-9]\d{0,4})$/.test(PORT) || !Number.isInteger(portNumber) || portNumber > 65535) {
   throw new Error(`Invalid preview port: ${PORT}`);
 }
-const BASE = `http://localhost:${PORT}/`;
+const BASE = `http://${HOST}:${PORT}/`;
+const PREVIEW_READY_TIMEOUT_MS = previewReadyTimeoutMs();
 const BROWSER = process.env.PLAYWRIGHT_BROWSER ?? 'chromium';
 const SMOKES = [
   'scripts/smoke-door-launch.mjs',
@@ -26,8 +32,9 @@ const SMOKES = [
   'scripts/smoke-sfx-toggle.mjs',
   'scripts/smoke-reduced-motion.mjs',
   'scripts/smoke-locked-door.mjs',
+  'scripts/smoke-debug-overlay.mjs',
   // smoke-a11y uses computed CSS and keyboard focus behaviour that is
-  // intentionally chromium-specific (29 WCAG AA spot-checks). Skipped
+  // intentionally chromium-specific (38 WCAG AA spot-checks). Skipped
   // for firefox/webkit runs where tab-focus behaviour is OS-dependent.
   ...(BROWSER === 'chromium' ? ['scripts/smoke-a11y.mjs'] : []),
 ];
@@ -45,36 +52,20 @@ function buildDist() {
   }
 }
 
-function waitForPort(url, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const deadline = Date.now() + timeoutMs;
-    const attempt = () => {
-      const req = request(url, { method: 'HEAD' }, (res) => {
-        res.resume();
-        if (res.statusCode && res.statusCode < 500) resolve();
-        else if (Date.now() > deadline) reject(new Error(`bad status ${res.statusCode}`));
-        else setTimeout(attempt, 200);
-      });
-      req.on('error', () => {
-        if (Date.now() > deadline) reject(new Error('timeout'));
-        else setTimeout(attempt, 200);
-      });
-      req.end();
-    };
-    attempt();
-  });
-}
-
 buildDist();
+await assertPreviewPortAvailable(portNumber, HOST);
 
-log(`starting preview on :${PORT}…`);
+log(`starting preview on ${HOST}:${PORT} (ready timeout ${PREVIEW_READY_TIMEOUT_MS}ms)…`);
 // detached:true on POSIX so vite becomes its own process-group leader
 // and we can kill the whole Vite process group via `process.kill(-pid)` below.
 const isPosix = process.platform !== 'win32';
-const preview = spawnPnpm(['exec', 'vite', 'preview', '--port', PORT, '--strictPort'], {
-  stdio: ['ignore', 'pipe', 'pipe'],
-  detached: isPosix,
-});
+const preview = spawnPnpm(
+  ['exec', 'vite', 'preview', '--host', HOST, '--port', PORT, '--strictPort'],
+  {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: isPosix,
+  }
+);
 
 const previewOut = [];
 preview.stdout.on('data', (b) => previewOut.push(b.toString()));
@@ -82,7 +73,7 @@ preview.stderr.on('data', (b) => previewOut.push(b.toString()));
 
 let failures = 0;
 try {
-  await waitForPort(BASE, 8000);
+  await waitForPreview(BASE, preview, { timeoutMs: PREVIEW_READY_TIMEOUT_MS });
   log(`preview ready at ${BASE}`);
 
   for (const smoke of SMOKES) {

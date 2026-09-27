@@ -188,15 +188,15 @@ export function createSfxController({ button, settings }: SfxControllerOptions):
   let enabled = settings.load().sfx.enabled;
 
   function render(): void {
-    button.className = 'scene-sfx';
+    button.ariaPressed = String(enabled);
     // WCAG 2.5.3 label-in-name: the accessible name must contain the
     // visible text, so the label leads with it and appends the action.
-    button.textContent = enabled ? 'sounds on' : 'sounds aff';
+    button.textContent = enabled ? 'sound on' : 'sound off';
     button.setAttribute(
       'aria-label',
       enabled
-        ? 'Chap sounds on — press to turn them off'
-        : 'Chap sounds aff — press to turn them on'
+        ? 'Sound on — press to turn chap sounds off'
+        : 'Sound off — press to turn chap sounds on'
     );
   }
 

@@ -87,11 +87,11 @@ read-modify-write the shared record so neither clobbers the other's section.
 }
 ```
 
-Progress is host-side presentation history: visits drive the returning-visitor
-greeting, `lockedChaps` keeps the coming-soon door's retort rotation going
-across visits, and `doorEntries` switches a door's prompt to `AWA' BACK IN`.
-Nothing in this record enters the Rust sim — seeds, state hashes, and
-`.haggislog` replay are unaffected by it.
+Progress is host-side presentation history: visits drive the transient
+returning-visitor greeting, `lockedChaps` keeps the coming-soon door's retort
+rotation going across visits, and `doorEntries` retains per-game entry history
+for future host presentation. Nothing in this record enters the Rust sim —
+seeds, state hashes, and `.haggislog` replay are unaffected by it.
 
 Do not use WHS keys from the hub.
 

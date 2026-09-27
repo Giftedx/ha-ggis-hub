@@ -19,6 +19,7 @@
 // (added 2026-05-29).
 
 import { chromium } from 'playwright';
+import { SMOKE_BOOT_TIMEOUT_MS } from './browser-factory.mjs';
 
 const URL_BASE = process.env.SCREENSHOT_URL ?? 'http://localhost:5173/';
 const SEED = 0xfeedf00dcafebeefn; // fixed test seed; any value works
@@ -38,7 +39,9 @@ async function captureFinalHash(browser) {
   page.on('pageerror', (e) => errors.push(`[ERROR] ${e.message}`));
 
   await page.goto(URL, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => typeof window.__advance === 'function', null, {
+    timeout: SMOKE_BOOT_TIMEOUT_MS,
+  });
 
   // Confirm the URL seed took effect.
   const seedSeen = await page.evaluate(() => String(window.__seed));

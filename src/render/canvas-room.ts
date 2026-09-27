@@ -2,7 +2,6 @@ import { HUB_GAME_REGISTRY, getGameById } from '../games/registry';
 import type { RoomDefinition, RoomDoorDefinition } from '../wasm/boundary';
 import type { DecodedSnapshot } from '../wasm/snapshot-codec';
 import { blitSprite } from './sprite';
-import { drawBothyHaggis } from './bothy-haggis';
 import { drawWhsHearthFrame, HEARTH_CANVAS_SIZE, HEARTH_FRAME_COUNT } from './whs-hearth';
 import { drawWhsBothyWalls, drawWhsBothyFloor, drawWhsDoor, type BothyEnvelope } from './whs-bothy';
 import { PALETTE, makeBeamGeometry, hardContactShadow } from './palette';
@@ -46,6 +45,9 @@ export interface CanvasRoomContext {
   ): void;
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
   clip(): void;
+  translate(x: number, y: number): void;
+  rotate(angle: number): void;
+  scale(x: number, y: number): void;
 }
 
 /** Minimum surface shape required by layout and hit-detection helpers (width + height only). */
@@ -60,10 +62,6 @@ export interface CanvasRoomSurface extends SurfaceDimensions {
 
 export interface CanvasRoomRenderer {
   render(snapshot: DecodedSnapshot): void;
-  /** Acknowledge a chap on the locked door: the over-door prompt shows the
-   *  given pixel-font sign for CHAP_PROMPT_WINDOW_MS, then reverts to its
-   *  passive line. Host-driven; never fires during a fixed-phase capture. */
-  notifyChap(sign: string): void;
 }
 
 // Palette — Hub Dawn Bothy tokens locked in
@@ -122,6 +120,21 @@ let storybookBackdropImage: HTMLImageElement | undefined;
 export const WEE_CHIEFTAIN_SPRITE_SRC = '/art/wee-chieftain-idle.png';
 let weeChieftainSprite: HTMLImageElement | undefined;
 
+type ProceduralHaggisDrawer = typeof import('./bothy-haggis').drawBothyHaggis;
+let proceduralHaggisDrawer: ProceduralHaggisDrawer | undefined;
+let proceduralHaggisRequest: Promise<void> | undefined;
+
+function requestProceduralHaggis(): void {
+  proceduralHaggisRequest ??= import('./bothy-haggis')
+    .then((module) => {
+      proceduralHaggisDrawer = module.drawBothyHaggis;
+    })
+    .catch(
+      /* v8 ignore next -- a missing built chunk is a deployment/network failure; the inline silhouette remains usable */
+      () => undefined
+    );
+}
+
 // Wall thickness — 3/4 OBLIQUE PROJECTION (committed after reviewer
 // diagnosed mixed-projection as root cause of "sloped up" feeling).
 // The BACK wall (top of screen) is the dominant feature in 3/4
@@ -132,10 +145,6 @@ let weeChieftainSprite: HTMLImageElement | undefined;
 const WALL_THICK_BACK = 96; // back wall — dominant, holds window/decor
 const WALL_THICK_SIDE = 24; // side walls — thin trim
 const WALL_THICK_FRONT = 24; // front wall — thin trim
-
-// How long a chap retort holds on the locked-door prompt before it settles
-// back to the passive "COMIN' SOON." line. Quiet-register dwell, not a flash.
-const CHAP_PROMPT_WINDOW_MS = 2200;
 
 interface ScaledRect {
   readonly x: number;
@@ -190,13 +199,10 @@ export function createCanvasRoomRenderer(
     readonly reducedMotion?: boolean;
     /** Fixed animation phase for deterministic visual-gate captures. Runtime play leaves this unset. */
     readonly fixedPhaseSeconds?: number | undefined;
-    /** Door ids the visitor has entered before (from hub progress); greets AWA' BACK IN. */
-    readonly enteredDoorIds?: ReadonlySet<string> | undefined;
   }
 ): CanvasRoomRenderer {
   const reducedMotion = options?.reducedMotion ?? false;
   const fixedPhaseSeconds = options?.fixedPhaseSeconds;
-  const enteredDoorIds = options?.enteredDoorIds ?? null;
   const context = surface.getContext('2d');
   if (context === null) {
     throw new Error('Canvas2D context is unavailable');
@@ -214,13 +220,7 @@ export function createCanvasRoomRenderer(
   let prevPlayerY: number | null = null;
   let haggisFacingLeft = false;
   let haggisIsMoving = false;
-  // Transient chap acknowledgement for the locked door (see notifyChap).
-  let chap: { readonly sign: string; readonly at: number } | null = null;
-
   return {
-    notifyChap(sign: string): void {
-      chap = { sign, at: nowMillis() };
-    },
     render(snapshot: DecodedSnapshot): void {
       /* v8 ignore next — window always defined in browser; node test env skips the true arm */
       const dpr = typeof window !== 'undefined' ? Math.round(window.devicePixelRatio || 1) : 1;
@@ -256,14 +256,6 @@ export function createCanvasRoomRenderer(
         };
       });
       const phase = fixedPhaseSeconds ?? (nowMillis() - startedAt) / 1000;
-      let chapSign: string | null = null;
-      if (chap !== null) {
-        if (nowMillis() - chap.at < CHAP_PROMPT_WINDOW_MS) {
-          chapSign = chap.sign;
-        } else {
-          chap = null;
-        }
-      }
       renderRoom(
         context,
         surface,
@@ -273,9 +265,7 @@ export function createCanvasRoomRenderer(
         phase,
         haggisFacingLeft,
         haggisIsMoving,
-        reducedMotion,
-        chapSign,
-        enteredDoorIds
+        reducedMotion
       );
     },
   };
@@ -353,9 +343,7 @@ function renderRoom(
   phase: number,
   haggisFacingLeft: boolean,
   haggisIsMoving: boolean,
-  reducedMotion: boolean,
-  chapSign: string | null,
-  enteredDoorIds: ReadonlySet<string> | null
+  reducedMotion: boolean
 ): void {
   // 1. Void backdrop (frames the room)
   ctx.fillStyle = PX.void;
@@ -467,12 +455,8 @@ function renderRoom(
   //     motion that brings the room alive without distracting.
   if (!reducedMotion) drawAmbientParticles(ctx, surface, fireCenter, phase);
 
-  // 9. Vignette — soft dark falloff at the corners to focus attention
-  //    inward. Drawn just before the prompt so the prompt remains crisp.
+  // 9. Vignette — soft dark falloff at the corners to focus attention inward.
   drawVignette(ctx, surface);
-
-  // 10. Prompt (only when at a door)
-  drawPrompt(ctx, surface, doors, snapshot, chapSign, enteredDoorIds);
 }
 
 // ── Wall ornaments ─────────────────────────────────────────────────────────
@@ -1274,8 +1258,76 @@ function drawLockedDoorSign(ctx: CanvasRoomContext, door: DoorLayout): void {
   ctx.restore();
 }
 
-// Bothy haggis — the lobby inhabitant. Hub-original drawer in
-// bothy-haggis.ts; NOT a port of WHS, NOT keyed to og.svg.
+export interface HaggisSpritePose {
+  readonly scaleX: number;
+  readonly scaleY: number;
+  readonly angle: number;
+  readonly bob: number;
+}
+
+export interface HaggisSpriteLayout {
+  readonly centerX: number;
+  readonly depthScale: number;
+  readonly width: number;
+}
+
+/** Perspective and edge-safe footprint for the painted mascot. The Rust
+ * position remains authoritative; only the presentation footprint changes. */
+export function computeHaggisSpriteLayout(
+  surface: SurfaceDimensions,
+  rawCenterX: number,
+  groundY: number
+): HaggisSpriteLayout {
+  const depth = clampNumber((groundY - 96) / 254, 0, 1);
+  const depthScale = 0.82 + depth * 0.2;
+  const width = Math.round(104 * depthScale);
+  const halfWidth = Math.ceil(width / 2);
+  const interiorMargin = 24;
+  return {
+    centerX: clampNumber(
+      rawCenterX,
+      interiorMargin + halfWidth,
+      surface.width - interiorMargin - halfWidth
+    ),
+    depthScale,
+    width,
+  };
+}
+
+/** Pure presentation pose for the painted mascot. Movement remains owned by
+ *  the Rust snapshot; this adds only a restrained, deterministic visual read. */
+export function computeHaggisSpritePose(
+  phase: number,
+  facingLeft: boolean,
+  isMoving: boolean,
+  reducedMotion: boolean
+): HaggisSpritePose {
+  const direction = facingLeft ? -1 : 1;
+  if (reducedMotion) {
+    return { scaleX: direction, scaleY: 1, angle: 0, bob: 0 };
+  }
+  if (isMoving) {
+    const stride = Math.sin(phase * 6 * Math.PI);
+    const compression = Math.abs(stride) * 0.025;
+    const strideLift = Math.abs(stride) * 0.8;
+    return {
+      scaleX: direction * (1 + compression * 0.35),
+      scaleY: 1 - compression,
+      angle: direction * 0.045 + stride * 0.012,
+      bob: strideLift === 0 ? 0 : -strideLift,
+    };
+  }
+  const breath = Math.sin(phase * 1.4);
+  return {
+    scaleX: direction * (1 - breath * 0.006),
+    scaleY: 1 + breath * 0.012,
+    angle: 0,
+    bob: breath === 0 ? 0 : -breath * 0.55,
+  };
+}
+
+// Bothy haggis — the lobby inhabitant. Painted sprite with the hub-original
+// procedural drawer in bothy-haggis.ts retained as the no-image fallback.
 function drawHaggis(
   ctx: CanvasRoomContext,
   surface: CanvasRoomSurface,
@@ -1292,17 +1344,11 @@ function drawHaggis(
   // doorway. Storybook path uses 1.6 so the mascot reads against the painted
   // room (1.18 was too small to see).
   const HAGGIS_SCALE = storybookBackdropDrawn ? 1.6 : 2.0;
-  const visualHalfWidth = Math.round(30 * HAGGIS_SCALE);
   const rawCx = Math.round((snapshot.playerX / room.worldWidth) * surface.width);
-  const cx = clampNumber(rawCx, visualHalfWidth, surface.width - visualHalfWidth);
   const cy =
     Math.round((snapshot.playerY / room.worldHeight) * surface.height) +
     (storybookBackdropDrawn ? 56 : 0);
-  const bob = Math.round(Math.sin(phase * 2.6) * 1);
-
-  const FEET_OFFSET = 10 * HAGGIS_SCALE;
-  const bodyCx = cx;
-  const bodyCy = cy + bob - FEET_OFFSET;
+  const proceduralBob = Math.round(Math.sin(phase * 2.6) * 1);
 
   // Painted Wee Chieftain sprite is the primary render when its PNG has loaded;
   // the procedural drawer below stays as the no-image fallback (and the path
@@ -1314,33 +1360,33 @@ function drawHaggis(
     sprite.naturalWidth > 0 &&
     typeof ctx.drawImage === 'function'
   ) {
-    const SPRITE_W = Math.round(60 * HAGGIS_SCALE);
+    const layout = computeHaggisSpriteLayout(surface, rawCx, cy);
+    const cx = layout.centerX;
+    const SPRITE_W = layout.width;
     const SPRITE_H = Math.round(SPRITE_W * (sprite.naturalHeight / sprite.naturalWidth));
-    // Feet sit ~92% down the sprite PNG; shadow hugs that level, not the bbox bottom.
-    hardContactShadow(
-      ctx,
-      cx,
-      cy + bob - Math.round(SPRITE_H * 0.08),
-      Math.round(SPRITE_W * 0.3),
-      2
-    );
+    const feetInset = Math.round(SPRITE_H * 0.05);
+    const pose = computeHaggisSpritePose(phase, facingLeft, isMoving, reducedMotion);
+    // Grounding never follows the breath/walk bob: the character moves above
+    // a stable foot-line so it reads as weight rather than a floating sticker.
+    hardContactShadow(ctx, cx, cy, Math.round(SPRITE_W * 0.36), 2);
+    drawHaggisGrounding(ctx, cx, cy, SPRITE_W);
     const smooth = ctx as unknown as { imageSmoothingEnabled?: boolean };
     smooth.imageSmoothingEnabled = true;
     ctx.save();
-    // Painted sprite stays front-facing: the art carries readable "Haggis."
-    // lettering and an asymmetric crown, so horizontal mirroring would
-    // garble the mascot. Procedural fallback still mirrors leg pairs.
-    ctx.drawImage(
-      sprite,
-      bodyCx - Math.round(SPRITE_W / 2),
-      cy + bob - SPRITE_H,
-      SPRITE_W,
-      SPRITE_H
-    );
+    ctx.translate(cx, cy + pose.bob);
+    ctx.rotate(pose.angle);
+    ctx.scale(pose.scaleX, pose.scaleY);
+    ctx.drawImage(sprite, -Math.round(SPRITE_W / 2), -SPRITE_H + feetInset, SPRITE_W, SPRITE_H);
     ctx.restore();
     smooth.imageSmoothingEnabled = false;
     return;
   }
+
+  const visualHalfWidth = Math.round(34 * HAGGIS_SCALE);
+  const cx = clampNumber(rawCx, visualHalfWidth, surface.width - visualHalfWidth);
+  const FEET_OFFSET = 10 * HAGGIS_SCALE;
+  const bodyCx = cx;
+  const bodyCy = cy + proceduralBob - FEET_OFFSET;
 
   // Contact shadow sits at the body's painted base (bodyCy + body half-height)
   // so the mascot reads as resting on the floor, not floating above a low
@@ -1362,7 +1408,12 @@ function drawHaggis(
   const frontLegY = isMoving ? Math.sin(walkCycle) * legAmp : 0;
   const backLegY = isMoving ? Math.sin(walkCycle + Math.PI) * legAmp : 0;
 
-  drawBothyHaggis(ctx, bodyCx, bodyCy, HAGGIS_SCALE, {
+  if (proceduralHaggisDrawer === undefined) {
+    requestProceduralHaggis();
+    drawHaggisLoadingSilhouette(ctx, bodyCx, bodyCy, HAGGIS_SCALE);
+    return;
+  }
+  proceduralHaggisDrawer(ctx, bodyCx, bodyCy, HAGGIS_SCALE, {
     breathY: Math.sin(phase * 1.4) * 0.4,
     facingLeft,
     frontLegY,
@@ -1370,122 +1421,51 @@ function drawHaggis(
   });
 }
 
-// Pure text-formatter for interaction prompts. Exposed so tests can
-// verify the right label is chosen without driving the canvas. Single
-// case (the pixel font is uppercase-only).
-export function formatPromptText(
-  interactionKind: 'launchable' | 'locked' | 'none',
-  doorTitle: string,
-  lockedChapSign?: string | null,
-  previouslyEntered?: boolean
-): string {
-  if (interactionKind === 'launchable') {
-    // Two-line prompt: title on top, interact/tap hint below. Joined
-    // with newline; drawPrompt splits and renders both lines. Doors the
-    // visitor has already gone through greet them BACK in — the first
-    // canvas surface fed by the ggis_hub_save progress record.
-    const greeting = previouslyEntered === true ? `AWA' BACK IN` : `AWA' IN`;
-    return `${greeting} — ${doorTitle.toUpperCase()}\nENTER SPACE E TAP`;
-  }
-  if (interactionKind === 'locked') {
-    // Second line is the passive "comin' soon" by default; a fresh chap
-    // swaps it for the retort sign (uppercased for the single-case font).
-    const second =
-      lockedChapSign != null && lockedChapSign.length > 0
-        ? lockedChapSign.toUpperCase()
-        : "COMIN' SOON.";
-    return `${doorTitle.toUpperCase()}\n${second}`;
-  }
-  return '';
-}
-
-/** Fit a prompt into the canvas width: full scale when it fits, scale 1 for
- *  long titles, and an ellipsis-truncated scale 1 as the last resort. Keeps
- *  a plate margin (8px padding + 8px off the canvas edges) so a future game
- *  with a long name degrades gracefully instead of spilling off the plate.
- *  Pure — exported for tests. */
-export function fitPromptLayout(
-  surfaceWidth: number,
-  text: string
-): { readonly scale: number; readonly lines: readonly string[] } {
-  const limit = surfaceWidth - 16;
-  const lines = text.split('\n');
-  if (lines.every((line) => measurePixelText(line, 2) <= limit)) {
-    return { scale: 2, lines };
-  }
-  if (lines.every((line) => measurePixelText(line, 1) <= limit)) {
-    return { scale: 1, lines };
-  }
-  const truncated = lines.map((line) => {
-    if (measurePixelText(line, 1) <= limit) {
-      return line;
-    }
-    let cut = line;
-    while (cut.length > 0 && measurePixelText(`${cut}...`, 1) > limit) {
-      cut = cut.slice(0, -1);
-    }
-    return `${cut}...`;
-  });
-  return { scale: 1, lines: truncated };
-}
-
-function drawPrompt(
+function drawHaggisGrounding(
   ctx: CanvasRoomContext,
-  surface: CanvasRoomSurface,
-  doors: readonly DoorLayout[],
-  snapshot: DecodedSnapshot,
-  chapSign: string | null,
-  enteredDoorIds: ReadonlySet<string> | null
+  cx: number,
+  footY: number,
+  width: number
 ): void {
-  if (snapshot.interactionKind === 'none') {
-    return;
-  }
-  const door = doors[snapshot.interactionDoorIndex];
-  if (door === undefined) {
-    return;
-  }
-
-  const text = formatPromptText(
-    snapshot.interactionKind,
-    door.title,
-    chapSign,
-    enteredDoorIds?.has(door.id) ?? false
-  );
-  const x = Math.round(surface.width / 2);
-  const baseY = surface.height - 12;
-
-  const { scale, lines } = fitPromptLayout(surface.width, text);
-  const lineH = PIXEL_FONT_HEIGHT * scale;
-  const lineGap = 2;
-  const widths = lines.map((line) => measurePixelText(line, scale));
-  const plateW = Math.max(...widths) + 8;
-  const plateH = lines.length * lineH + (lines.length - 1) * lineGap + 4;
-  const plateX = x - Math.round(plateW / 2);
-  const plateY = baseY - plateH;
-
   ctx.save();
-  ctx.globalAlpha = 1;
-  // Dark background plate so text reads on the busy floor.
-  ctx.fillStyle = PX.promptShadow;
-  ctx.fillRect(plateX, plateY, plateW, plateH);
-
-  // Each line: 4-direction ink halo + cream main fill, centred.
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i]!;
-    const lineW = widths[i]!;
-    const lx = x - Math.round(lineW / 2);
-    const ly = plateY + 2 + i * (lineH + lineGap);
-    for (const [dx, dy] of [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ] as ReadonlyArray<readonly [number, number]>) {
-      renderPixelText(ctx, line, lx + dx, ly + dy, scale, PALETTE.shadowDeep);
-    }
-    renderPixelText(ctx, line, lx, ly, scale, PALETTE.bone);
-  }
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = PX.void;
+  ctx.beginPath();
+  ctx.ellipse(cx, footY - 1, Math.round(width * 0.28), 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = PX.flameMid;
+  ctx.beginPath();
+  ctx.ellipse(
+    cx + Math.round(width * 0.04),
+    footY - 4,
+    Math.round(width * 0.22),
+    2,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
   ctx.restore();
+}
+
+/** Keeps the player readable for the few frames between an unavailable PNG
+ * and the full procedural fallback chunk becoming ready. */
+function drawHaggisLoadingSilhouette(
+  ctx: CanvasRoomContext,
+  cx: number,
+  cy: number,
+  scale: number
+): void {
+  ctx.fillStyle = '#3a1e12';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 25 * scale, 14 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f0e6c8';
+  ctx.beginPath();
+  ctx.arc(cx - 7 * scale, cy - 2 * scale, 4 * scale, 0, Math.PI * 2);
+  ctx.arc(cx + 7 * scale, cy - 2 * scale, 4 * scale, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 // "Bide a while." — hearth lintel motto (DESIGN.md voice.open.hearth-lintel-motto).

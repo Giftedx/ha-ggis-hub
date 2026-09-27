@@ -248,6 +248,7 @@ class FakeButton {
   readonly listeners = new Map<string, EventListener>();
   className = '';
   textContent = '';
+  ariaPressed: string | null = null;
   readonly attributes = new Map<string, string>();
 
   addEventListener(type: string, listener: EventListener): void {
@@ -291,8 +292,9 @@ describe('createSfxController', () => {
       settings: new FakeSettingsStore(),
     });
 
-    expect(button.textContent).toBe('sounds on');
-    expect(button.attributes.get('aria-label')).toBe('Chap sounds on — press to turn them off');
+    expect(button.textContent).toBe('sound on');
+    expect(button.attributes.get('aria-label')).toBe('Sound on — press to turn chap sounds off');
+    expect(button.ariaPressed).toBe('true');
     expect(controller.enabled()).toBe(true);
   });
 
@@ -305,8 +307,9 @@ describe('createSfxController', () => {
       settings,
     });
 
-    expect(button.textContent).toBe('sounds aff');
-    expect(button.attributes.get('aria-label')).toBe('Chap sounds aff — press to turn them on');
+    expect(button.textContent).toBe('sound off');
+    expect(button.attributes.get('aria-label')).toBe('Sound off — press to turn chap sounds on');
+    expect(button.ariaPressed).toBe('false');
     expect(controller.enabled()).toBe(false);
   });
 
@@ -325,7 +328,8 @@ describe('createSfxController', () => {
     button.click();
 
     expect(controller.enabled()).toBe(false);
-    expect(button.textContent).toBe('sounds aff');
+    expect(button.textContent).toBe('sound off');
+    expect(button.ariaPressed).toBe('false');
     expect(settings.settings).toEqual({
       music: { enabled: true, trackIndex: 1 },
       sfx: { enabled: false },
@@ -334,6 +338,7 @@ describe('createSfxController', () => {
     button.click();
 
     expect(controller.enabled()).toBe(true);
+    expect(button.ariaPressed).toBe('true');
     expect(settings.settings.sfx).toEqual({ enabled: true });
   });
 

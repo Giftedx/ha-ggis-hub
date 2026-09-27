@@ -3,22 +3,25 @@
 **Status:** living document — updated after the WHS bothy port (2026-05-23) superseded several original hard-pixel rules. The spirit is unchanged: no programmer art, every draw call obeys these rules or the scene reads wrong.
 **Origin:** brutal art-direction review (see chat log + `palette.ts`). Rules revised when the dithered-glow approach was tried against the WHS warm-plaster substrate and read as noise rather than atmosphere.
 
-The reviewer's verdict that crystallised this doc: *"Every pixel obeys the same rules or none of it works. Your actual risk isn't skill ceiling; it's that you keep adding features before enforcing a single rendering rulebook."*
+The reviewer's verdict that crystallised this doc: _"Every pixel obeys the same rules or none of it works. Your actual risk isn't skill ceiling; it's that you keep adding features before enforcing a single rendering rulebook."_
 
 ## 1. Glow policy — smooth for natural light, hard-pixel elsewhere
 
 The original rule (all glows must be dithered) was written before the WHS bothy port. When dithered halos were tried against the warm peat-plaster substrate they read as static noise, not warm light. The rule was revised.
 
 **STILL FORBIDDEN:**
+
 - `createRadialGradient` / `createLinearGradient` — reads flat and CSS-like against the hand-drawn substrate
 - Gaussian-style blurry shadows
 - Anti-aliased browser `fillText` for diegetic in-scene labels (see Rule 6)
 
 **PERMITTED for natural light sources (lantern, hearth, dawn beam):**
+
 - Stacked translucent ellipses: up to 4 layers, alpha ≤ 0.12 per layer, all layers the same hue. The sum reads as warm atmospheric light. This is NOT a radial gradient — it is a few discrete opacity steps that keep the painter's touch visible at native resolution.
 - The pulsing `* flickerPhase` multiplier is fine; it gives the lantern and embers life.
 
 **REQUIRED for everything else (interaction highlights, door glow, contact shadows):**
+
 - Hard-pixel fills at fixed alpha (0.3–0.5). No stacked fades.
 - Interaction glow on doors: one or two concentric ellipses at the same hue, fixed low alpha.
 
@@ -47,13 +50,15 @@ No nested shrinking ellipses with varying alpha for shadows (that is the prohibi
 ## 4. Outline policy — chiaroscuro for geometry, body-mass ring for protagonist
 
 **Geometry (doors, walls, floor planks):**
+
 - 1px hard outline ONLY on the SHADOW SIDE (away from light source).
 - Use `PALETTE.ink` for the outline pixel. Never a full perimeter outline.
 - Rim-light on the lit side: 1px hard pixels in `PALETTE.dawnHighlight`.
 
 **Protagonist (bothy haggis):**
-- The Wee Chieftain body uses a slightly-larger `outline` oval beneath the cooked-casing fill. This reads as the body-edge line in low-key dim bothy lighting and is correct — the haggis is the hero element and earns a full-perimeter ink ring at this scale.
-- Eyes, smile, surface oat flecks, casing seams, and legs: no independent cartoon outline except where an ink underlayer is required for low-size readability. The layering of ink-dark under lighter fills provides the depth.
+
+- The primary Wee Chieftain is one transparent hand-painted sprite with broad matte casing planes, simple storybook facial marks, and baked dawn/hearth light. Canvas2D adds only the shared hard contact shadow and bounded pose transform; do not stack another outline or glow around the PNG.
+- The procedural fallback uses a slightly larger `outline` oval beneath the cooked-casing fill. Eyes, smile, oat flecks, seams, and legs receive no independent cartoon outline except where an ink underlayer is required for low-size readability.
 
 ## 5. Palette discipline — DESIGN.md tokens, not invented hex
 
@@ -67,7 +72,7 @@ If a new colour is genuinely needed, add it to `DESIGN.md` and then to the appro
 
 `fillText` with browser fonts is FORBIDDEN inside the canvas. Browser fonts are anti-aliased and break the aesthetic.
 
-All diegetic labels (door signs, interaction prompts) use `renderPixelText` / `measurePixelText` from `src/render/sprites/pixel-font.ts`. The pixel font is fully implemented and supports the ASCII range used by all current labels.
+All permanent diegetic labels (door signs, mantel inscription, lintel motto) use `renderPixelText` / `measurePixelText` from `src/render/sprites/pixel-font.ts`. Runtime interaction copy belongs to semantic HTML and must not be duplicated on the canvas. The pixel font remains fully implemented and unit-covered for renderer-only fixtures.
 
 ## 7. Tile variation — break the grid
 
@@ -77,8 +82,9 @@ All diegetic labels (door signs, interaction prompts) use `renderPixelText` / `m
 
 ## 8. Sprites in the scene — match the bar
 
+- The painted Wee Chieftain is the primary character register: crisp transparent silhouette, simple dark eyes and brow marks readable at 85–106 logical px, four distinct boots, baked dawn/hearth light, no photoreal facial anatomy, no text, and no cast shadow. The canonical 768×512 RGBA asset keeps 24px transparent padding and stays below 400KB; `scripts/mascot-asset.test.ts` pins that mechanical contract. Downscales use Lanczos; the room renderer enables Canvas image smoothing for this asset only.
 - The lantern sprite (hard pixels, clear silhouette, palette-discipline) is the fidelity bar for hard-pixel sprites.
-- Procedural draws (haggis, hearth, bothy walls) follow the WHS-quality AA-smooth Canvas2D register: ellipses, arcs, layered fills. The two registers coexist; what must not happen is a mix WITHIN one draw (e.g. shaded body + flat-coloured legs on the same sprite).
+- Procedural fallback draws (haggis, hearth, bothy walls) follow the WHS-quality AA-smooth Canvas2D register: ellipses, arcs, layered fills. The registers coexist; what must not happen is a mix within one draw.
 - No sprite ships with mixed register.
 
 ## 9. Composition policy — break the centerline

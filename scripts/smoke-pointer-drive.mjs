@@ -3,7 +3,7 @@
 // haggis to walk. Asserts the haggis's playerX increased (it walked
 // right). Validates the touch-drag-to-walk feature added 2026-05-23.
 
-import { launchBrowser } from './browser-factory.mjs';
+import { launchBrowser, SMOKE_BOOT_TIMEOUT_MS } from './browser-factory.mjs';
 
 const URL_BASE = process.env.SCREENSHOT_URL ?? 'http://localhost:5173/';
 
@@ -15,7 +15,9 @@ try {
   page.on('pageerror', (e) => errors.push(`[ERROR] ${e.message}`));
 
   await page.goto(URL_BASE, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => typeof window.__roomSnapshot === 'function', null, {
+    timeout: SMOKE_BOOT_TIMEOUT_MS,
+  });
 
   const spawnSnapshot = await page.evaluate(() => {
     const w = window;

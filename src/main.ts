@@ -1,6 +1,7 @@
 import './style.css';
 import { createAppModel } from './app/app';
-import { createShell } from './app/shell';
+import { installRuntimeErrorBoundary } from './app/runtime-error-boundary';
+import { createShell, setSceneState } from './app/shell';
 import { createMusicController } from './app/music';
 import { createHubProgressStore } from './app/progress';
 import { createHubSettingsStore } from './app/settings';
@@ -17,34 +18,70 @@ if (appRoot === null) {
 void start(appRoot);
 
 async function start(root: HTMLElement): Promise<void> {
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let model: ReturnType<typeof createAppModel>;
-  try {
-    model = createAppModel();
-  } catch (error: unknown) {
+  let shell: ReturnType<typeof createShell> | undefined;
+  let host: ReturnType<typeof createGameLifecycleHost> | undefined;
+  let music: ReturnType<typeof createMusicController> | undefined;
+  let sfx: ReturnType<typeof createSfxController> | undefined;
+  let chapKnock: ReturnType<typeof createChapKnockPlayer> | undefined;
+  let recoveryPromise: Promise<void> | undefined;
+
+  const recover = async (error: unknown): Promise<void> => {
     console.error(error);
-    return;
-  }
+    boundary.destroy();
+    const cleanupResults = await Promise.allSettled(
+      [
+        () => host?.destroy(),
+        () => music?.destroy(),
+        () => sfx?.destroy(),
+        () => chapKnock?.destroy(),
+      ].map(async (cleanup) => cleanup())
+    );
+    for (const result of cleanupResults) {
+      if (result.status === 'rejected') console.error(result.reason);
+    }
 
-  const shell = createShell(model);
-  const settingsStore = createHubSettingsStore(getLocalStorage());
-  createMusicController({
-    button: shell.musicButton,
-    audio: shell.musicAudio,
-    tracks: model.music.tracks,
-    settings: settingsStore,
+    try {
+      const recovery = await import('./app/recovery');
+      if (shell === undefined) {
+        root.replaceChildren(recovery.createStandaloneErrorShell());
+      } else {
+        recovery.attachRecoveryActions(shell.fallback);
+        setSceneState(shell, 'error');
+      }
+    } catch (recoveryError: unknown) {
+      root.textContent = 'The bothy wouldnae load. Reload the page tae try again.';
+      console.error(recoveryError);
+    }
+  };
+  const beginRecovery = (error: unknown): Promise<void> => {
+    recoveryPromise ??= recover(error);
+    return recoveryPromise;
+  };
+  const boundary = installRuntimeErrorBoundary(window, (error) => {
+    void beginRecovery(error);
   });
-  const sfx = createSfxController({ button: shell.sfxButton, settings: settingsStore });
-  const chapKnock = createChapKnockPlayer({ isEnabled: () => sfx.enabled() });
-  root.replaceChildren(shell.scene);
 
-  const host = createGameLifecycleHost(shell.scene);
   try {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const model = createAppModel();
+    shell = createShell(model);
+    const settingsStore = createHubSettingsStore(getLocalStorage());
+    music = createMusicController({
+      button: shell.musicButton,
+      audio: shell.musicAudio,
+      tracks: model.music.tracks,
+      settings: settingsStore,
+    });
+    sfx = createSfxController({ button: shell.sfxButton, settings: settingsStore });
+    chapKnock = createChapKnockPlayer({ isEnabled: () => sfx?.enabled() ?? false });
+    root.replaceChildren(shell.scene);
+
+    host = createGameLifecycleHost(shell.scene);
     await host.launch(
       createBothyGameModule(shell, {
         progressStore: createHubProgressStore(getLocalStorage()),
         playChapKnock: () => {
-          chapKnock.play();
+          chapKnock?.play();
         },
       }),
       {
@@ -52,9 +89,9 @@ async function start(root: HTMLElement): Promise<void> {
         reducedMotion,
       }
     );
+    setSceneState(shell, 'ready');
   } catch (error: unknown) {
-    shell.status.textContent = 'the bothy wouldnae load — try the corner link';
-    console.error(error);
+    await beginRecovery(error);
   }
 }
 

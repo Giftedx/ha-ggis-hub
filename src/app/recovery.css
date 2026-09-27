@@ -1,0 +1,96 @@
+.scene[data-state='error'] .scene-fallback {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 7;
+  width: min(30rem, calc(100vw - 2.3rem));
+  height: auto;
+  margin: 0;
+  padding: 2rem;
+  overflow: visible;
+  clip-path: none;
+  color: var(--cream);
+  white-space: normal;
+  background: var(--panel);
+  border: 1px solid #d96a3c;
+  border-radius: 2px;
+  box-shadow: 0 0.5rem 1.4rem #080301a6;
+  transform: translate(-50%, -50%);
+}
+
+.scene[data-state='error'] .scene-frame {
+  opacity: 0.18;
+}
+
+.scene[data-state='error']
+  :is(.scene-controls, .scene-status, .scene-door-toggle, .scene-door-index, #scene-fallback-instructions) {
+  display: none;
+}
+
+.scene-fallback :is(h2, p) {
+  margin: 0;
+}
+
+.scene[data-state='error'] .scene-fallback p {
+  margin-top: 0.85rem;
+  font: 500 0.9rem/1.5 var(--utility);
+}
+
+.scene[data-state='error'] .scene-fallback h2 {
+  color: var(--bright);
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+
+.scene-fallback-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 1.2rem;
+}
+
+.scene-fallback-actions :is(a, button) {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 0.75rem;
+  color: var(--cream);
+  background: #2b190f;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font: 700 0.7rem/1.2 var(--utility);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.scene-fallback-actions :is(a, button):is(:hover, :focus-visible) {
+  color: var(--bright);
+  background: #c8842a2e;
+  border-color: var(--brass);
+}
+
+.scene-fallback-actions :is(a, button):active {
+  box-shadow: inset 0 -2px var(--brass);
+}
+
+.scene-fallback-actions :is(a, button):focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: -3px;
+}
+
+.scene-reload {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+  .scene-fallback-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .scene-reload {
+    grid-column: auto;
+  }
+}

@@ -69,8 +69,10 @@ function validFiles(): Record<string, string> {
     ...files,
     'package.json':
       '"docs:claims": "node scripts/check-doc-claims.mjs", "verify": "node scripts/run-pnpm-sequence.mjs docs:claims typecheck lint fmt:check test build:verified"',
-    'tools/haggis-eval/README.md': `| \`docs\` | \`node scripts/check-doc-claims.mjs\` |\n\`pre-merge\` (${plain})`,
-    'docs/foundation/07-quality-gates.md': `The pre-merge slice runs ${backtick}.`,
+    'tools/haggis-eval/README.md': `| \`docs\` | \`node scripts/check-doc-claims.mjs\` |\n| \`browser\` | 9 chromium smokes: 8 core + a11y |\n| \`multi-browser\` | 8 core smokes |\n| \`a11y\` | 38 hand-rolled WCAG 2.2 AA spot-checks |\n\`pre-merge\` (${plain})`,
+    'docs/foundation/07-quality-gates.md': `The pre-merge slice runs ${backtick}.\nnode scripts/run-browser-smokes.mjs    # 9 chromium smokes (8 core + a11y)\nPLAYWRIGHT_BROWSER=firefox node scripts/run-browser-smokes.mjs  # 8 core smokes on firefox\nPLAYWRIGHT_BROWSER=webkit  node scripts/run-browser-smokes.mjs  # 8 core smokes on webkit\nAccessibility: asserted via the hand-rolled \`haggis-eval a11y\` gate, 38 WCAG 2.2 AA spot-checks.`,
+    'docs/architecture/README.md':
+      '[data-and-save-boundaries.md](data-and-save-boundaries.md) | implemented | Registry, settings, and progress save boundaries.',
     '.github/workflows/ci.yml': 'PR CI runs `pnpm verify`; release CI runs `haggis-eval all`.',
   };
 }
@@ -131,5 +133,77 @@ describe('collectDocClaimFailures', () => {
         file: 'tools/haggis-eval/README.md',
       })
     );
+  });
+
+  it('guards the architecture index against describing shipped progress as deferred', () => {
+    expect(CURRENT_CLAIM_FILES).toContain('docs/architecture/README.md');
+    const files = validFiles();
+    files['docs/architecture/README.md'] =
+      '[data-and-save-boundaries.md](data-and-save-boundaries.md) | registry and settings shipped; progress save deferred | stale';
+
+    const failures = collectDocClaimFailures({ files, slicesConfig: SLICES });
+
+    expect(failures).toContainEqual(
+      expect.objectContaining({
+        id: 'missing-required-snippet',
+        file: 'docs/architecture/README.md',
+      })
+    );
+  });
+
+  it('rejects stale browser and accessibility gate-count claims on current truth surfaces', () => {
+    const files = validFiles();
+    files['tools/haggis-eval/README.md'] = files['tools/haggis-eval/README.md']!.replace(
+      '9 chromium smokes: 8 core + a11y',
+      '7 smokes'
+    )
+      .replace('8 core smokes', '6 core smokes')
+      .replace('38 hand-rolled WCAG 2.2 AA spot-checks', '32 hand-rolled WCAG 2.2 AA spot-checks');
+    files['docs/foundation/07-quality-gates.md'] = files[
+      'docs/foundation/07-quality-gates.md'
+    ]!.replace('9 chromium smokes (8 core + a11y)', '7 chromium smokes')
+      .replace('8 core smokes on firefox', '6 core smokes on firefox')
+      .replace('8 core smokes on webkit', '6 core smokes on webkit')
+      .replace('38 WCAG 2.2 AA spot-checks', '32 WCAG 2.2 AA spot-checks');
+
+    const failures = collectDocClaimFailures({ files, slicesConfig: SLICES });
+
+    expect(failures).toContainEqual(
+      expect.objectContaining({
+        id: 'missing-required-snippet',
+        file: 'tools/haggis-eval/README.md',
+        detail: expect.stringContaining('38 hand-rolled WCAG 2.2 AA spot-checks'),
+      })
+    );
+    expect(failures).toContainEqual(
+      expect.objectContaining({
+        id: 'missing-required-snippet',
+        file: 'docs/foundation/07-quality-gates.md',
+        detail: expect.stringContaining('9 chromium smokes (8 core + a11y)'),
+      })
+    );
+    expect(failures).toContainEqual(
+      expect.objectContaining({
+        id: 'stale-gate-count-claim',
+        file: 'tools/haggis-eval/README.md',
+      })
+    );
+  });
+
+  it('allows historical changelog entries to preserve the counts they shipped with', () => {
+    const files = validFiles();
+    files['CHANGELOG.md'] = [
+      '# Changelog',
+      '',
+      '## [Unreleased] — current',
+      '',
+      '- Current gate truth is 9 chromium smokes and 38 WCAG 2.2 AA spot-checks.',
+      '',
+      '## [0.2.0] — historical',
+      '',
+      '- Historical note: 7 Chromium smokes and 26 WCAG 2.2 AA checks passed then.',
+    ].join('\n');
+
+    expect(collectDocClaimFailures({ files, slicesConfig: SLICES })).toEqual([]);
   });
 });

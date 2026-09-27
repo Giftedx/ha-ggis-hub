@@ -48,12 +48,13 @@ untouched. Progress surfaces are presentation:
 
 - the chap retort rotation indexes the lifetime `lockedChaps` count, so the
   locked door picks up the conversation where it left off;
-- the status region greets a returning visitor (`visits >= 2`) through the
-  announcer's fallback line (reduced-motion keeps its own quieter line);
-- doors the visitor has entered before prompt `AWA' BACK IN` instead of
-  `AWA' IN` (renderer receives the entered-door id set at mount).
+- the status region greets a returning visitor (`visits >= 2`) for four
+  seconds, then yields to the device-specific controls (reduced-motion keeps
+  its own quieter line persistently);
+- door-entry history remains available to host-side progress and future
+  presentation without crossing the simulation or renderer boundary.
 
-All three surfaces are inert for a fresh visitor, so the visual golden,
+These surfaces are inert for a fresh visitor, so the visual golden,
 browser smokes, and gate captures — which always start from empty storage —
 see the first-visit hub unchanged.
 

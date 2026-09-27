@@ -9,6 +9,9 @@
     "node": ">=22 <26",
     "pnpm": ">=10 <11"
   },
+  "pnpm": {
+    "ignoredBuiltDependencies": ["sharp"]
+  },
   "scripts": {
     "build:wasm": "wasm-pack build crates/hub-wasm --target web --out-dir ../../src/generated/hub-wasm --release",
     "build": "node scripts/run-pnpm-sequence.mjs build:wasm && vite build && node scripts/write-version-manifest.mjs",
@@ -27,7 +30,8 @@
     "verify": "node scripts/run-pnpm-sequence.mjs docs:claims typecheck lint fmt:check test build:verified",
     "rasterize:og": "node scripts/rasterize-og.mjs",
     "rasterize:favicon": "node scripts/rasterize-favicon.mjs",
-    "rasterize:brand": "node scripts/run-pnpm-sequence.mjs rasterize:og rasterize:favicon",
+    "rasterize:banner": "node scripts/rasterize-banner.mjs",
+    "rasterize:brand": "node scripts/run-pnpm-sequence.mjs rasterize:og rasterize:favicon rasterize:banner",
     "rasterize:music": "node scripts/render-wario-share-audio.mjs",
     "visual:capture": "node scripts/run-visual-gate.mjs capture",
     "visual:verify": "node scripts/run-visual-gate.mjs verify",
@@ -40,6 +44,7 @@
     "playwright": "^1.60.0",
     "prettier": "^3.8.3",
     "sharp": "^0.34.5",
+    "terser": "5.44.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.59.4",
     "vite": "8.0.16",

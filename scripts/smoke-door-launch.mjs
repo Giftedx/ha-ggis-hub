@@ -5,7 +5,7 @@
 // Run with: pnpm dev in one terminal, then `node scripts/smoke-door-launch.mjs`
 // (or via the inspect-shots playwright pattern).
 
-import { launchBrowser } from './browser-factory.mjs';
+import { launchBrowser, SMOKE_BOOT_TIMEOUT_MS } from './browser-factory.mjs';
 
 const URL_BASE = process.env.SCREENSHOT_URL ?? 'http://localhost:5173/';
 
@@ -15,8 +15,15 @@ try {
   const page = await ctx.newPage();
   const consoleLog = [];
   const errors = [];
+  const responses = [];
   page.on('console', (m) => consoleLog.push(`[${m.type()}] ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`[ERROR] ${e.message}`));
+  page.on('response', (response) => {
+    const url = response.url();
+    if (url === URL_BASE || /\.(?:html|js|css|wasm)(?:$|\?)/.test(url)) {
+      responses.push(`${response.status()} ${url}`);
+    }
+  });
 
   // Block actual game-route navigation; record where we'd have gone.
   const navigations = [];
@@ -43,24 +50,64 @@ try {
   });
 
   await page.goto(URL_BASE, { waitUntil: 'networkidle' });
-  // Let the WASM boundary boot + haggis spawn.
-  await page.waitForTimeout(800);
+  try {
+    await page.waitForFunction(() => typeof window.__advance === 'function', null, {
+      timeout: SMOKE_BOOT_TIMEOUT_MS,
+    });
+  } catch (error) {
+    const bootState = await page.evaluate(() => {
+      const scene = document.querySelector('.scene');
+      const status = document.querySelector('.scene-status');
+      const fallback = document.querySelector('.scene-fallback');
+      return {
+        href: location.href,
+        readyState: document.readyState,
+        sceneState: scene?.getAttribute('data-state') ?? null,
+        statusText: status?.textContent ?? null,
+        fallbackText: fallback?.textContent ?? null,
+        hasAdvance: typeof window.__advance === 'function',
+        hasRoomSnapshot: typeof window.__roomSnapshot === 'function',
+        scripts: [...document.scripts].map((script) => script.src || '[inline]'),
+        bodySnippet: document.body.textContent?.slice(0, 500) ?? '',
+      };
+    });
+    console.error('door-launch boot diagnostics:', {
+      bootState,
+      responses,
+      consoleLog,
+      errors,
+    });
+    throw error;
+  }
 
   // Spawn at world (340, 540). The LAUNCHABLE WHS door is on the right
-  // wall; the locked future-bothy door is on the left (skip it). Hold right
-  // and poll the dev snapshot until the haggis is actually standing at the
-  // launchable door, rather than trusting a fixed wall-clock hold: the
-  // fixed-step loop advances a browser-dependent number of ticks per frame,
-  // so a fixed duration under-walks on a slow/throttled engine (webkit on
-  // CI), leaving the haggis short of the door and the launch un-fired.
-  // Polling the arrival condition makes the smoke speed-agnostic.
+  // wall; the locked future-bothy door is on the left (skip it). Pause the
+  // clock and step the existing smoke hook one real sampled-input tick at a
+  // time. A wall-clock key hold remained flaky in Firefox under load even
+  // with arrival polling; deterministic stepping proves the keyboard sampler
+  // and the real room boundary without coupling success to RAF throughput.
+  await page.evaluate(() => window.__setPaused?.(true));
   await page.keyboard.down('ArrowRight');
+  let arrival;
   try {
-    await page.waitForFunction(() => window.__roomSnapshot?.()?.interactionKind === 'launchable', {
-      timeout: 10_000,
+    arrival = await page.evaluate(() => {
+      let packed = 0;
+      for (let tick = 1; tick <= 100; tick += 1) {
+        packed = window.__advance?.(1) ?? 0;
+        const snapshot = window.__roomSnapshot?.();
+        if (snapshot?.interactionKind === 'launchable') {
+          return { reached: true, tick, packed, playerX: snapshot.playerX };
+        }
+      }
+      const snapshot = window.__roomSnapshot?.();
+      return { reached: false, tick: 100, packed, playerX: snapshot?.playerX ?? null };
     });
   } finally {
     await page.keyboard.up('ArrowRight');
+    await page.evaluate(() => window.__setPaused?.(false));
+  }
+  if (!arrival.reached) {
+    throw new Error(`keyboard drive did not reach launchable door: ${JSON.stringify(arrival)}`);
   }
   await page.waitForTimeout(120);
 

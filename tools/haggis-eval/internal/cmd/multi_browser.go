@@ -4,9 +4,10 @@ import (
 	"github.com/aggis/ha-ggis-hub/tools/haggis-eval/internal/gate"
 )
 
-// MultiBrowser runs the 6 core browser smokes (door-launch, door-tap,
-// pointer-drive, music-toggle, reduced-motion, locked-door) against Firefox and WebKit. The a11y smoke is
-// excluded: its 26 WCAG spot-checks use computed CSS and keyboard-focus
+// MultiBrowser runs the 8 core browser smokes (door-launch, door-tap,
+// pointer-drive, music-toggle, sfx-toggle, reduced-motion, locked-door,
+// debug-overlay) against Firefox and WebKit. The a11y smoke is
+// excluded: its 38 WCAG spot-checks use computed CSS and keyboard-focus
 // behaviour that is intentionally chromium-specific (WebKit tab-focus for
 // anchors is OS-dependent on macOS/Windows). Requires playwright install
 // firefox webkit.

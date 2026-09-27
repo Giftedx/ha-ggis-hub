@@ -1,6 +1,7 @@
 {
   "name": "hub-wasm",
   "type": "module",
+  "description": "Rust/WASM boundary for the ha.ggis Hub simulation core.",
   "version": "0.1.0",
   "license": "MIT",
   "repository": {

@@ -143,7 +143,7 @@ Playable path:
 Direct path:
 
 1. visitor lands at `ha.ggis.xyz`
-2. visitor uses the small corner link to enter WHS directly
+2. visitor opens the visible Doors control (or portrait door ledger) and chooses WHS directly
 3. visitor launches WHS without needing to understand movement
 
 Fallback path:

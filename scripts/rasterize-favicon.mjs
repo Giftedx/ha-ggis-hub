@@ -30,7 +30,7 @@ async function buildIcon(size, contentW, contentH) {
     .resize(contentW, contentH, {
       fit: 'contain',
       background: { r: 0, g: 0, b: 0, alpha: 0 },
-      kernel: sharp.kernel.nearest,
+      kernel: sharp.kernel.lanczos3,
     })
     .png()
     .toBuffer();
@@ -66,7 +66,7 @@ const faviconSvg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="ha.ggis — The Wee Chieftain haggis icon">
   <!--
     ha.ggis favicon — close-cropped Wee Chieftain mark from
-    public/art/wee-chieftain-idle.png (low-poly crowned haggis).
+    public/art/wee-chieftain-idle.png (hand-painted bonneted haggis).
     Raster is embedded so tab icons work without external PNG fetches.
     Regenerate via pnpm rasterize:favicon when the painted sprite changes.
   -->

@@ -1,6 +1,6 @@
 # ha.ggis Hub — engineering writeup
 
-> A ~101 KB hand-rolled Rust + WASM + TypeScript playable hub, with four implementations of FNV-1a — three (Rust/C/Go) in the differential trio plus a vector-checked TypeScript writer — a WAT-authored RNG, FNV-signed tamper-evident eval reports (not cryptographic signatures), and Mozilla Observatory A+. The visible product is the bothy; this writeup is for the layer underneath.
+> A ~104 KB hand-rolled Rust + WASM + TypeScript playable hub, with four implementations of FNV-1a — three (Rust/C/Go) in the differential trio plus a vector-checked TypeScript writer — a WAT-authored RNG, FNV-signed tamper-evident eval reports (not cryptographic signatures), and Mozilla Observatory A+. The visible product is the bothy; this writeup is for the layer underneath.
 
 **Live:** <https://ha.ggis.xyz/>
 **Repo:** private during development — public on first release.
@@ -16,7 +16,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│  TypeScript / Vite host  (63 KB JS, strict mode)        │
+│  TypeScript / Vite host  (64 KB JS, strict mode)        │
 │  - Lifecycle, input sampling, fixed-step pump           │
 │  - Pointer-drive + keyboard, single launch entry point  │
 │  - Hand-rolled Canvas2D renderer (no engine, no library)│
@@ -55,12 +55,12 @@
 
 The FNV-1a 64 hash has four implementations — three (Rust/C/Go) in the differential trio diff-tested against each other in CI, plus a vector-checked TypeScript writer — all agreeing on the four published canonical reference vectors.
 
-| Language | Path | Used for |
-|---|---|---|
-| Rust | `crates/hub-core/src/hash.rs` | Runtime state hash on every snapshot, used by the determinism smoke test |
-| C    | `c/fnv1a.c` (linked into `crates/hub-hardlang` via `cc` build-script) | Differential test target; demonstrates the Rust FFI seam |
-| Go   | `tools/haggis-eval/internal/fnv/` | Computes the orchestrator's FNV report checksum |
-| TypeScript | `src/engine/fnv.ts` | The `.haggislog` digest and both stored-record envelopes (`ggis_hub_settings`, `ggis_hub_save`); vector-checked against the same reference vectors |
+| Language   | Path                                                                  | Used for                                                                                                                                           |
+| ---------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rust       | `crates/hub-core/src/hash.rs`                                         | Runtime state hash on every snapshot, used by the determinism smoke test                                                                           |
+| C          | `c/fnv1a.c` (linked into `crates/hub-hardlang` via `cc` build-script) | Differential test target; demonstrates the Rust FFI seam                                                                                           |
+| Go         | `tools/haggis-eval/internal/fnv/`                                     | Computes the orchestrator's FNV report checksum                                                                                                    |
+| TypeScript | `src/engine/fnv.ts`                                                   | The `.haggislog` digest and both stored-record envelopes (`ggis_hub_settings`, `ggis_hub_save`); vector-checked against the same reference vectors |
 
 Reference vectors (agreed by all four impls):
 
@@ -73,7 +73,7 @@ Reference vectors (agreed by all four impls):
 
 Reproduce: `cargo test --workspace` (Rust + C), `cd tools/haggis-eval && go test ./internal/fnv/` (Go).
 
-The C kernel exists in a single Rust crate (`hub-hardlang`) which is also the *only* crate in the workspace allowed to relax the `unsafe_code = "forbid"` lint, and only to `deny` with one scoped `#![allow(unsafe_code)]` block for the `extern "C"` declaration. Every other crate stays strictly safe.
+The C kernel exists in a single Rust crate (`hub-hardlang`) which is also the _only_ crate in the workspace allowed to relax the `unsafe_code = "forbid"` lint, and only to `deny` with one scoped `#![allow(unsafe_code)]` block for the `extern "C"` declaration. Every other crate stays strictly safe.
 
 ### WAT xoshiro128\*\* compiled at test time
 
@@ -96,27 +96,27 @@ Six proptest scenarios cover invariants that are hard to exhaust with example-ba
 
 `haggis-eval all` runs every wired gate (`rust`, `rust-cov`, `ts`, `coverage`, `security`, `perf`, `browser`, `multi-browser`, `determinism`, `visual`, `a11y`, `soak`, `supply-chain`, `differential rng`, `differential hash`) and writes a single FNV-signed JSON report to `target/haggis-eval/all-<utc>.json`. The report has a `signature` field which is a keyless, non-cryptographic FNV-1a 64 checksum of the report's own payload (every other field). Re-hashing the payload reproduces the signature; accidental or post-hoc edits change the hash unless someone deliberately recomputes it.
 
-This is not cryptographic signing — anyone can recompute the checksum on an edited report. It's a tamper-*evidence* primitive: a deploy log can record signatures, and a divergent signature on re-verification proves the report bytes no longer match the digest captured at gate execution/deploy time.
+This is not cryptographic signing — anyone can recompute the checksum on an edited report. It's a tamper-_evidence_ primitive: a deploy log can record signatures, and a divergent signature on re-verification proves the report bytes no longer match the digest captured at gate execution/deploy time.
 
 ### One envelope codec for every browser record
 
-Both hub-owned localStorage records — visitor settings (`ggis_hub_settings`, schema 2) and the progress save (`ggis_hub_save`) — ride a single ~100-line hand-rolled codec (`src/app/versioned-record.ts`): `{ schema, ...payload, digest }`, keyless FNV-1a 64 tamper evidence, corrupt-record → defaults degradation, and a flat migration table that maps old stored records directly to the current value shape. Each record module owns only what its payload *means*; the envelope mechanics exist once.
+Both hub-owned localStorage records — visitor settings (`ggis_hub_settings`, schema 2) and the progress save (`ggis_hub_save`) — ride a single ~100-line hand-rolled codec (`src/app/versioned-record.ts`): `{ schema, ...payload, digest }`, keyless FNV-1a 64 tamper evidence, corrupt-record → defaults degradation, and a flat migration table that maps old stored records directly to the current value shape. Each record module owns only what its payload _means_; the envelope mechanics exist once.
 
 The stored strings are treated as a compatibility surface with visitors' browsers: the exact serialized bytes are golden-pinned in tests, so a schema bump forces a deliberate pin move — the retired v1 settings string now lives on as a digest-verified migration fixture, proving the v1→v2 path against the literal bytes real browsers still hold. Progress is deliberately host-side only: none of it enters the Rust sim, so the deterministic state hash and `.haggislog` replay contract are provably unaffected by what the bothy remembers about you.
 
-### ~101 KB total client bundle
+### ~102 KB total client bundle
 
-| Asset | Size | Gzip |
-|---|---|---|
-| `dist/index.html` | 4.20 kB | 1.53 kB |
-| `dist/assets/index-*.js` | 62.63 kB | 21.45 kB |
-| `dist/assets/hub_wasm_bg-*.wasm` | 28.31 kB | 12.86 kB |
-| `dist/assets/index-*.css` | 5.64 kB | 1.71 kB |
-| **Total** | **100.78 kB** | **37.55 kB** |
+| Asset                            | Size          | Gzip         |
+| -------------------------------- | ------------- | ------------ |
+| `dist/index.html`                | 4.20 kB       | 1.53 kB      |
+| `dist/assets/index-*.js`         | 61.93 kB      | 21.07 kB     |
+| `dist/assets/hub_wasm_bg-*.wasm` | 28.31 kB      | 12.86 kB     |
+| `dist/assets/index-*.css`        | 8.31 kB       | 2.58 kB      |
+| **Total**                        | **102.76 kB** | **38.04 kB** |
 
-For comparison, the median JS bundle of the [HTTP Archive top-1M sites](https://httparchive.org/) is ~500 KB compressed. The hub ships under 38 KB compressed for a full Rust + WASM + TypeScript playable hub with a deterministic core, a fixed-step simulation, an input log writer, a procedural Canvas2D renderer with painted WebP backdrop, a pointer-drive + keyboard input layer, a snapshot codec, a registry with launch planning, opt-in hub music, a synthesized WebAudio door knock, versioned settings + progress persistence, self-hosted Old Standard TT serif, and hand-rolled wall ornaments (two herb bundles + one unfinished painting) in the bothy scene.
+For comparison, the median JS bundle of the [HTTP Archive top-1M sites](https://httparchive.org/) is ~500 KB compressed. The hub ships under 40 KB compressed for a full Rust + WASM + TypeScript playable hub with a deterministic core, a fixed-step simulation, an input log writer, a procedural Canvas2D renderer with painted WebP backdrop, responsive framed chrome, a pointer-drive + keyboard input layer, a snapshot codec, a registry with launch planning, opt-in hub music, a synthesized WebAudio door knock, versioned settings + progress persistence, self-hosted Old Standard TT serif, and hand-rolled wall ornaments (two herb bundles + one unfinished painting) in the bothy scene.
 
-There is no UI framework, no game engine, no Tailwind, no PostCSS, no Lodash, no animation library. Vite is the build tool; Prettier enforces consistent formatting. That's it.
+There is no UI framework, no game engine, no Tailwind, no PostCSS, no Lodash, no animation library. Vite is the build tool; its supported Terser path performs two production compression passes, and Prettier enforces authored formatting. Terser is build-only and ships no runtime code. The ES2022 browser floor uses native module preloading, while Vite's dependency helper still loads the diagnostics, recovery, and mascot-fallback chunks on demand.
 
 ### Strict security posture
 
@@ -139,7 +139,7 @@ Every architectural decision is a numbered, dated, status-tracked record in `doc
 
 The project is explicitly autopilot-friendly: `AGENTS.md` is the agent-side entry point, listing required reading order before any edit, the prime rule (do not implement from archived plans), and behavioural constraints (do not add dependencies without rationale, do not weaken gates, update docs when design changes). This is paired with a quality manifesto that states the bar: "perfect at the current stage, or actively being made perfect — doing nothing is not acceptable while the foundation is unfinished, cutting corners is not acceptable because the corner will become the architecture."
 
-The autopilot rules also have known limits: agents handle the engineering layer well because gates are machine-checkable; they handle aesthetic less well because no machine oracle exists for "does this look right". The first iteration of a **visual gate** now ships at `scripts/smoke-visual-gate.mjs` — capture the playfield canvas at a deterministic seed plus fixed animation phase, resize to 16×16 grayscale via `sharp`, compute a 256-bit average hash, compare against the recorded golden via Hamming distance with per-scene tolerance. Catches palette and layout drift while keeping animation timing from spending the Hamming budget. First iteration; the script is one function-swap away from pHash or pixel-level pixelmatch if stronger guarantees become useful. See `tests/golden/README.md`.
+The autopilot rules also have known limits: agents handle the engineering layer well because gates are machine-checkable; aesthetic still requires human review. `scripts/smoke-visual-gate.mjs` makes accepted visual state enforceable after that review: it serializes the playfield backing bitmap at a deterministic seed and fixed phase, computes a 16×16 whole-room aHash for composition/palette plus a 32×32 protagonist-region aHash for character detail, and compares both against the golden by Hamming distance. The second signal was added after the new mascot changed only 2/256 coarse bits—inside tolerance—but 123/1024 detail bits, correctly proving that a character-sized replacement must not false-pass. See `tests/golden/README.md`.
 
 ## Reproduce locally
 
@@ -149,7 +149,7 @@ cd ha-ggis-hub
 
 # TypeScript + Vite host
 pnpm install --frozen-lockfile
-pnpm verify          # tsc --noEmit → eslint → prettier --check → vitest 226 cases → vite build → verify-dist
+pnpm verify          # tsc --noEmit → eslint → prettier --check → vitest 391 cases → vite build → verify-dist
 pnpm run coverage    # vitest v8 coverage (100% lines/stmts/fns/branches — enforced by threshold)
 
 # Rust workspace
@@ -169,12 +169,12 @@ cat target/haggis-eval/all-*.json | jq .
 Browser smokes (each builds dist + spins up `vite preview` internally — no external server needed):
 
 ```bash
-node scripts/run-browser-smokes.mjs    # 7 chromium smokes: door-launch + door-tap + pointer-drive + music-toggle + reduced-motion + locked-door + a11y
-PLAYWRIGHT_BROWSER=firefox node scripts/run-browser-smokes.mjs  # 6 core smokes on Firefox
-PLAYWRIGHT_BROWSER=webkit  node scripts/run-browser-smokes.mjs  # 6 core smokes on WebKit
+node scripts/run-browser-smokes.mjs    # 9 chromium smokes: 8 core + a11y
+PLAYWRIGHT_BROWSER=firefox node scripts/run-browser-smokes.mjs  # 8 core smokes on Firefox
+PLAYWRIGHT_BROWSER=webkit  node scripts/run-browser-smokes.mjs  # 8 core smokes on WebKit
 node scripts/run-determinism-smoke.mjs # same-seed state-hash equality + browser .haggislog replay hash
-node scripts/run-visual-gate.mjs verify # perceptual aHash diff vs tests/golden/
-node scripts/run-a11y-gate.mjs          # 29 WCAG 2.2 AA spot-checks (hand-rolled)
+node scripts/run-visual-gate.mjs verify # whole-room + protagonist-detail aHash diff
+node scripts/run-a11y-gate.mjs          # 31 WCAG 2.2 AA spot-checks (hand-rolled)
 node scripts/run-soak-gate.mjs          # memory-growth soak (15s; heap budget 5 MB)
 cargo deny check                        # license compliance + RustSec advisories
 cargo machete                           # unused Rust dependencies
@@ -186,9 +186,9 @@ osv-scanner --recursive .               # cross-ecosystem CVE scan (Cargo + npm 
 
 The scene composites a painted 1080×720 Highland Dawn Bothy backdrop (WebP at [`public/art/bothy-storybook-backdrop.webp`](public/art/bothy-storybook-backdrop.webp)) over a procedural Canvas2D diorama that acts as the fallback when the image has not loaded. The backdrop carries the main composition — stone inglenook hearth, panoramic dawn through the back window, shelf props, flagstone floor — while the procedural layer remains the interactive gameplay surface: door hit-tests, door grounding, the hearth lintel "BIDE A WHILE." motto, and the haggis walk cycle all run on Canvas2D regardless of backdrop state. Door fixtures are Canvas2D overlays on both paths: the launchable door gets a lit lantern and a full-brightness bone-coloured sign; the locked door gets a dimmed heather-purple sign at 0.65 opacity — same sprite, same pixel font, different colour and alpha so the distinction reads immediately without the locked door disappearing entirely.
 
-The haggis is a fresh hub-original drawer at [`src/render/bothy-haggis.ts`](src/render/bothy-haggis.ts) — the Wee Chieftain — designed around the food joke that gives the creature its name. The shape language is the dish itself: squat cooked casing with surface oat flecks and seam texture so the mascot reads as food rather than a brown oval. Large cream eyes (outline 4.8×, white 4.0×, eyelid arc half-covering the top so the look is focused rather than vacant), bold single-arc brows at 86% alpha that read clearly at room scale, and a wide confident smile. Four asymmetric drift legs animate the canonical tourist-folklore "haggis can only circle the hill one way" drift. The whole mascot renders at scale 2.0 (body outline ≈100 px wide on the 540 px canvas) — large enough to read as a character at bothy scale without filling the doorway. The haggis animates at idle (breath bob) and during the walk cycle (front + back leg pairs alternate at 3 Hz). No animation library involved; the whole thing is phased sinusoids and position-delta tracking inside the renderer closure. A close-cropped version of the Wee Chieftain ships in [`public/favicon.svg`](public/favicon.svg) (browser tab); [`public/og.svg`](public/og.svg) carries the social card (1200×630) — the og.svg haggis is kept in sync with `bothy-haggis.ts` design units so both surfaces show the same character.
+The live Wee Chieftain is the transparent hand-painted sprite at [`public/art/wee-chieftain-idle.png`](public/art/wee-chieftain-idle.png), designed around the food joke that gives the creature its name: a squat matte cooked casing with restrained oat texture, tied ends, a heather tartan bonnet and brass pin, simple storybook eyes and smile, and four tiny asymmetric boots. Photoreal eyes, lips, skin pores, crown, and body-stamped logo are deliberately absent. At runtime a pure Canvas2D pose helper anchors the feet to one ground line, faces the text-free sprite toward travel, adds a restrained 0.045-radian lean and 2.5% stride squash while moving, and limits idle breath to 1.2% scale and 0.55 logical pixels. Reduced motion removes every channel except facing. The hub-original procedural drawer at [`src/render/bothy-haggis.ts`](src/render/bothy-haggis.ts) remains the no-image fallback, so a late or failed PNG cannot remove the playable character. The same canonical sprite feeds the room, [`public/og.svg`](public/og.svg), [`public/favicon.svg`](public/favicon.svg), and the README banner through `pnpm rasterize:brand`; all three rasterizers use Lanczos resampling so painted detail is not forced through a pixel-art kernel. A static asset test pins the 768×512 RGBA canvas, transparent padding, chroma cleanup, and 400KB source cap.
 
-The hub chrome (brand line, links, music button, status) renders in self-hosted Old Standard TT (`public/fonts/`), locking the humanist-serif register across Windows, macOS, and Linux without FOUT. The italic 400 weight is preloaded so the chrome renders in-font on first paint.
+The wordmark and door titles render in self-hosted Old Standard TT (`public/fonts/`); compact controls, guidance, and live status use the platform UI sans stack for legibility. The semantic status is the only runtime prompt owner, while a registry-driven door ledger exposes every canonical destination on portrait and reveals on keyboard focus at desktop.
 
 Opt-in hub music ships at [`public/music/`](public/music/) — two rendered MP3 tracks from the Wario Synth Game Boy-style output, started only from the music button, preloaded at `none`. The music smoke test asserts no MP3 fetch before opt-in, then asserts the audio element unpauses after the first click.
 
@@ -198,4 +198,4 @@ Opt-in hub music ships at [`public/music/`](public/music/) — two rendered MP3 
 
 ---
 
-*Code: [MIT](LICENSE). Brand and assets: © Michael McMillan 2026. Wild Haggis Survivors is a separate project, separately licensed, linked here as the first game in the haggis-themed family.*
+_Code: [MIT](LICENSE). Brand and assets: © Michael McMillan 2026. Wild Haggis Survivors is a separate project, separately licensed, linked here as the first game in the haggis-themed family._

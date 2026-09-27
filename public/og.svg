@@ -4,7 +4,7 @@
   Size: 1200×630 (1.91:1, the platform-recommended OG aspect).
   Tokens: DESIGN.md (ink-deep, peat-brown, tatties-cream, oat-tan,
           neeps-orange, dawn-pink, heather-purple, whisky-amber).
-  Protagonist: The Wee Chieftain — low-poly crowned haggis sprite from
+  Protagonist: The Wee Chieftain — hand-painted bonneted haggis sprite from
   `public/art/wee-chieftain-idle.png` (the live in-room mascot). The
   procedural drawer in `src/render/bothy-haggis.ts` is the no-image
   fallback only; update this card when the painted sprite changes.
@@ -13,7 +13,7 @@
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="ha.ggis hub — ha + ggis = haggis. A wee front door for highland games.">
   <title>ha.ggis hub</title>
-  <desc>A low-poly crowned haggis mascot beside the title 'ha + ggis = haggis'. Warm peat-brown bothy at dawn.</desc>
+  <desc>A hand-painted bonneted haggis mascot beside the title 'ha + ggis = haggis'. Warm peat-brown bothy at dawn.</desc>
 
   <defs>
     <!-- Background: peat-brown with a soft dawn glow in upper-right -->
@@ -51,7 +51,7 @@
     <text x="80" y="590" font-size="20" font-weight="600" fill="#c8842a">ha.ggis.xyz</text>
   </g>
 
-  <!-- The Wee Chieftain — painted low-poly crowned haggis sprite (live mascot). -->
+  <!-- The Wee Chieftain — hand-painted bonneted haggis sprite (live mascot). -->
   <image
     href="art/wee-chieftain-idle.png"
     x="720"

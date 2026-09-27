@@ -4,6 +4,11 @@ import { chromium, firefox, webkit } from 'playwright';
 
 const BROWSERS = { chromium, firefox, webkit };
 
+// The first fresh browser on a loaded CI/desktop host may pay cold Chromium,
+// WASM, and asset decode costs. Keep this separate from short interaction
+// assertions so cold boot gets resilience without making every smoke sluggish.
+export const SMOKE_BOOT_TIMEOUT_MS = 30_000;
+
 export function launchBrowser(options = {}) {
   const name = process.env.PLAYWRIGHT_BROWSER ?? 'chromium';
   const browserType = BROWSERS[name];

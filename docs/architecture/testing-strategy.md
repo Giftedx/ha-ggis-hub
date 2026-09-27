@@ -6,7 +6,7 @@ Related: [Quality gates](../foundation/07-quality-gates.md), [Technical bar](../
 
 ## Implementation status
 
-The pyramid is fully realised as of 2026-05-24. The vitest suite, cargo workspace tests, eight chromium smokes (`scripts/smoke-door-launch.mjs`, `smoke-door-tap.mjs`, `smoke-pointer-drive.mjs`, `smoke-music-toggle.mjs`, `smoke-sfx-toggle.mjs`, `smoke-reduced-motion.mjs`, `smoke-locked-door.mjs`, `smoke-a11y.mjs`), determinism/replay smokes (`smoke-determinism.mjs` for same-seed state-hash equality and `smoke-replay-log.mjs` for browser `.haggislog` capture → WASM `replay_run` hash equality), a perceptual visual gate (`smoke-visual-gate.mjs` against `tests/golden/`), per-asset perf budgets (`scripts/perf-budgets.mjs`), a docs/report claim drift guard (`scripts/check-doc-claims.mjs`), a hand-rolled paint-timing gate (`scripts/smoke-paint-timing.mjs` reading the W3C Paint Timing API + a `hub:firstFrame` user-mark via Playwright; no Lighthouse dep), a hand-rolled accessibility gate (`scripts/smoke-a11y.mjs` running 29 WCAG 2.2 AA spot-checks via Playwright; no axe-core / pa11y dep), a memory-growth soak (`scripts/smoke-soak.mjs` running the RAF loop 15s, forcing GC via CDP before/after, asserting heap growth < 5 MB; no leak-detection dep), and deploy-headers assertions (`scripts/deploy-config.test.ts`). All orchestrated by `tools/haggis-eval` and run in CI.
+The pyramid is fully realised as of 2026-05-24. The vitest suite, cargo workspace tests, nine chromium smokes (`scripts/smoke-door-launch.mjs`, `smoke-door-tap.mjs`, `smoke-pointer-drive.mjs`, `smoke-music-toggle.mjs`, `smoke-sfx-toggle.mjs`, `smoke-reduced-motion.mjs`, `smoke-locked-door.mjs`, `smoke-debug-overlay.mjs`, `smoke-a11y.mjs`), determinism/replay smokes (`smoke-determinism.mjs` for same-seed state-hash equality and `smoke-replay-log.mjs` for browser `.haggislog` capture → WASM `replay_run` hash equality), a dual-signal perceptual visual gate (`smoke-visual-gate.mjs` checks whole-room composition and protagonist detail against `tests/golden/`), per-asset perf budgets (`scripts/perf-budgets.mjs`), a docs/report claim drift guard (`scripts/check-doc-claims.mjs`), a hand-rolled paint-timing gate (`scripts/smoke-paint-timing.mjs` reading the W3C Paint Timing API + a `hub:firstFrame` user-mark via Playwright; no Lighthouse dep), a hand-rolled accessibility gate (`scripts/smoke-a11y.mjs` running 38 WCAG 2.2 AA spot-checks via Playwright, including native door disclosure, Escape focus restoration, real boot-time and post-boot recovery with room teardown, 390×844 and 320×568 portrait reflow, 844×390 status composition, and 44px persistent target sizes; no axe-core / pa11y dep), a memory-growth soak (`scripts/smoke-soak.mjs` running the RAF loop 15s, forcing GC via CDP before/after, asserting heap growth < 5 MB; no leak-detection dep), and deploy-headers assertions (`scripts/deploy-config.test.ts`). All orchestrated by `tools/haggis-eval` and run in CI.
 
 ## Testing pyramid for this project
 
@@ -14,7 +14,7 @@ The pyramid is fully realised as of 2026-05-24. The vitest suite, cargo workspac
 Many: Rust unit/property tests for deterministic core              ✓ shipped
 Many: TypeScript unit tests for pure host logic                    ✓ shipped
 Some: WASM boundary tests                                          ✓ shipped
-Some: Playwright smoke/accessibility/console tests                 ✓ shipped (7 smokes incl. a11y gate)
+Some: Playwright smoke/accessibility/console tests                 ✓ shipped (9 Chromium smokes incl. a11y gate)
 Few:  visual/performance/soak tests, focused on critical flows     ✓ visual + bundle-budgets + paint-timing + soak (memory-growth)
 ```
 
@@ -64,9 +64,10 @@ Playwright smoke tests should assert:
 
 - page loads
 - no console errors
-- direct play button exists
+- canonical registry-driven door links exist
 - canvas/renderer mounts or fallback appears
-- keyboard interaction works once implemented
+- keyboard interaction and visible focus work
+- portrait room, status, and door ledger do not overlap or clip
 - reduced-motion/non-canvas fallback remains usable
 
 ## Visual tests

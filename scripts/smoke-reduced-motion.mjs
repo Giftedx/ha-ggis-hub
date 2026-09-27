@@ -9,7 +9,7 @@
 // those are covered by smoke-door-launch.mjs. This smoke's unique
 // surface is the reduced-motion detection → status-text path.
 
-import { launchBrowser } from './browser-factory.mjs';
+import { launchBrowser, SMOKE_BOOT_TIMEOUT_MS } from './browser-factory.mjs';
 
 const URL_BASE = process.env.SCREENSHOT_URL ?? 'http://localhost:4173/';
 const EXPECTED_STATUS = 'reduced motion · the bothy bides quiet';
@@ -25,9 +25,9 @@ try {
   page.on('pageerror', (err) => errors.push(err.message));
 
   await page.goto(URL_BASE, { waitUntil: 'networkidle' });
-  // Give WASM time to boot and fire the first tick so the
-  // status announcer has a chance to set the fallback text.
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => typeof window.__roomSnapshot === 'function', null, {
+    timeout: SMOKE_BOOT_TIMEOUT_MS,
+  });
 
   const statusText = await page.evaluate(
     () => document.querySelector('.scene-status')?.textContent?.trim() ?? null

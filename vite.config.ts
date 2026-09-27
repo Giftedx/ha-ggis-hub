@@ -2,8 +2,14 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   build: {
+    minify: 'terser',
+    modulePreload: { polyfill: false },
     sourcemap: false,
-    target: 'es2022'
+    target: 'es2022',
+    terserOptions: {
+      compress: { passes: 2 },
+      module: true,
+    },
   },
   test: {
     environment: 'node',

@@ -7,8 +7,8 @@
     {
       "stem": "index",
       "extensions": ["js", "css"],
-      "max_bytes": 72000,
-      "note": "TypeScript host bundle + style.css. Procedural Canvas2D renderer + WHS croft ports + door-launch + pointer-drive + opt-in music controller + self-hosted font-face CSS. Raised 64→72 KB on 2026-05-27 to reflect music and font features; dead DOOR_OPEN sprite removed 2026-05-27 (measured: ~60.2 KB)."
+      "max_bytes": 71000,
+      "note": "TypeScript host bundle + style.css. Tightened 72→71 KB on 2026-07-13 after adopting measured two-pass Terser compression; diagnostics, recovery, and mascot fallback stay capability-gated, while the ES2022 browser floor uses native module preloading without Vite's compatibility polyfill."
     },
     {
       "stem": "hub_wasm_bg",

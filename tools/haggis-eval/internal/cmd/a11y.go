@@ -10,10 +10,12 @@ import (
 // The smoke spot-checks WCAG 2.2 AA criteria the hub can actually
 // fail given its shape (canvas-first SPA, one link, no forms): page
 // language, viewport zoom, page title, canvas accessible name,
-// interactive-element accessible name, keyboard reachability, focus
-// indicator visibility, and computed contrast ratios on declared text
-// pairs. Shipped 2026-05-24 — closes the long-standing "a11y still
-// planned" strictness item without taking on axe-core / pa11y.
+// interactive-element accessible name, label-in-name, native disclosure,
+// keyboard reachability, focus restoration, boot/runtime recovery,
+// portrait and compact-landscape reflow, target sizes, focus indicators,
+// computed contrast ratios, self-hosted font load, and page-error containment.
+// Shipped 2026-05-24 and expanded to 38 focused checks without taking on
+// axe-core / pa11y.
 func A11y() []gate.Result {
 	return []gate.Result{
 		gate.Run("a11y", "wcag-aa-spot-checks",

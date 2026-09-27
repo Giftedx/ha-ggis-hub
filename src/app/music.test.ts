@@ -7,7 +7,17 @@ class FakeButton {
   className = '';
   textContent = '';
   disabled = false;
+  ariaPressed: string | null = null;
   readonly attributes = new Map<string, string>();
+
+  get ariaBusy(): string | null {
+    return this.getAttribute('aria-busy');
+  }
+
+  set ariaBusy(value: string | null) {
+    if (value === null) this.attributes.delete('aria-busy');
+    else this.setAttribute('aria-busy', value);
+  }
 
   addEventListener(type: string, listener: EventListener): void {
     this.listeners.set(type, listener);
@@ -146,15 +156,17 @@ describe('createMusicController', () => {
     expect(audio.preload).toBe('none');
     expect(audio.src).toBe('https://ha.ggis.test/music/flower-of-scotland.mp3');
     expect(audio.volume).toBe(0.38);
-    expect(button.textContent).toBe('music');
-    expect(button.getAttribute('aria-label')).toBe('Play hub music: Flower of Scotland');
+    expect(button.textContent).toBe('music off');
+    expect(button.getAttribute('aria-label')).toBe('Music off — play Flower of Scotland');
+    expect(button.ariaPressed).toBe('false');
 
     button.click();
     await Promise.resolve();
 
     expect(audio.playCalls).toBe(1);
     expect(button.textContent).toBe('music on');
-    expect(button.getAttribute('aria-label')).toBe('Hub music on — press to pause');
+    expect(button.getAttribute('aria-label')).toBe('Music on — press to pause');
+    expect(button.ariaPressed).toBe('true');
   });
 
   it('advances through the playlist while playback is active', async () => {
@@ -175,7 +187,7 @@ describe('createMusicController', () => {
     expect(audio.src).toBe('https://ha.ggis.test/music/scotland-the-brave.mp3');
     expect(audio.playCalls).toBe(2);
     expect(button.textContent).toBe('music on');
-    expect(button.getAttribute('aria-label')).toBe('Hub music on — press to pause');
+    expect(button.getAttribute('aria-label')).toBe('Music on — press to pause');
   });
 
   it('pauses on a second click while audio is actively playing', async () => {
@@ -195,8 +207,9 @@ describe('createMusicController', () => {
     button.click();
 
     expect(audio.pauseCalls).toBe(1);
-    expect(button.textContent).toBe('music');
-    expect(button.getAttribute('aria-label')).toBe('Play hub music: Flower of Scotland');
+    expect(button.textContent).toBe('music off');
+    expect(button.getAttribute('aria-label')).toBe('Music off — play Flower of Scotland');
+    expect(button.ariaPressed).toBe('false');
   });
 
   it('resumes a paused track without reloading its source (no restart)', async () => {
@@ -236,12 +249,13 @@ describe('createMusicController', () => {
     });
 
     expect(button.disabled).toBe(true);
-    expect(button.getAttribute('aria-label')).toBe('Hub music unavailable');
+    expect(button.getAttribute('aria-label')).toBe('Music off — unavailable');
+    expect(button.ariaPressed).toBe('false');
 
     audio.end();
 
     expect(audio.playCalls).toBe(0);
-    expect(button.textContent).toBe('music');
+    expect(button.textContent).toBe('music off');
   });
 
   it('does not restart playback when a track ends and the user has not opted in', () => {
@@ -258,7 +272,7 @@ describe('createMusicController', () => {
 
     expect(audio.playCalls).toBe(0);
     expect(audio.src).toBe('https://ha.ggis.test/music/scotland-the-brave.mp3');
-    expect(button.textContent).toBe('music');
+    expect(button.textContent).toBe('music off');
   });
 
   it('reverts to unavailable state when playCurrent is called with no track available', async () => {
@@ -276,7 +290,7 @@ describe('createMusicController', () => {
 
     expect(audio.playCalls).toBe(0);
     expect(button.disabled).toBe(true);
-    expect(button.getAttribute('aria-label')).toBe('Hub music unavailable');
+    expect(button.getAttribute('aria-label')).toBe('Music off — unavailable');
   });
 
   it('reverts to paused state when audio.play() rejects (browser NotAllowedError)', async () => {
@@ -295,8 +309,8 @@ describe('createMusicController', () => {
     button.click();
     await Promise.resolve();
 
-    expect(button.textContent).toBe('music');
-    expect(button.getAttribute('aria-label')).toBe('Play hub music: Flower of Scotland');
+    expect(button.textContent).toBe('music off');
+    expect(button.getAttribute('aria-label')).toBe('Music off — play Flower of Scotland');
   });
 
   it('stays paused when play() resolves but audio.paused is still true', async () => {
@@ -317,8 +331,8 @@ describe('createMusicController', () => {
     await Promise.resolve();
 
     expect(audio.playCalls).toBe(1);
-    expect(button.textContent).toBe('music');
-    expect(button.getAttribute('aria-label')).toBe('Play hub music: Flower of Scotland');
+    expect(button.textContent).toBe('music off');
+    expect(button.getAttribute('aria-label')).toBe('Music off — play Flower of Scotland');
   });
 
   it('pauses and unregisters listeners on destroy', async () => {
@@ -338,8 +352,8 @@ describe('createMusicController', () => {
     expect(audio.pauseCalls).toBe(1);
     expect(button.listeners.size).toBe(0);
     expect(audio.listeners.size).toBe(0);
-    expect(button.textContent).toBe('music');
-    expect(button.getAttribute('aria-label')).toBe('Play hub music: Flower of Scotland');
+    expect(button.textContent).toBe('music off');
+    expect(button.getAttribute('aria-label')).toBe('Music off — play Flower of Scotland');
   });
 
   it('ignores a second click while a play call is in flight', async () => {
@@ -363,12 +377,16 @@ describe('createMusicController', () => {
     });
 
     button.click();
+    expect(button.textContent).toBe('music…');
+    expect(button.getAttribute('aria-label')).toBe('Music… loading Flower of Scotland');
+    expect(button.getAttribute('aria-busy')).toBe('true');
     button.click();
     resolvePlay();
     await Promise.resolve();
 
     expect(playCalls).toBe(1);
     expect(button.textContent).toBe('music on');
+    expect(button.getAttribute('aria-busy')).toBe('false');
   });
 
   it('starts from the persisted music track without auto-playing', () => {
@@ -386,8 +404,8 @@ describe('createMusicController', () => {
 
     expect(audio.src).toBe('https://ha.ggis.test/music/scotland-the-brave.mp3');
     expect(audio.playCalls).toBe(0);
-    expect(button.textContent).toBe('music');
-    expect(button.getAttribute('aria-label')).toBe('Play hub music: Scotland the Brave');
+    expect(button.textContent).toBe('music off');
+    expect(button.getAttribute('aria-label')).toBe('Music off — play Scotland the Brave');
   });
 
   it('persists music opt-in and pause without touching game save keys', async () => {

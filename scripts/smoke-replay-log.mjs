@@ -4,6 +4,7 @@
 // equals the live state hash. This joins the input-log writer to replay truth.
 
 import { chromium } from 'playwright';
+import { SMOKE_BOOT_TIMEOUT_MS } from './browser-factory.mjs';
 
 const URL_BASE = process.env.SCREENSHOT_URL ?? 'http://localhost:5173/';
 const SEED = 0x1234_5678_9abc_def0n;
@@ -27,7 +28,8 @@ async function captureReplayProof(browser) {
         typeof window.__advance === 'function' &&
         typeof window.__stateHash === 'function' &&
         window.__seed !== undefined,
-      { timeout: 15000 }
+      null,
+      { timeout: SMOKE_BOOT_TIMEOUT_MS }
     );
 
     const seedSeen = await page.evaluate(() => String(window.__seed));
