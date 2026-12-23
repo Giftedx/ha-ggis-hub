@@ -1,21 +1,21 @@
 {
-  "_comment": "Gate-set bundles for `haggis-eval slice <name>`. Each bundle is an ordered list of gate IDs that map to the wired subcommands in tools/haggis-eval/internal/cmd. Use these to run an opinionated subset without typing the gate matrix every time. Filename note: the kernel design spec calls this slices.toml; this project's haggis-eval CLI is stdlib-only Go, so JSON is the right call (encoding/json is stdlib; TOML is not). The schema field versions the config so future shape changes can be migrated without surprise.",
+  "_comment": "What `haggis-eval slice <name>` runs: each bundle is a list of gate ids, in order, from Registry() in tools/haggis-eval/internal/cmd/registry.go. The schema field is the version of this file's shape.",
   "schema": 1,
   "slices": {
     "pre-merge": {
-      "description": "Fast pre-merge gate-set — what a contributor runs before opening a PR. Skips coverage, multi-browser, soak and supply-chain — all release-gate territory. Keeps docs/eval claim checks, typecheck + vitest + build + security headers + weight and first-picture limits + the page played in chromium + determinism + visual + a11y. Closest analogue to `pnpm verify` but extended with the browser tier.",
+      "description": "What to run before opening a pull request: links and claims, types, tests, build, headers, weight and first picture, the page played in chromium, the physics, the pictures and accessibility. Leaves out coverage, the other browsers, soak and supply-chain.",
       "gates": ["docs", "ts", "security", "perf", "browser", "determinism", "visual", "a11y"]
     },
     "release": {
-      "description": "Full release-gate matrix. Equivalent to `haggis-eval all` but invoked through the slice mechanism so a release script can name the bundle explicitly. Useful when you want the FNV-signed tamper-evident JSON report generated — note: only `all` writes the report; `slice release` runs the same gates but does NOT write the report.",
+      "description": "Every gate that `haggis-eval all` runs, without writing the JSON report.",
       "gates": ["docs", "ts", "coverage", "security", "perf", "browser", "multi-browser", "determinism", "visual", "a11y", "soak", "supply-chain"]
     },
     "fast": {
-      "description": "Smoke-only — the absolute minimum to confirm the toolchain still works. Docs/eval claim checks, typecheck, vitest, build, weight and first-picture limits. Under a minute. Use when iterating on docs or non-rendered code paths.",
+      "description": "The least that shows the tools work: links and claims, types, tests, build, weight and first picture. For work on docs, or on code that draws nothing.",
       "gates": ["docs", "ts", "perf"]
     },
     "production": {
-      "description": "Opt-in live deployment probe. Checks ha.ggis.xyz, the ggis.xyz apex redirect, required production headers/CSP, immutable hashed assets, source-map absence, mounted WHS at /wild/, mounted JFMM at /just-five-more-minutes/, mounted Roll 'n' Haggis at /roll/, and the build provenance endpoint at /__version. Not part of pre-merge/release/all because production can temporarily lag a branch under review.",
+      "description": "Asks the live site if it is all there: ha.ggis.xyz, the redirect from ggis.xyz, the headers, the hashed files, all three games and /__version. Left out of the others because the live site can lag behind a branch.",
       "gates": ["production"]
     }
   }

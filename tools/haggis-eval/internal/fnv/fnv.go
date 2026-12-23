@@ -1,7 +1,6 @@
-// Package fnv implements FNV-1a 64-bit hash. Hand-rolled, and tested
-// against the same published vectors as src/engine/fnv.ts. Used for the report signature in
-// internal/report so the haggis-eval JSON bundle can be verified as
-// untampered.
+// Package fnv is the FNV-1a 64-bit hash, hand-rolled, and tested against the
+// same published vectors as src/engine/fnv.ts. internal/report uses it for the
+// checksum of a report.
 package fnv
 
 const (
