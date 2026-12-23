@@ -22,6 +22,9 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Fixed
 
+- A machine that takes 0.4 seconds or more to draw each picture gets plainer and softer ones. Each one was
+  taken for a pause, so the machines that needed help the most got none.
+- The falling snow behind the blue door drifts. All of it jumped 0.4 m sideways together every 20 seconds.
 - A copy of the bothy on another site has a Play link behind the Roll 'n' Haggis door, as it has behind
   the other two. The card still said that the game opens when the new bothy goes live.
 - A build on Windows left the comments and indents in three.js's shaders, 7 KB more to download, and

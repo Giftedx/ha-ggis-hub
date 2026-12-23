@@ -59,6 +59,34 @@ test('neither the first two seconds nor a long pause counts', () => {
   for (let i = 0; i < 200; i++) assert.equal(p.took(3), false);
 });
 
+test('one so slow that every picture looks like a pause comes down too, and soon', () => {
+  for (const secs of [0.5, 1.4, 2.2]) {
+    const p = fresh();
+    runs(p, 45, (q, s) => secs * s * s * (0.4 + q * 0.3));
+    assert.equal(p.pace.quality, 0, `${secs} s a picture`);
+  }
+});
+
+test('where only fewer dots help, it gets as far as trying fewer dots', () => {
+  for (const secs of [0.07, 0.3, 1.4]) {
+    const p = fresh();
+    runs(p, 60, (_, s) => secs * s * s);
+    assert.ok(p.pace.scale < 0.9, `${secs} s a picture: ${writePace(p.pace)}`);
+  }
+});
+
+test('where not even fewer dots help, it does not go on taking them away', () => {
+  const p = fresh();
+  runs(p, 120, () => 0.07);
+  assert.deepEqual(p.pace, { quality: 0, scale: 0.8 });
+});
+
+test('a pause now and then on a quick machine is still only a pause', () => {
+  const p = fresh();
+  for (let i = 0; i < 2000; i++) assert.equal(p.took(i % 40 === 0 ? 1.2 : 1 / 60), false, `${i}`);
+  assert.deepEqual(p.pace, { quality: 2, scale: 1 });
+});
+
 test('it can be told to leave things as they are', () => {
   const p = new Pacer({ quality: 1, scale: 1 }, false);
   assert.equal(

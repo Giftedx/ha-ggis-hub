@@ -10,8 +10,15 @@ export interface Pace {
 
 /** Slower than this is worth doing something about. */
 const SMOOTH = 1 / 42;
-/** Pictures to go by. */
-const LOOKS = 50;
+/** Slower than this and nothing is holding it back but the drawing. */
+const CAPPED = 1 / 25;
+/** Pictures to go by, or as many as there are in so many seconds. */
+const LOOKS = 50,
+  ENOUGH = 4;
+/** One picture that takes this long is a hitch. Two in a row are a machine that needs the help most. */
+const HITCH = 0.4;
+/** Longer than this and the page was put away. */
+const PAUSE = 2.5;
 
 /**
  * Steps down while that helps. Never back up: flicker is worse than softness. And it stops once
@@ -23,6 +30,8 @@ export class Pacer {
   /** Seconds it has been going since the last change. The first few pictures are always slow. */
   private settled = 0;
   private before = Infinity;
+  /** The last picture was a long time coming. */
+  private hitched = false;
 
   constructor(
     public pace: Pace,
@@ -31,11 +40,13 @@ export class Pacer {
 
   /** A picture took this many seconds. True when `pace` has just been brought down. */
   took(secs: number): boolean {
-    if (!this.trying || secs >= 0.4) return false;
+    const again = this.hitched;
+    this.hitched = secs >= HITCH;
+    if (!this.trying || secs >= PAUSE || (this.hitched && !again)) return false;
     this.settled += secs;
     if (this.settled <= 2) return false;
     this.slow += secs;
-    if (++this.seen < LOOKS) return false;
+    if (++this.seen < LOOKS && this.slow < ENOUGH) return false;
     const mean = this.slow / this.seen;
     this.slow = this.seen = 0;
     this.settled = 0.8;
@@ -43,7 +54,8 @@ export class Pacer {
       this.before = Infinity;
       return false;
     }
-    if (mean > this.before * 0.93) {
+    // Unless it is far too slow, and has not been asked for fewer dots yet.
+    if (mean > this.before * 0.93 && (mean < CAPPED || this.pace.scale < 1)) {
       this.trying = false;
       return false;
     }

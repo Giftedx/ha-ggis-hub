@@ -219,7 +219,7 @@ export class Summit implements Beyond {
         transparent: true,
         depthWrite: false,
         uniforms: { t: time, share: this.share },
-        vertexShader: `uniform float t, share; varying float a; void main() { vec3 p = position; p.y = mod(p.y - t * (.5 + fract(p.x * 7.) * .5), 7.) - .4; p.x += sin(t * .7 + p.z * 3.) * .3 - .4 * fract(t * .05);
+        vertexShader: `uniform float t, share; varying float a; void main() { vec3 p = position; p.y = mod(p.y - t * (.5 + fract(p.x * 7.) * .5), 7.) - .4; p.x = mod(p.x - t * .02 + 6., 12.) - 6. + sin(t * .7 + p.z * 3.) * .3;
         vec4 e = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * e; a = smoothstep(.4, 1.6, -e.z); gl_PointSize = clamp(share * projectionMatrix[1][1] * 24. / max(.4, -e.z), 1.5, 15.); }`,
         fragmentShader:
           'varying float a; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(1.25), a * .85 * smoothstep(.5, .2, d)); }',
