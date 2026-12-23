@@ -295,8 +295,12 @@ body.flat .tools {
   }
 }
 @media (max-height: 460px) {
+  /* Between the name and the buttons, where it does not cover him. */
   #say {
-    bottom: 74px;
+    inset: 8px auto auto 50%;
+    max-width: calc(100% - 410px);
+    font-size: 17px;
+    line-height: 1.2;
   }
   #doors {
     padding-bottom: 8px;

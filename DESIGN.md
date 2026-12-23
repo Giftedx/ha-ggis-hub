@@ -39,6 +39,14 @@ The page around the room uses few colours, set in `src/style.css`:
 In the room, every surface varies a little from stone to stone and plank to plank. No large
 area is one flat colour. Colours live beside the shapes they belong to, in `src/bothy/`.
 
+## Close up
+
+- Wood has grain that runs along the plank, and rings on a cut end. Stone has lumps and pits. Both
+  are worked out in the shader (`matter` in `src/bothy/kit.ts`) and fade out with distance, so
+  that nothing shimmers from across the room.
+- Cut things have edges. Things made on a wheel or a lathe are round: pots, plates, logs, wheels.
+- Whatever stands on a floor darkens it where they meet. Without that, it floats.
+
 ## Type
 
 - **Young Serif** for the name and the signs over the doors.
@@ -75,6 +83,9 @@ enough to be gone into, and it must not be a picture on a card.
 - The camera follows him a little. It goes through a door in about three seconds.
 - With reduced motion set, the camera stays where it is and a door fades to the place behind it.
 - Things that are bumped move. Things that move settle.
+- What can be used shows it: a door swings wider when it, or its link, is pointed at or has focus. A
+  tap on the floor leaves a ring there for half a second.
+- The clock on the mantel has the visitor's own time.
 - What is fixed still answers: the plates rattle, the lanterns swing and their light swings with
   them, and dust gets up where he lands hard.
 - There is a curling house painted on the flags. A stone that he sends into it gets a word, and
@@ -82,13 +93,16 @@ enough to be gone into, and it must not be a picture on a card.
 
 ## Sound
 
-- Small, dry and close: a knock, a thud, a neep, the fire. All made in code
+- Small and close, in a small stone room: a knock, a thud, a neep, the fire. All made in code
   ([ADR-0009](docs/decisions/0009-chap-knock-sfx.md)).
 - Each place can be heard through its open door, louder close up and from the side it is on: wind
   on the summit, wind and small feet on the moor, typing in the bedroom.
+- Everything is heard from where it is, left to right. He knocks over the joints in the flags and
+  goes quiet on the rug. The clock can only be heard beside it.
 - Nothing plays before the visitor touches something. Sound is on after that, and stays off
   if turned off.
-- Music is off until asked for, and nothing is downloaded before then.
+- Music is off until asked for, and nothing is downloaded before then. It stops while the page is
+  out of sight, and carries on after.
 
 ## Words
 

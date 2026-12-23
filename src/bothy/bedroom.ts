@@ -62,6 +62,7 @@ export class Bedroom implements Beyond {
     const r = rng(2004),
       room = new Mesher(),
       things = new Mesher(),
+      desk = new Mesher(),
       shiny = new Mesher();
     const blocks: Block[] = [];
     const block = (x: number, y: number, z: number, hx: number, hy: number, hz: number): void => {
@@ -174,18 +175,18 @@ export class Bedroom implements Beyond {
     /* ---------- desk ---------- */
     const pine = paint(0xa0683a),
       D = { x: -1.28, y: 0.86, z: -4.42, hx: 1.05, hz: 0.42 };
-    things.add(chunk(D.hx * 2, 0.06, D.hz * 2, 0.012, 0.01, 3, 12, 1, 6), at(D.x, D.y, D.z), (p) =>
+    desk.add(chunk(D.hx * 2, 0.06, D.hz * 2, 0.012, 0.01, 3, 12, 1, 6), at(D.x, D.y, D.z), (p) =>
       pine.clone().multiplyScalar(0.8 + 0.3 * noise(p.x * 2, p.z * 14))
     );
     for (const s of [-1, 1])
-      things.add(
+      desk.add(
         chunk(0.05, 0.84, D.hz * 1.9, 0.01, 0),
         at(D.x + s * (D.hx - 0.06), 0.42, D.z),
         vary(pine, r, 0.15)
       );
-    things.add(chunk(0.5, 0.66, 0.7, 0.012, 0), at(D.x + 0.74, 0.5, D.z), vary(pine, r, 0.1));
+    desk.add(chunk(0.5, 0.66, 0.7, 0.012, 0), at(D.x + 0.74, 0.5, D.z), vary(pine, r, 0.1));
     for (let i = 0; i < 3; i++) {
-      things.add(
+      desk.add(
         chunk(0.44, 0.19, 0.03, 0.01, 0),
         at(D.x + 0.74, 0.28 + i * 0.215, D.z + 0.36),
         vary(pine, r, 0.1).multiplyScalar(1.12)
@@ -295,7 +296,7 @@ export class Bedroom implements Beyond {
     }
 
     /* ---------- walls: shelf, notes, posters ---------- */
-    things.add(chunk(1.3, 0.04, 0.2, 0.01, 0.01), at(-1.3, 1.92, BACK + 0.12), pine);
+    desk.add(chunk(1.3, 0.04, 0.2, 0.01, 0.01), at(-1.3, 1.92, BACK + 0.12), pine);
     let bx = -1.86;
     for (const [w, h, hex, lean] of [
       [0.05, 0.25, 0x7c2a3c, 0],
@@ -371,7 +372,7 @@ export class Bedroom implements Beyond {
 
     /* ---------- bed, which was going to be made ---------- */
     const B = { x: 1.12, z: -3.75 };
-    things.add(chunk(1.15, 0.3, 2.05, 0.03, 0), at(B.x, 0.17, B.z), vary(pine, r));
+    desk.add(chunk(1.15, 0.3, 2.05, 0.03, 0), at(B.x, 0.17, B.z), vary(pine, r));
     things.add(chunk(1.1, 0.22, 2.0, 0.07, 0.01, 4, 4, 2, 6), at(B.x, 0.42, B.z), paint(0xe9e4d8));
     things.add(
       chunk(0.7, 0.16, 0.42, 0.07, 0.05, 8, 5, 2, 4),
@@ -462,6 +463,7 @@ export class Bedroom implements Beyond {
     const plain = matter({ grain: 0.14, scale: 12, rough: 0.75 });
     plain.side = DoubleSide;
     add(things, plain, blocks);
+    add(desk, matter({ kind: 'wood', grain: 0.42, rough: 0.6 }), blocks);
     add(
       shiny,
       new MeshStandardMaterial({
@@ -506,6 +508,7 @@ export class Bedroom implements Beyond {
   }
 
   ground = (): number => 0;
+  lift = 0;
 
   update(eye: Vector3): void {
     const t = time.value;

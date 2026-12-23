@@ -23,7 +23,7 @@ These open the built page, under the content policy it ships with.
 
 | Script                     | Checks                                                                                                                                                                        |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/gate-browser.mjs` | Every door, keys, taps, the opening, the phone warning, coming back, music and sound, less motion, no WebGL, the graphics card being taken away, and no errors in the console |
+| `scripts/gate-browser.mjs` | Every door, keys, taps, pointing at things, the opening, the phone warning, coming back, music and sound, putting the page away, less motion, no WebGL, the graphics card being taken away, and no errors in the console |
 | `scripts/gate-a11y.mjs`    | The WCAG 2.2 AA criteria this page could fail                                                                                                                                 |
 | `scripts/gate-visual.mjs`  | The room, the room on a phone and each place, against `tests/golden/`                                                                                                         |
 | `scripts/gate-soak.mjs`    | Nothing is left in memory or on the graphics card after many trips                                                                                                            |

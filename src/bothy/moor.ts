@@ -80,6 +80,7 @@ export class Moor implements Beyond {
     fov: 46,
   } as const;
   ground = moorHeight;
+  lift = 0.2;
   private tufts: InstancedMesh;
   private all: number;
   private bushy = { value: 1 };
@@ -102,8 +103,8 @@ export class Moor implements Beyond {
         void main() { vec3 n = normalize(d); vec3 c = dusk(n);
           float k = fbm(vec3(n.x * 5. + t * .01, n.y * 26., n.z * 5.)); float cover = smoothstep(.5, .68, k) * smoothstep(.02, .12, n.y);
           c = mix(c, mix(vec3(.07, .025, .10), vec3(1.2, .26, .09), clamp(1.2 - n.y * 6. , 0., 1.)), cover * .75);
-          float star = step(.9972, h31(floor(n * 190.))) * smoothstep(.22, .5, n.y) * (1. - cover);
-          gl_FragColor = vec4(c + star * vec3(1.1, 1.2, 1.6) * (.6 + .4 * sin(t * 3. + n.x * 900.)), 1.); }`,
+          float star = step(.996, h31(floor(n * 190.))) * smoothstep(.5, .12, length(fract(n * 190.) - .5)) * smoothstep(.22, .5, n.y) * (1. - cover);
+          gl_FragColor = vec4(c + star * vec3(1.5, 1.6, 2.1) * (.6 + .4 * sin(t * 3. + n.x * 900.)), 1.); }`,
       })
     );
     sky.renderOrder = -10;

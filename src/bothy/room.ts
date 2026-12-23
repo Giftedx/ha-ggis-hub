@@ -46,6 +46,7 @@ import {
   noise,
   paint,
   rng,
+  shaded,
   smooth,
   vary,
   type Block,
@@ -71,7 +72,7 @@ const STONE = [0x9b8c80, 0x8a7d78, 0xa8957f, 0x7b7276, 0xb3a28c, 0x93827a, 0x6f6
 const OAK = paint(0x6b4024),
   OLD_OAK = paint(0x46291a),
   PINE = paint(0xa87443),
-  MORTAR = paint(0x3a3032);
+  MORTAR = paint(0x54453f);
 const pick = <T>(a: readonly T[], r: () => number): T => a[Math.floor(r() * a.length)]!;
 
 export interface RoomParts {
@@ -79,6 +80,8 @@ export interface RoomParts {
   lanterns: Lantern[];
   /** The good plates, on the dresser. */
   plates: Mesh[];
+  /** The clock's, hours then minutes. Turn them about z. */
+  hands: [Mesh, Mesh];
 }
 
 export function buildRoom(maxAnisotropy: number): RoomParts {
@@ -155,7 +158,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
               at(mid, v + h / 2, -0.17 + q() * 0.07, (q() - 0.5) * 0.05, 0, (q() - 0.5) * 0.035)
             ),
             mossy(base, opening || v > 2.4 ? 1 : 0.5),
-            inward
+            { keep: inward }
           );
         }
         u += len;
@@ -231,6 +234,19 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
           ),
           vary(ARCH, q, 0.1)
         );
+      }
+      // And what they are bedded in, so that nothing shows between them.
+      const back = DOOR.half + 0.1,
+        line: [number, number][] = [[-back, 0]];
+      for (let i = 0; i <= 14; i++) {
+        const a = Math.PI * (1 - i / 14);
+        line.push([Math.cos(a) * back, DOOR.spring + Math.sin(a) * back]);
+      }
+      line.push([back, 0]);
+      for (let i = 1; i < line.length; i++) {
+        const p = (k: number, n: number): Vector3 =>
+          V(u + line[k]![0], line[k]![1], n).applyMatrix4(M);
+        stone.quad(p(i - 1, -0.42), p(i, -0.42), p(i, -0.1), p(i - 1, -0.1), MORTAR);
       }
       // Two worn steps.
       stone.add(
@@ -421,6 +437,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   /* ---------- furniture ---------- */
   furnish({ wood, soft, green, metal, glaze, r, block });
 
+  const walls = blocks.slice(0, -1); // All but the hearth, which is a solid as well.
   for (const s of SOLIDS) {
     if (s.kind === 'round') block(at(s.x, 0.4, s.z), s.r * 0.75, 0.4, s.r * 0.75);
     else block(at(s.x, 0.4, s.z, s.yaw), s.hx * 0.95, 0.4, s.hz * 0.95);
@@ -428,8 +445,13 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
 
   /** What throws a shadow: from the sun and the fire, from the sun alone, or from neither. */
   type Throws = 'both' | 'sun' | 'none';
-  const put = (mesher: Mesher, mat: MeshStandardMaterial, throws: Throws): void => {
-    const o = new Mesh(mesher.build(blocks), mat);
+  const put = (
+    mesher: Mesher,
+    mat: MeshStandardMaterial,
+    throws: Throws,
+    corners: readonly Block[] = blocks
+  ): void => {
+    const o = new Mesh(mesher.build(corners), mat);
     o.castShadow = throws !== 'none';
     o.receiveShadow = true;
     if (throws === 'sun') {
@@ -443,12 +465,13 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
     }
     group.add(o);
   };
-  const stoneMat = matter({ grain: 0.42, scale: 5 });
+  const stoneMat = matter({ kind: 'stone', grain: 0.62 });
   stoneMat.side = DoubleSide;
-  const oak = matter({ grain: 0.4, scale: 3.4, rough: 0.8 });
-  put(floor, matter({ grain: 0.42, scale: 5, house: HOUSE }), 'none');
+  const oak = matter({ kind: 'wood', grain: 0.62, rough: 0.74 });
+  // Not `blocks`: what stands on the floor darkens it pixel by pixel, not corner by corner.
+  put(floor, matter({ kind: 'stone', grain: 0.6, relief: 0.7, house: HOUSE }), 'none', walls);
   put(stone, stoneMat, 'sun');
-  put(hearth, stoneMat, 'both');
+  put(hearth, matter({ kind: 'stone', grain: 0.62, relief: 0.35 }), 'both');
   put(roof, oak, 'sun');
   put(wood, oak, 'both');
   const cloth = matter({ grain: 0.3, scale: 16, rough: 1 });
@@ -461,7 +484,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   group.add(...plates);
 
   group.add(rug(maxAnisotropy), plaid(maxAnisotropy));
-  return { group, lanterns: lanterns(group), plates };
+  return { group, lanterns: lanterns(group), plates, hands: hands(group) };
 }
 const MOSS = paint(0x6d7a34),
   ARCH = paint(0xa39182);
@@ -698,7 +721,7 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
         vary(paint(0x43302a), r, 0.25)
       );
   }
-  // On the mantel: two mugs, a clock that is always wrong, a candle stub.
+  // On the mantel: two mugs, a clock, a candle stub.
   for (const [x, c] of [
     [-0.85, 0x7b5a45],
     [-0.58, 0x5e7480],
@@ -717,23 +740,24 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
       glaze,
       12
     );
-    glaze.add(new TorusGeometry(0.048, 0.013, 5, 10), at(x + 0.095, 1.6, -3.24), paint(c));
+    glaze.add(new TorusGeometry(0.048, 0.013, 5, 10), at(x + 0.095, 1.6, -3.24), paint(c), {
+      round: true,
+    });
   }
   wood.add(chunk(0.34, 0.36, 0.17, 0.05, 0.01, 2), at(0.86, 1.69, -3.3, -0.12), grainy(OAK, 0));
   glaze.add(
     new CylinderGeometry(0.12, 0.12, 0.02, 20),
-    at(0.86 - 0.012, 1.71, -3.21, -0.12, Math.PI / 2),
+    CLOCK.clone().multiply(at(0, 0, -0.01, 0, Math.PI / 2)),
     paint(0xf1e4c4)
   );
-  for (const [a, l] of [
-    [0.5, 0.075],
-    [2.3, 0.1],
-  ] as const)
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
     metal.add(
-      chunk(0.012, l, 0.008, 0.002, 0, 0, 1, 1, 1),
-      at(0.848 + Math.sin(a) * l * 0.45, 1.71 + Math.cos(a) * l * 0.45, -3.195, -0.12, 0, -a),
+      chunk(0.007, i % 3 ? 0.013 : 0.024, 0.004, 0.001, 0, 0, 1, 1, 1),
+      CLOCK.clone().multiply(at(Math.sin(a) * 0.098, Math.cos(a) * 0.098, 0.001, 0, 0, -a)),
       paint(0x20181a)
     );
+  }
   // Kettle on a crane over the fire.
   metal.add(chunk(0.03, 0.03, 0.5, 0.008, 0), at(-0.62, 0.98, -3.5, 0.9), paint(0x2b2524));
 
@@ -748,7 +772,9 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
     for (const x of [-0.47, 0.47]) {
       plank(0.8, 0.22, 0.05, on(x, 0.76, 0.26), PINE, 0);
       plank(0.8, 0.5, 0.05, on(x, 0.35, 0.26), PINE, 1);
-      metal.add(new SphereGeometry(0.032, 8, 6), on(x, 0.76, 0.31), paint(0xb98a3a));
+      metal.add(new SphereGeometry(0.032, 8, 6), on(x, 0.76, 0.31), paint(0xb98a3a), {
+        round: true,
+      });
       metal.add(
         new SphereGeometry(0.028, 8, 6),
         on(x - Math.sign(x) * 0.32, 0.38, 0.31),
@@ -1078,6 +1104,7 @@ function rug(aniso: number): Group {
     new MeshStandardMaterial({ map: tartan(DAWN, 1, aniso), roughness: 1 })
   );
   top.receiveShadow = true;
+  top.material.onBeforeCompile = shaded;
   const r = rng(5),
     f = new Mesher();
   for (const s of [-1, 1])
@@ -1146,6 +1173,22 @@ function plaid(aniso: number): Mesh {
   m.rotation.y = -0.4;
   m.castShadow = m.receiveShadow = true;
   return m;
+}
+
+/** The middle of the clock's face, on the mantel. */
+const CLOCK = at(0.848, 1.71, -3.2, -0.12);
+
+function hands(group: Group): [Mesh, Mesh] {
+  const black = new MeshStandardMaterial({ color: 0x20181a, roughness: 0.5 });
+  const hand = (len: number, wide: number, z: number, turn: number): Mesh => {
+    const g = chunk(wide, len, 0.005, 0.001, 0, 0, 1, 1, 1).translate(0, len * 0.36, z),
+      o = new Mesh(g, black);
+    CLOCK.decompose(o.position, o.quaternion, o.scale);
+    o.rotateZ(turn);
+    group.add(o);
+    return o;
+  };
+  return [hand(0.07, 0.013, 0.004, -0.55), hand(0.105, 0.009, 0.009, -2.6)];
 }
 
 /** Blue and white, stood on edge along the dresser. Each is its own thing, so it can rattle. */

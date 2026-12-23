@@ -112,13 +112,21 @@ export class Coo {
     this.group.add(mesh(body));
 
     const h = new Mesher();
-    h.add(chunk(0.44, 0.42, 0.5, 0.15, 0.03, 1, 5, 5, 5), at(0, 0.05, -0.05), (p) =>
-      HAIR[1]!.clone().lerp(HAIR[2]!, noise(p.x * 9, p.y * 9, p.z * 9))
+    h.add(
+      chunk(0.44, 0.42, 0.5, 0.15, 0.03, 1, 5, 5, 5),
+      at(0, 0.05, -0.05),
+      (p) => HAIR[1]!.clone().lerp(HAIR[2]!, noise(p.x * 9, p.y * 9, p.z * 9)),
+      { round: true }
     );
-    h.add(chunk(0.32, 0.3, 0.42, 0.12, 0.02, 2, 5, 5, 5), at(0, -0.1, 0.28, 0, 0.2), HAIR[2]!);
+    h.add(chunk(0.32, 0.3, 0.42, 0.12, 0.02, 2, 5, 5, 5), at(0, -0.1, 0.28, 0, 0.2), HAIR[2]!, {
+      round: true,
+    });
     const nose = paint(0xc99a86);
-    h.add(chunk(0.35, 0.24, 0.17, 0.085, 0.015, 3, 5, 4, 3), at(0, -0.16, 0.5, 0, 0.15), (p) =>
-      nose.clone().lerp(paint(0x8a5b52), noise(p.x * 12, p.y * 12, 3) * 0.6)
+    h.add(
+      chunk(0.35, 0.24, 0.17, 0.085, 0.015, 3, 5, 4, 3),
+      at(0, -0.16, 0.5, 0, 0.15),
+      (p) => nose.clone().lerp(paint(0x8a5b52), noise(p.x * 12, p.y * 12, 3) * 0.6),
+      { round: true }
     );
     for (const s of [-1, 1]) {
       const nos = new SphereGeometry(0.03, 7, 6);

@@ -4,7 +4,8 @@ import {
   BufferAttribute,
   BufferGeometry,
   DynamicDrawUsage,
-  type Mesh,
+  Mesh,
+  PlaneGeometry,
   Points,
   type Quaternion,
   ShaderMaterial,
@@ -16,6 +17,20 @@ const MOTES = 48;
 
 export class Stir {
   dust: Points;
+  /** Where he has been asked to go. */
+  spot = new Mesh(
+    new PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2),
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { k: { value: 1 } },
+      vertexShader:
+        'varying vec2 u; void main() { u = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float k; varying vec2 u; void main() {
+        float r = length(u), ring = smoothstep(.075, .0, abs(r - mix(.18, .62, 1. - (1. - k) * (1. - k))));
+        gl_FragColor = vec4(1.5, .95, .45, ring * (1. - k) * .8); }`,
+    })
+  );
   private swings: { l: Lantern; x: number; z: number; vx: number; vz: number }[];
   private plates: { m: Mesh; rest: Quaternion; at: number }[];
   private rattle = 0;
@@ -48,6 +63,8 @@ export class Stir {
     this.dust.frustumCulled = false;
     this.dust.visible = false;
     this.dust.renderOrder = 4;
+    this.spot.visible = false;
+    this.spot.position.y = 0.035;
   }
 
   /** Something hit something at (x, z). `floor`: he came down on it, so dust comes up. */
@@ -76,6 +93,12 @@ export class Stir {
       }
     }
   }
+  mark(x: number, z: number): void {
+    this.spot.position.x = x;
+    this.spot.position.z = z;
+    this.spot.material.uniforms.k!.value = 0;
+    this.spot.visible = true;
+  }
   clatter(force: number): void {
     this.rattle = Math.min(1, this.rattle + force * 0.2);
   }
@@ -89,6 +112,11 @@ export class Stir {
       s.x += s.vx * dt;
       s.z += s.vz * dt;
       s.l.hang.rotation.set(s.x, 0, s.z);
+    }
+    if (this.spot.visible) {
+      const k = this.spot.material.uniforms.k as { value: number };
+      k.value += dt * 1.7;
+      this.spot.visible = k.value < 1;
     }
     if (this.rattle > 0) {
       this.rattle = Math.max(0, this.rattle - dt * 1.1);

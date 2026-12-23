@@ -9,18 +9,11 @@ import {
   Quaternion,
   Raycaster,
   Scene,
-  SphereGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
   NoToneMapping,
   Plane,
-  Mesh,
-  MeshStandardMaterial,
-  TorusGeometry,
-  Group,
-  CylinderGeometry,
-  LatheGeometry,
 } from 'three';
 import {
   createHubProgressStore,
@@ -34,13 +27,14 @@ import { DOORS, type DoorPlan } from './bothy/plan.ts';
 import { Doors, SILL_Z, type Portal } from './bothy/doors.ts';
 import { Fire, buildBeams } from './bothy/fire.ts';
 import { Haggis } from './bothy/haggis.ts';
-import { Mesher, chunk, clamp, ease, lerp, matter, paint, rng, smooth, vary } from './bothy/kit.ts';
+import { clamp, ease, lerp, smooth } from './bothy/kit.ts';
 import { buildOutside, time } from './bothy/outside.ts';
 import { Lens } from './bothy/post.ts';
 import { at, buildRoom } from './bothy/room.ts';
 import { HAGGIS, Room, type Wish } from './bothy/sim.ts';
 import { Sound } from './bothy/audio.ts';
 import { Stir } from './bothy/stir.ts';
+import { Footprint, neep, settle, stone } from './bothy/props.ts';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const query = new URLSearchParams(location.search);
@@ -190,7 +184,20 @@ async function start(): Promise<void> {
     return { l, c, i };
   });
   const stir = new Stir(built.lanterns, built.plates);
-  scene.add(stir.dust);
+  scene.add(stir.dust, stir.spot);
+  /** The clock on the mantel is right, wherever you are. */
+  const [hours, minutes] = built.hands;
+  let second = -1;
+  const wind = (): void => {
+    const now = new Date(),
+      m = now.getMinutes() + now.getSeconds() / 60,
+      was = second;
+    second = now.getSeconds();
+    if (second === was) return;
+    hours.rotation.z = -((now.getHours() % 12) + m / 60) * (Math.PI / 6);
+    minutes.rotation.z = -m * (Math.PI / 30);
+    sound.tick(second % 2 > 0, smooth(4.2, 1.2, Math.hypot(room.x - 0.86, room.z + 2.6)));
+  };
 
   /* ---------- the cast ---------- */
   const room = new Room(),
@@ -205,6 +212,8 @@ async function start(): Promise<void> {
     scene.add(g);
     return g;
   });
+  const footprint = new Footprint(),
+    underfoot = new Vector3();
   const wayOut = (d: DoorPlan, by: number): Vector3 =>
     new Vector3(d.x + d.wall.nx * by, 0, d.z + d.wall.nz * by);
   const comeBack = (id: string | null): void => {
@@ -226,6 +235,8 @@ async function start(): Promise<void> {
   tune.preload = 'none';
   tune.volume = 0.38;
   const TUNES = ['scotland-the-brave', 'flower-of-scotland'];
+  /** The page was put away in the middle of a tune. */
+  let cutShort = false;
   let playing = settings.load().music.trackIndex % TUNES.length;
   const load = (): void => {
     tune.src = `${import.meta.env.BASE_URL}music/${TUNES[playing]!}.mp3`;
@@ -315,8 +326,15 @@ async function start(): Promise<void> {
     if (document.hidden) {
       letGo();
       sound.rest();
-      if (!tune.paused) tune.pause();
-      musicBtn.setAttribute('aria-pressed', 'false');
+      cutShort = !tune.paused;
+      tune.pause();
+    } else {
+      sound.wake(false);
+      if (cutShort)
+        void tune.play().catch(() => {
+          musicBtn.setAttribute('aria-pressed', 'false');
+        });
+      cutShort = false;
     }
   });
   const aim = (e: PointerEvent): void => {
@@ -332,6 +350,27 @@ async function start(): Promise<void> {
     spot.set(clamp(spot.x, -7.4, 7.4), 0, clamp(spot.z, -3.4, 3.4));
     return spot;
   };
+  /* What the ray is on. */
+  const probe = new Vector3(),
+    hit = new Vector3(),
+    wall = new Plane();
+  const atHim = (): boolean =>
+    ray.ray.distanceToPoint(probe.set(room.x, HAGGIS.short + 0.15, room.z)) < 0.85;
+  const atCoo = (): boolean =>
+    ray.ray.distanceToPoint(probe.copy(coo.group.position).add(hit.set(0, 0.1, 0.2))) < 0.62;
+  const doorAt = (): DoorPlan | null =>
+    DOORS.find((d) => {
+      wall.setFromNormalAndCoplanarPoint(
+        probe.set(d.wall.nx, 0, d.wall.nz),
+        hit.set(d.x, 1.3, d.z)
+      );
+      return (
+        ray.ray.intersectPlane(wall, hit) &&
+        Math.abs((hit.x - d.x) * d.wall.dx + (hit.z - d.z) * d.wall.dz) < 1.1 &&
+        hit.y > -0.1 &&
+        hit.y < 3.3
+      );
+    }) ?? null;
   canvas.addEventListener('pointerdown', (e) => {
     if (going || !e.isPrimary) return;
     canvas.setPointerCapture(e.pointerId);
@@ -344,44 +383,40 @@ async function start(): Promise<void> {
     onFloor();
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (held && e.isPrimary) {
+    if (!e.isPrimary) return;
+    if (held) {
       aim(e);
       onFloor();
+    } else if (e.pointerType === 'mouse' && !going) {
+      // Show what will answer before it is clicked.
+      aim(e);
+      const d = doorAt();
+      doors.pointed = d?.id ?? null;
+      canvas.style.cursor = d || atHim() || atCoo() ? 'pointer' : '';
     }
   });
+  canvas.addEventListener('pointerleave', () => (doors.pointed = null));
   const up = (e: PointerEvent): void => {
     if (!held || !e.isPrimary) return;
     held = false;
     if (performance.now() - downAt > 260 || Math.hypot(e.clientX - downX, e.clientY - downY) > 14)
       return;
     aim(e);
-    const me = new Vector3(room.x, HAGGIS.short + 0.15, room.z);
-    if (ray.ray.distanceToPoint(me) < 0.85) {
+    if (atHim()) {
       hop = true;
       return;
     }
-    for (const d of DOORS) {
-      const c = new Vector3(d.x, 1.3, d.z),
-        hit = new Vector3();
-      const wall = new Plane().setFromNormalAndCoplanarPoint(
-        new Vector3(d.wall.nx, 0, d.wall.nz),
-        c
-      );
-      if (
-        ray.ray.intersectPlane(wall, hit) &&
-        Math.abs((hit.x - d.x) * d.wall.dx + (hit.z - d.z) * d.wall.dz) < 1.1 &&
-        hit.y > -0.1 &&
-        hit.y < 3.3
-      ) {
-        visit(d);
-        return;
-      }
+    const d = doorAt();
+    if (d) {
+      visit(d);
+      return;
     }
-    if (ray.ray.distanceToPoint(coo.group.position.clone().add(new Vector3(0, 0.1, 0.2))) < 0.62) {
+    if (atCoo()) {
       greet();
       return;
     }
     goal = { x: onFloor().x, z: spot.z, stage: 1, t: 0 };
+    stir.mark(goal.x, goal.z);
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', () => {
@@ -401,6 +436,12 @@ async function start(): Promise<void> {
     const p = wayOut(d, 1.9);
     goal = { x: p.x, z: p.z, then: d, stage: 0, t: 0 };
   };
+  for (const [id, chip] of chips) {
+    for (const k of ['pointerenter', 'focus'] as const)
+      chip.addEventListener(k, () => (doors.pointed = id));
+    for (const k of ['pointerleave', 'blur'] as const)
+      chip.addEventListener(k, () => (doors.pointed = null));
+  }
   for (const d of DOORS)
     chips.get(d.id)!.addEventListener('click', (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -673,7 +714,7 @@ async function start(): Promise<void> {
     const g = going!,
       d = g.d,
       way = doors.portals.get(d.id)!,
-      { walk, shots, ground } = way.beyond,
+      { walk, shots, ground, lift } = way.beyond,
       T = calm ? 0.9 : 3.1;
     g.t += dt;
     const t = clamp(g.t / T);
@@ -694,10 +735,7 @@ async function start(): Promise<void> {
     room.z += d.wall.dz * (n > -0.7 ? -u * Math.min(1, dt * 7) : 0);
     if (n < SILL_Z) {
       const z = n - SILL_Z;
-      room.y =
-        ground(u, z) * Math.cos(way.tip) +
-        z * Math.sin(way.tip) +
-        0.2 * smooth(0, -2, z) * Math.min(1, ground(u, z) * 9);
+      room.y = ground(u, z) * Math.cos(way.tip) + z * Math.sin(way.tip) + lift * smooth(0, -2, z);
     }
     // The camera follows him in.
     const e = t * t * (3 - 2 * t);
@@ -773,6 +811,8 @@ async function start(): Promise<void> {
     }
     requestAnimationFrame(frame);
   };
+  /** How far to one side something sounds, from where the picture is seen. */
+  const side = (x: number): number => clamp((x - eye.x) / 8, -0.7, 0.7);
   /** Doors he has been told about. */
   const told = new Set<string>();
   let beat = 0,
@@ -795,6 +835,7 @@ async function start(): Promise<void> {
       g.position.set(t.x, t.y + (t.kind === 'neep' ? t.r * 0.92 : 0), t.z);
       g.quaternion.set(...t.q);
     });
+    settle(room);
     fire.update(dt);
     coo.update(dt, time.value, tmp.set(room.x, room.y + 0.6, room.z));
     for (const { l, c, i } of lamps) {
@@ -806,12 +847,15 @@ async function start(): Promise<void> {
       dt,
       Math.hypot(room.loose[4]!.vx, room.loose[4]!.vz),
       room.grounded ? room.speed : 0,
+      Math.abs(room.x) < 2.5 && Math.abs(room.z + 1.05) < 1.05,
+      { him: side(room.x), hearth: side(0), window: side(1.6) },
       [...doors.portals.values()].map((p) => ({
         id: p.plan.id,
         loud: p.swing * smooth(4.6, 0.9, Math.hypot(room.x - p.plan.x, room.z - p.plan.z)),
-        side: clamp((p.plan.x - room.x) / 3, -0.7, 0.7),
+        side: side(p.plan.x),
       }))
     );
+    if (!query.has('still')) wind();
     stir.update(dt, time.value);
     const near = nearest();
     if (near && room.open.has(near.id) && moved && !going && !goal && !told.has(near.id)) {
@@ -829,6 +873,13 @@ async function start(): Promise<void> {
     twin.root.position.copy(haggis.root.position).applyMatrix4(tmpM.copy(f.matrixWorld).invert());
     twin.root.quaternion.copy(face.copy(f.quaternion).invert());
     twin.root.visible = twin.root.position.z < 2;
+    way.beyond.world.updateWorldMatrix(true, false);
+    footprint.under(
+      way.beyond.world,
+      way.beyond.world.worldToLocal(underfoot.copy(twin.root.position)),
+      room.yaw - way.plan.yaw,
+      way.beyond.ground
+    );
 
     doors.update(dt, haggis.root.position, going?.d.id ?? null);
     camera.updateMatrixWorld();
@@ -945,66 +996,3 @@ function bez(a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: number, out: Vec
     .addScaledVector(d, t * t * t);
 }
 const tmpM = at(0, 0, 0);
-
-function neep(seed: number): Group {
-  const g = new Group(),
-    m = new Mesher(),
-    r = rng(seed);
-  const purple = paint(0x8a3f6e),
-    cream = paint(0xe8d5a4);
-  const ball = new SphereGeometry(0.23, 14, 10);
-  ball.scale(1, 0.92, 1);
-  m.add(ball, at(0, 0, 0), (p) =>
-    cream
-      .clone()
-      .lerp(purple, clamp((p.y + 0.02 + 0.02 * Math.sin(Math.atan2(p.x, p.z) * 5)) * 12))
-      .multiplyScalar(0.9 + 0.1 * r())
-  );
-  m.add(new CylinderGeometry(0.03, 0.001, 0.13, 6), at(0, -0.25, 0), cream);
-  for (let i = 0; i < 7; i++) {
-    const a = i * 0.9,
-      l = 0.12 + r() * 0.09,
-      c = vary(paint(0x7b9a3e), r, 0.3);
-    m.add(
-      chunk(0.035, l, 0.014, 0.006, 0, 0, 1, 2, 1),
-      at(Math.cos(a) * 0.045, 0.19 + l / 2, Math.sin(a) * 0.045, -a, 0, -0.35),
-      c
-    );
-  }
-  g.add(new Mesh(m.build([], false), matter({ grain: 0.2, scale: 14, rough: 0.6 })));
-  return g;
-}
-
-function stone(): Group {
-  const g = new Group();
-  const m = new Mesher();
-  m.add(
-    new LatheGeometry(
-      [
-        [0.001, 0],
-        [0.2, 0],
-        [0.3, 0.04],
-        [0.355, 0.12],
-        [0.355, 0.17],
-        [0.3, 0.25],
-        [0.2, 0.28],
-        [0.001, 0.285],
-      ].map(([x, y]) => new Vector2(x, y)),
-      30
-    ),
-    at(0, 0, 0),
-    (p) =>
-      paint(0x7d868e)
-        .lerp(paint(0x4b5159), Math.random() * 0.7)
-        .multiplyScalar(p.y > 0.12 && p.y < 0.17 ? 1.25 : 1)
-  );
-  const granite = new Mesh(m.build([], false), matter({ grain: 0.3, scale: 30, rough: 0.6 }));
-  const red = new MeshStandardMaterial({ color: 0xb3202c, roughness: 0.35 });
-  const post = new Mesh(new CylinderGeometry(0.03, 0.045, 0.11, 10), red),
-    bar = new Mesh(new TorusGeometry(0.11, 0.03, 8, 16, 2.4), red);
-  post.position.y = 0.33;
-  bar.position.set(-0.055, 0.31, 0);
-  bar.rotation.z = 0.62;
-  g.add(granite, post, bar);
-  return g;
-}

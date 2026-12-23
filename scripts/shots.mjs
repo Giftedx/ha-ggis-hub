@@ -20,7 +20,7 @@ const stand = (x, z) => ({ x, z });
 const doors = (times, view) =>
   Object.fromEntries(
     Object.entries(IDS).flatMap(([name, door]) =>
-      times.map((t) => [t === 1 ? name : `${name}${t * 100}`, { view, door, t }])
+      times.map((t) => [t === 1 ? name : `${name}${Math.round(t * 100)}`, { view, door, t }])
     )
   );
 const BARE = '#stage > :not(canvas) { display: none }';

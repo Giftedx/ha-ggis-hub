@@ -134,7 +134,7 @@ export class Fire {
     );
     this.sparks.frustumCulled = false;
     this.group.add(this.sparks);
-    this.light.position.set(0, 0.78, -2.98);
+    this.light.position.set(0, 0.62, -2.42);
     this.light.castShadow = shadows;
     this.light.shadow.mapSize.setScalar(512);
     this.light.shadow.camera.near = 0.15;
@@ -168,7 +168,7 @@ export class Fire {
     this.flare = ease(this.flare, 0, 1.1, dt);
     this.heat.value = 1 + this.flare * 1.6;
     const gutter = 0.84 + 0.22 * noise(t * 5.5, 0.5) + 0.13 * noise(t * 14, 7.5);
-    this.light.intensity = 27 * gutter * (1 + this.flare * 1.7);
+    this.light.intensity = 22 * gutter * (1 + this.flare * 1.7);
     this.light.position.x = (noise(t * 3, 3.5) - 0.5) * 0.06;
     if (Math.random() < dt * 9) this.spark(1.2);
     const m = new Matrix4();

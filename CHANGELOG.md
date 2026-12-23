@@ -33,6 +33,12 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - A curling house on the floor. Send the stone into it and it is noticed.
 - Each place can be heard through its door, from the side it is on.
 - Going up to a door says in a line what the game is.
+- Wood has grain and stone has pits when you are close to them, turned things are round, and what
+  stands on the floor darkens it.
+- A door swings wider when it or its link is pointed at. A tap on the floor leaves a ring.
+- The clock on the mantel is right.
+- Sounds come from where they are, in a small stone room. He is quieter on the rug.
+- Music carries on when you come back to the page.
 - After 45 seconds with nobody touching it, the room draws half as often.
 - A game that needs a mouse and a wide screen says so on a phone before you go in.
 - `build:all` fails if a door would open on nothing.

@@ -63,6 +63,8 @@ export class Doors {
   private him = new Vector3();
   /** How many doors are still being held shut, counting from the last one hung. */
   held = 0;
+  /** The door being pointed at. It opens the rest of the way, to show it has noticed. */
+  pointed: string | null = null;
 
   /** Takes a breath between doors, so the page can answer while they are being built. */
   static async hang(quality: number, breath: () => Promise<void>): Promise<Doors> {
@@ -89,7 +91,7 @@ export class Doors {
       'just-five-more-minutes': () => new Bedroom(),
       'roll-n-haggis': () => new Summit(quality),
     };
-    const wood = matter({ grain: 0.4, scale: 3.4, rough: 0.72 }),
+    const wood = matter({ kind: 'wood', grain: 0.55, rough: 0.7 }),
       iron = matter({ grain: 0.3, scale: 14, rough: 0.45, metal: 0.7 });
     const frame = new Group();
     frame.position.set(d.x, 0, d.z);
@@ -186,8 +188,15 @@ export class Doors {
       const d = p.plan,
         shut = d.route === null || n-- <= this.held,
         far = Math.hypot(near.x - d.x, near.z - d.z);
-      p.swing = ease(p.swing, shut ? 0 : entering === d.id || far < 3.4 ? 1 : 0.6, 3.2, dt);
+      p.swing = ease(
+        p.swing,
+        shut ? 0 : entering === d.id || this.pointed === d.id || far < 3.4 ? 1 : 0.6,
+        3.2,
+        dt
+      );
       p.hinge.rotation.y = p.side * p.swing * 1.95;
+      // It comes forward as it opens, or it would swing through the stones at its side.
+      p.hinge.position.z = lerp(LEAF_Z + 0.06, 0.2, smooth(0.1, 0.8, p.swing));
       p.spill.intensity = lerp(p.beyond.spill.low, p.beyond.spill.high, p.swing);
       p.beyond.world.rotation.x = -p.tip;
       p.beyond.world.position.set(0, 0, SILL_Z);
@@ -441,7 +450,7 @@ function board(d: DoorPlan): Group {
     h = 0.4,
     m = new Mesher();
   m.add(chunk(w, h, 0.07, 0.03, 0.03, d.u, 9, 2, 1), at(0, 0, 0), grainy(paint(0x5a3720), 0));
-  const face = new Mesh(m.build([], false), matter({ grain: 0.4, scale: 3.4, rough: 0.8 }));
+  const face = new Mesh(m.build([], false), matter({ kind: 'wood', grain: 0.5, rough: 0.76 }));
   face.castShadow = true;
   const t = label(1024, 200, (c) => {
     c.textAlign = 'center';

@@ -180,7 +180,7 @@ function crownGeometry(): BufferGeometry {
     for (let i = 0; i < n * 2; i++) {
       const a = (i / (n * 2)) * Math.PI * 2,
         b = ((i + 1) / (n * 2)) * Math.PI * 2;
-      const k = inner ? 0.985 : 1;
+      const k = inner ? 0.98 : 1;
       const p = (ang: number, y: number, w: number): Vector3 =>
         new Vector3(Math.sin(ang) * w * k, y, Math.cos(ang) * w * k);
       const tip = (q: number): number => (q % 2 ? 0.43 + 0.05 * Math.sin(q * 2.3) : 0.2);
@@ -237,7 +237,6 @@ export class Haggis {
       new MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.55,
-        side: DoubleSide,
         emissive: 0x0a2a80,
         emissiveIntensity: 0.12,
       })
@@ -245,6 +244,7 @@ export class Haggis {
     for (const m of [body, tied, paper]) m.castShadow = m.receiveShadow = true;
     this.egg.add(body, tied);
     this.turn.add(this.egg);
+    paper.rotation.y = 0.2; // So that no fold is seen dead edge-on when he is at rest, which only sparkles.
     this.crown.add(paper);
     this.root.add(this.turn, this.crown);
   }

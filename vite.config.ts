@@ -36,6 +36,7 @@ export default defineConfig({
           'moor',
           'outside',
           'post',
+          'props',
           'room',
           'stir',
           'summit',

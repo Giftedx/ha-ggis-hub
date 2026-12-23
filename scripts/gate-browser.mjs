@@ -167,6 +167,56 @@ await report('browser', set, {
     await run(page, 0.1);
     assert.match(await page.locator('#say').textContent(), /Mudwick/);
   },
+  async 'a door that is pointed at opens wider, and the pointer shows what will answer'() {
+    const page = await open(WIDE);
+    const five = () => page.evaluate(() => window.bothy.state().ajar.at(-1));
+    const cursor = () => page.locator('#view').evaluate((v) => v.style.cursor);
+    await run(page, 2);
+    const before = await five();
+    await page.getByRole('link', { name: 'Five More' }).focus();
+    await run(page, 1);
+    assert.ok((await five()) > before + 0.1, `focus: ${before} to ${await five()}`);
+    await page.locator('#music').focus();
+    await run(page, 2);
+    assert.ok((await five()) < before + 0.03, 'it swings back');
+    await page.mouse.move(742, 352);
+    assert.equal(await cursor(), 'pointer');
+    await run(page, 1);
+    assert.ok((await five()) > before + 0.1, 'the door itself');
+    await page.mouse.move(150, 530);
+    assert.equal(await cursor(), '', 'but not the floor');
+  },
+  async 'the tune stops while the page is put away, and carries on after'() {
+    const page = await open({
+      init: () => {
+        window.heard = [];
+        let still = true;
+        Object.defineProperty(HTMLMediaElement.prototype, 'paused', { get: () => still });
+        for (const what of ['play', 'pause'])
+          HTMLMediaElement.prototype[what] = async () => {
+            still = what === 'pause';
+            window.heard.push(what);
+          };
+      },
+    });
+    const turn = (hidden) =>
+      page.evaluate((hidden) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    await turn(true);
+    await turn(false);
+    assert.ok(!(await page.evaluate(() => window.heard)).includes('play'), 'never unasked');
+    await page.locator('#music').press('Enter');
+    await page.waitForSelector('#music[aria-pressed=true]');
+    await turn(true);
+    await turn(false);
+    assert.deepEqual((await page.evaluate(() => window.heard)).slice(-3), [
+      'play',
+      'pause',
+      'play',
+    ]);
+  },
   async 'the picture comes back if the card is taken away'() {
     const page = await open();
     const lost = await page.evaluate(async () => {

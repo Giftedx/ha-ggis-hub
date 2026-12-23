@@ -85,6 +85,7 @@ export class Summit implements Beyond {
     fov: 48,
   } as const;
   ground = summitHeight;
+  lift = 0.02;
   private chef = new Group();
   private man = new Group();
   private head = new Group();

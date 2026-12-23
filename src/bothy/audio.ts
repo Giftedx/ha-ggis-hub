@@ -16,10 +16,16 @@ const WIND: Record<string, readonly [freq: number, q: number, vol: number]> = {
 export class Sound {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
+  /** Where he is, where the fire is, and where the coo is, from left to right. */
+  private him: StereoPannerNode | null = null;
+  private hearth: StereoPannerNode | null = null;
+  private window: StereoPannerNode | null = null;
   private hiss: AudioBuffer | null = null;
   private slide: GainNode | null = null;
   private rumble: GainNode | null = null;
   private next = 0;
+  /** How far he has rolled since the last joint in the floor. */
+  private rolled = 0;
   private places = new Map<
     string,
     { pan: StereoPannerNode; wind: GainNode | null; loud: number; next: number }
@@ -35,8 +41,9 @@ export class Sound {
       this.out.gain.setTargetAtTime(v ? 0.85 : 0, this.ctx.currentTime, 0.05);
   }
 
-  /** Must be called from a click, tap or key press. */
-  wake(): void {
+  /** Must be called from a click, tap or key press, unless it is only to carry on (`first` false). */
+  wake(first = true): void {
+    if (!this.ctx && !first) return;
     if (this.ctx) {
       if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
       return;
@@ -47,14 +54,47 @@ export class Sound {
       this.out.gain.value = this._on ? 0.85 : 0;
       const squash = c.createDynamicsCompressor();
       this.out.connect(squash).connect(c.destination);
+      // A small stone room answers, quietly.
+      const room = c.createConvolver(),
+        wet = c.createGain();
+      room.buffer = this.echo(c);
+      wet.gain.value = 0.22;
+      this.out.connect(room).connect(wet).connect(squash);
+      [this.him, this.hearth, this.window] = [0, 1, 2].map(() => {
+        const p = c.createStereoPanner();
+        p.connect(this.out!);
+        return p;
+      }) as [StereoPannerNode, StereoPannerNode, StereoPannerNode];
       this.hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
       const d = this.hiss.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.slide = this.bed(2600, 0.9);
-      this.rumble = this.bed(240, 0.8);
+      this.rumble = this.bed(240, 0.8, this.him);
     } catch {
       this.ctx = null;
     }
+  }
+  /** What a clap would leave behind it: a few early knocks off the walls, then a short tail. */
+  private echo(c: BaseAudioContext): AudioBuffer {
+    const len = Math.floor(c.sampleRate * 0.55),
+      b = c.createBuffer(2, len, c.sampleRate);
+    for (const ch of [0, 1]) {
+      const d = b.getChannelData(ch);
+      let soft = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / c.sampleRate;
+        // Stone gives back the low notes for longer than the high ones.
+        soft += (Math.random() * 2 - 1 - soft) * (0.18 + 0.6 * Math.exp(-t * 18));
+        d[i] = t < 0.006 ? 0 : soft * Math.exp(-t * 11) * 0.5;
+      }
+      for (const [t, v] of [
+        [0.011 + ch * 0.003, 0.5],
+        [0.019 - ch * 0.002, -0.36],
+        [0.031 + ch * 0.004, 0.24],
+      ] as const)
+        d[Math.floor(t * c.sampleRate)] = v;
+    }
+    return b;
   }
   rest(): void {
     void this.ctx?.suspend().catch(() => undefined);
@@ -82,7 +122,7 @@ export class Sound {
     len: number,
     at = 0,
     type: BiquadFilterType = 'bandpass',
-    to: AudioNode | null = this.out
+    to: AudioNode | null = this.him
   ): void {
     if (!this.ctx || !to || !this._on) return;
     const c = this.ctx,
@@ -106,7 +146,7 @@ export class Sound {
     vol: number,
     len: number,
     at = 0,
-    to: AudioNode | null = this.out
+    to: AudioNode | null = this.him
   ): void {
     if (!this.ctx || !to || !this._on) return;
     const c = this.ctx,
@@ -170,11 +210,28 @@ export class Sound {
     }
   }
 
-  update(dt: number, stone: number, haggis: number, doors: readonly Through[]): void {
+  /** `rug`: he is on it, and rolls quietly. The three sides are from -1, left, to 1, right. */
+  update(
+    dt: number,
+    stone: number,
+    haggis: number,
+    rug: boolean,
+    sides: { him: number; hearth: number; window: number },
+    doors: readonly Through[]
+  ): void {
     if (!this.ctx || !this._on) return;
     const t = this.ctx.currentTime;
     this.slide!.gain.setTargetAtTime(Math.min(0.05, stone * 0.016), t, 0.05);
-    this.rumble!.gain.setTargetAtTime(Math.min(0.13, haggis * 0.024), t, 0.05);
+    this.rumble!.gain.setTargetAtTime(Math.min(0.13, haggis * 0.024) * (rug ? 0.45 : 1), t, 0.05);
+    this.him!.pan.setTargetAtTime(sides.him, t, 0.04);
+    this.hearth!.pan.setTargetAtTime(sides.hearth, t, 0.1);
+    this.window!.pan.setTargetAtTime(sides.window, t, 0.1);
+    this.rolled += haggis * dt;
+    if (this.rolled > 0.62) {
+      this.rolled = Math.random() * 0.2;
+      const v = Math.min(1, haggis / 5);
+      if (!rug) this.puff(430 + Math.random() * 260, 1.6, 0.1 * v * v, 0.035);
+    }
     for (const d of doors) this.listen(d, dt, t);
     this.next -= dt;
     if (this.next < 0) {
@@ -184,9 +241,18 @@ export class Sound {
         1200 + Math.random() * 4200,
         2 + Math.random() * 5,
         0.05 + Math.random() ** 3 * 0.3,
-        0.012 + Math.random() * 0.04
+        0.012 + Math.random() * 0.04,
+        0,
+        'bandpass',
+        this.hearth
       );
     }
+  }
+  /** The clock on the mantel. `near` is from 0 to 1. */
+  tick(tock: boolean, near: number): void {
+    if (near < 0.02) return;
+    this.puff(tock ? 2300 : 2900, 9, 0.16 * near, 0.018, 0, 'bandpass', this.hearth);
+    this.tone('sine', tock ? 1150 : 1450, 900, 0.012 * near, 0.02, 0, this.hearth);
   }
   hop(): void {
     this.tone('sine', 190, 430, 0.13, 0.13);
@@ -239,9 +305,17 @@ export class Sound {
     }
   }
   burn(): void {
-    this.puff(500, 0.6, 0.5, 0.9, 0, 'lowpass');
+    this.puff(500, 0.6, 0.5, 0.9, 0, 'lowpass', this.hearth);
     for (let i = 0; i < 14; i++)
-      this.puff(1500 + Math.random() * 4000, 4, 0.3, 0.03, Math.random() * 0.9);
+      this.puff(
+        1500 + Math.random() * 4000,
+        4,
+        0.3,
+        0.03,
+        Math.random() * 0.9,
+        'bandpass',
+        this.hearth
+      );
   }
   creak(): void {
     this.tone('sawtooth', 88, 132, 0.03, 0.34);
@@ -277,7 +351,7 @@ export class Sound {
       f.frequency.linearRampToValueAtTime(f0 * 1.1, t + 1.4);
       o.connect(f).connect(m).connect(g);
     }
-    g.connect(this.out);
+    g.connect(this.window!);
     o.start(t);
     o.stop(t + 1.55);
   }

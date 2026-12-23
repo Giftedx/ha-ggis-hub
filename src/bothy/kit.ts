@@ -164,39 +164,113 @@ export interface Block {
   hz: number;
 }
 
+const TURNED = new Set(
+  ['Sphere', 'Cylinder', 'Cone', 'Lathe', 'Torus', 'Tube', 'Icosahedron'].map((s) => `${s}Geometry`)
+);
+
 export class Mesher {
   private pos: number[] = [];
   private col: number[] = [];
+  /** Where each corner is within its own piece, longest way first: the way the grain runs. */
+  private own: number[] = [];
+  /** Which round thing each corner belongs to, or 0 for something with flat sides. */
+  private turned: number[] = [];
+  private pieces = 0;
 
   tri(a: Vector3, b: Vector3, c: Vector3, colour: Paint): void {
+    this.facet(a, b, c, colour, a, b, c, 0);
+  }
+  private facet(
+    a: Vector3,
+    b: Vector3,
+    c: Vector3,
+    colour: Paint,
+    oa: Vector3,
+    ob: Vector3,
+    oc: Vector3,
+    turned: number
+  ): void {
     const n = tmpN.subVectors(b, a).cross(tmpE.subVectors(c, a)).normalize();
     for (const p of [a, b, c]) {
       const k = typeof colour === 'function' ? colour(p, n) : colour;
       this.pos.push(p.x, p.y, p.z);
       this.col.push(k.r, k.g, k.b);
+      this.turned.push(turned);
     }
+    for (const o of [oa, ob, oc]) this.own.push(o.x, o.y, o.z);
   }
   quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Paint): void {
     this.tri(a, b, c, colour);
     this.tri(a, c, d, colour);
   }
-  /** `keep` can leave out facets nobody will see, by the way they face. */
-  add(g: BufferGeometry, m: Matrix4, colour: Paint, keep?: (n: Vector3) => boolean): void {
+  /**
+   * `keep` can leave out facets nobody will see, by the way they face. Light runs smoothly over
+   * anything made on a wheel or a lathe, except round a sharp rim.
+   */
+  add(
+    g: BufferGeometry,
+    m: Matrix4,
+    colour: Paint,
+    { keep, round = TURNED.has(g.type) }: { keep?: (n: Vector3) => boolean; round?: boolean } = {}
+  ): void {
     const p = g.attributes.position as BufferAttribute,
       ix = g.index;
     const n = ix ? ix.count : p.count;
-    const at = (i: number): Vector3 =>
-      new Vector3().fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(m);
+    g.computeBoundingBox();
+    const size = g.boundingBox!.getSize(new Vector3()),
+      scale = new Vector3().setFromMatrixScale(m),
+      piece = ++this.pieces,
+      // No two boards from the same bit of the tree.
+      shift = (hash(piece, 7, 1) * 60 + 1) | 0,
+      ny = (hash(piece, 3, 2) - 0.5) * 0.3,
+      nz = (hash(piece, 5, 3) - 0.5) * 0.3;
+    size.multiply(scale);
+    const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+    const at = (i: number, own: Vector3): Vector3 => {
+      const v = new Vector3().fromBufferAttribute(p, ix ? ix.getX(i) : i);
+      own.copy(v).multiply(scale);
+      if (long === 1) own.set(own.y, own.z, own.x);
+      else if (long === 2) own.set(own.z, own.x, own.y);
+      own.x += shift;
+      own.y += ny;
+      own.z += nz;
+      return v.applyMatrix4(m);
+    };
+    const [oa, ob, oc] = [new Vector3(), new Vector3(), new Vector3()];
     for (let i = 0; i < n; i += 3) {
-      const a = at(i),
-        b = at(i + 1),
-        c = at(i + 2);
+      const a = at(i, oa),
+        b = at(i + 1, ob),
+        c = at(i + 2, oc);
       if (keep) {
         const way = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(c, a));
         if (!keep(way.normalize())) continue;
       }
-      this.tri(a, b, c, colour);
+      this.facet(a, b, c, colour, oa, ob, oc, round ? piece : 0);
     }
+  }
+  /** Share the way neighbouring facets face, wherever something round has them meet gently. */
+  private polish(pos: Float32Array, nor: BufferAttribute): void {
+    const meet = new Map<string, number[]>();
+    this.turned.forEach((k, i) => {
+      if (!k) return;
+      const at = [0, 1, 2].map((q) => Math.round(pos[i * 3 + q]! * 2000)).join(),
+        key = `${k}:${at}`,
+        here = meet.get(key);
+      if (here) here.push(i);
+      else meet.set(key, [i]);
+    });
+    const face = nor.array.slice(),
+      sum = new Vector3(),
+      one = new Vector3(),
+      other = new Vector3();
+    for (const here of meet.values())
+      for (const i of here) {
+        one.fromArray(face, i * 3);
+        sum.set(0, 0, 0);
+        for (const j of here) if (other.fromArray(face, j * 3).dot(one) > 0.6) sum.add(other);
+        sum.normalize();
+        nor.setXYZ(i, sum.x, sum.y, sum.z);
+      }
   }
   /** Facets with contact shading baked into the colours. */
   build(blocks: readonly Block[] = [], floor = true): BufferGeometry {
@@ -205,8 +279,10 @@ export class Mesher {
       col = new Float32Array(this.col);
     g.setAttribute('position', new BufferAttribute(pos, 3));
     g.setAttribute('color', new BufferAttribute(col, 3));
+    g.setAttribute('own', new BufferAttribute(new Float32Array(this.own), 3));
     g.computeVertexNormals();
     const nor = g.attributes.normal as BufferAttribute;
+    this.polish(pos, nor);
     const inv = blocks.map((b) => new Matrix4().copy(b.m).invert());
     const p = new Vector3(),
       n = new Vector3(),
@@ -250,14 +326,96 @@ const HOUSE_PAINT = /* glsl */ `
     worn * .8 * (1. - past.w) * smoothstep(-.045, -.03, vAt.y));
 `;
 
-/** Painted facets with grain: the one material most of the room is made of. */
+/** What each kind of thing is like close up. All give `gritty`, about .6, and `high`, in metres. */
+const CLOSE_UP = {
+  // Cloth, metal, glaze, paint: a little unevenness, the size given.
+  plain: /* glsl */ `
+    vec3 gp = vAt * gSize;
+    float gritty = vnoise(gp) * .5 + vnoise(TURN * gp * 2.03 + 7.7) * .3 + vnoise(gp.zxy * 6.) * .42 * seen(6. * gSize.x), high = 0.;
+    diffuseColor.rgb *= 1. + (gritty - .62) * gDeep;`,
+  // Bands that follow the length of the plank, and fibres between them.
+  wood: /* glsl */ `
+    vec3 q = vOwn;
+    float bend = vnoise(vec3(q.x * 1.3, q.yz * 5.)) + .35 * vnoise(vec3(q.x * 5., q.yz * 11.) + 9.);
+    float ring = length(q.yz * vec2(1., 1.25) + bend * .035) * 46.;
+    float band = ring - floor(ring); band = smoothstep(0., .72, band) * smoothstep(1., .86, band);
+    band = mix(.5, band, seen(46.));
+    float fibre = mix(.5, vnoise(vec3(q.x * 9., q.yz * 170.)), seen(170.));
+    float blot = vnoise(q * vec3(1.6, 7., 7.) + 3.);
+    float gritty = .22 + band * .3 + fibre * .26 + blot * .26, high = (band * .5 + fibre * .5) * .0022;
+    diffuseColor.rgb *= 1. + (gritty - .62) * gDeep * vec3(.92, 1.06, 1.16);`,
+  // Lumps, pits and specks.
+  stone: /* glsl */ `
+    vec3 q = vOwn, q2 = TURN * q;
+    float lump = vnoise(q * 5.), rough = vnoise(q2 * 17.), fine = mix(.5, vnoise(q * 61.), seen(61.));
+    float pit = smoothstep(.74, .97, vnoise(q2 * 27. + 5.) * .8 + rough * .3) * seen(27.);
+    float speck = mix(.5, vnoise(q2 * 190.), seen(190.));
+    float gritty = .1 + lump * .38 + rough * .3 + fine * .2 + speck * .16 - pit * .2;
+    float high = (lump * .5 + rough * .34 + fine * .1 - pit * .16) * .017;
+    diffuseColor.rgb *= 1. + (gritty - .62) * gDeep;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1., .90), rough);`,
+} as const;
+
+/** Where things stand on the floor, so that it can be dark under them: see `Contacts`. */
+const UNDER = /* glsl */ `
+  uniform vec4 balls[5]; uniform vec4 egg; uniform vec4 eggAt; uniform vec4 boxes[8]; uniform vec4 boxWay[8];
+  float under(vec3 p) {
+    float open = 1.;
+    for (int i = 0; i < 5; i++) {
+      vec3 d = balls[i].xyz - p; float l = dot(d, d), r = balls[i].w;
+      open *= 1. - clamp(d.y / sqrt(l) * r * r / l, 0., 1.) * .85;
+    }
+    vec3 d = eggAt.xyz - p;
+    d = vec3((d.x * egg.x - d.z * egg.y) * egg.z, d.y, d.x * egg.y + d.z * egg.x);
+    float l = dot(d, d);
+    open *= 1. - clamp(d.y / sqrt(l) * egg.w * egg.w / l, 0., 1.) * .85;
+    for (int i = 0; i < 8; i++) {
+      vec2 e = p.xz - boxes[i].xy; vec3 w = boxWay[i].xyz;
+      e = abs(vec2(e.x * w.x - e.y * w.y, e.x * w.y + e.y * w.x)) - boxes[i].zw;
+      float off = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - w.z;
+      open *= 1. - .62 * exp(-max(off, 0.) * 5.5);
+    }
+    return open;
+  }
+`;
+/** Everything standing on the floor. The page keeps the moving ones up to date. */
+export const contacts = {
+  balls: { value: Array.from({ length: 5 }, () => new Vector4(0, -9, 0, 0.001)) },
+  /** Cosine and sine of the way he points, how much longer he is than wide, and half his height. */
+  egg: { value: new Vector4(1, 0, 1, 0.001) },
+  eggAt: { value: new Vector4(0, -9, 0, 0) },
+  boxes: { value: Array.from({ length: 8 }, () => new Vector4(0, 99, 0, 0)) },
+  /** Cosine and sine of the way it is turned, and how round its corners are. */
+  boxWay: { value: Array.from({ length: 8 }, () => new Vector4(1, 0, 0, 0)) },
+};
+type Shader = Parameters<MeshStandardMaterial['onBeforeCompile']>[0];
+/** Make a floor, or something lying on it, dark under whatever stands there. */
+export function shaded(sh: Shader): void {
+  Object.assign(sh.uniforms, contacts);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vFloor;')
+    .replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvFloor = (modelMatrix * vec4(position, 1.)).xyz;'
+    );
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>\nvarying vec3 vFloor;\n${UNDER}`)
+    .replace(
+      '#include <roughnessmap_fragment>',
+      'diffuseColor.rgb *= under(vFloor);\n#include <roughnessmap_fragment>'
+    );
+}
+
+/** What most of the room is made of: painted facets, with something to see close up. */
 export function matter(
   opts: {
+    kind?: keyof typeof CLOSE_UP;
     rough?: number;
     metal?: number;
     grain?: number;
     scale?: number;
-    stretch?: [number, number, number];
+    /** How much of its relief is left: 1 as it was cut, 0 polished flat. */
+    relief?: number;
     /** Curling rings painted on it, seen from above. */
     house?: { x: number; z: number; rings: readonly number[] };
   } = {}
@@ -267,33 +425,41 @@ export function matter(
     roughness: opts.rough ?? 0.92,
     metalness: opts.metal ?? 0,
   });
-  const s = opts.scale ?? 9,
-    st = opts.stretch ?? [1, 1, 1],
-    grain = opts.grain ?? 0.3;
-  // The numbers go in as uniforms, so everything in the room shares one program.
+  const kind = opts.kind ?? 'plain';
+  // The numbers go in as uniforms, so everything of a kind shares one program.
   const uniforms = {
     grit,
-    gSize: { value: new Vector3(...st).multiplyScalar(s) },
-    gDeep: { value: grain * 2 },
+    gSize: { value: new Vector3().setScalar(opts.scale ?? 9) },
+    gDeep: { value: (opts.grain ?? 0.3) * 2 },
+    gHigh: { value: opts.relief ?? 1 },
     house: { value: new Vector2(opts.house?.x, opts.house?.z) },
     rings: { value: new Vector4(...(opts.house?.rings ?? [])) },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
+    if (opts.house) shaded(sh);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec3 own; varying vec3 vAt, vOwn;'
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vOwn = own;');
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vAt; uniform vec3 gSize; uniform float gDeep; uniform vec2 house; uniform vec4 rings;\n${NOISE}`
+        `#include <common>
+        varying vec3 vAt, vOwn; uniform vec3 gSize; uniform float gDeep, gHigh; uniform vec2 house; uniform vec4 rings;
+        ${NOISE}
+        // Turns the noise, so that its squares do not line up from one size to the next.
+        const mat3 TURN = mat3(.36, .48, -.8, -.8, .6, 0., .48, .64, .6);`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        vec3 gp = vAt * gSize;
-        float gritty = vnoise(gp) * .5 + vnoise(gp * 2.03 + 7.7) * .3 + vnoise(gp * 6.) * .42;
-        diffuseColor.rgb *= 1. + (gritty - .62) * gDeep;
+        // Detail finer than a pixel only sparkles, so it goes before then.
+        float dot_ = max(length(dFdx(vAt)), length(dFdy(vAt)));
+        #define seen(f) (1. - smoothstep(.22, .75, dot_ * (f)))
+        ${CLOSE_UP[kind]}
         ${opts.house ? HOUSE_PAINT : ''}`
       )
       .replace(
@@ -301,7 +467,19 @@ export function matter(
         `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + (gritty - .6) * .35, .08, 1.);`
       );
+    if (kind !== 'plain')
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition),
+            rx = cross(sy, normal), ry = cross(normal, sx);
+          float flat_ = dot(sx, rx);
+          vec3 slope = sign(flat_) * (dFdx(high) * rx + dFdy(high) * ry);
+          normal = normalize(abs(flat_) * normal + slope * gHigh);
+        }`
+      );
   };
-  m.customProgramCacheKey = () => (opts.house ? 'matter, painted' : 'matter');
+  m.customProgramCacheKey = () => `matter ${kind}${opts.house ? ', painted' : ''}`;
   return m;
 }

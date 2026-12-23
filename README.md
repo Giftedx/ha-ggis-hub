@@ -40,6 +40,7 @@ Everything you can see is made in code when the page opens: no models, no textur
 | `src/bothy/plan.ts` | The floor plan: walls, solid things and doors, made from the game registry |
 | `src/bothy/sim.ts` | The physics: one haggis, some neeps, a curling stone. No drawing, no clock, no random numbers |
 | `src/bothy/room.ts`, `outside.ts`, `fire.ts`, `coo.ts`, `haggis.ts` | The set and the cast |
+| `src/bothy/props.ts` | The neeps, the curling stone, and the dark under whatever stands on a floor |
 | `src/bothy/stir.ts` | What answers when something is bumped: lanterns, plates, dust |
 | `src/bothy/audio.ts` | Every sound but the music, made as it is needed |
 | `src/bothy/post.ts` | The lens: glow, sunbeams and colour |
