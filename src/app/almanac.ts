@@ -14,6 +14,10 @@ export function occasionOn(month: number, day: number): Occasion | null {
   return null;
 }
 
+/** Yule and Hogmanay run on into January, and are still last year's. */
+export const yearOf = (d: Date): number =>
+  d.getFullYear() - (d.getMonth() === 0 && d.getDate() <= 5 ? 1 : 0);
+
 const TODAY: Readonly<Record<Occasion, string>> = {
   andrew: 'It’s St Andrew’s Day. He’s asked for the day off.',
   yule: 'The lights are up. The coo says they were her idea.',

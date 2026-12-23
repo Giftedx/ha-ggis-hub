@@ -18,10 +18,9 @@ import {
   Vector2,
 } from 'three';
 import type { DoorPlan } from './plan.ts';
-import { Mesher, chunk, ease, matter, paint, rng } from './kit.ts';
+import { at, Mesher, chunk, ease, matter, paint, rng } from './kit.ts';
 import { wildOne } from './moor.ts';
 import { time } from './outside.ts';
-import { at } from './room.ts';
 
 type Id = DoorPlan['id'];
 const SAYS: Readonly<Record<Id, string>> = {

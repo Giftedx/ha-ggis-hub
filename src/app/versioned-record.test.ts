@@ -188,6 +188,27 @@ describe('createStoredRecordStore', () => {
     }
   });
 
+  it('keeps what will not go in until the page is shut, and stores it once it will', () => {
+    const storage = new FakeStorage();
+    const store = createStoredRecordStore(KEY, createSampleCodec(), storage);
+    store.save({ count: 1 });
+
+    storage.throwOnSet = true;
+    store.save({ count: 2 });
+    expect(store.load()).toEqual({ count: 2 });
+    expect(createStoredRecordStore(KEY, createSampleCodec(), storage).load()).toEqual({ count: 1 });
+
+    storage.throwOnSet = false;
+    store.save({ count: 3 });
+    storage.values.set(KEY, createSampleCodec().serialize({ count: 4 })); // Another tab.
+    expect(store.load()).toEqual({ count: 4 });
+
+    storage.values.set(KEY, '{"schema":99}');
+    store.save({ count: 5 });
+    expect(store.load()).toEqual({ count: 5 });
+    expect(storage.values.get(KEY)).toBe('{"schema":99}');
+  });
+
   it('degrades to defaults when the backing storage throws', () => {
     const storage = new FakeStorage();
     storage.throwOnGet = true;

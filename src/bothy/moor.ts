@@ -23,6 +23,7 @@ import {
   Float32BufferAttribute,
 } from 'three';
 import {
+  at,
   Mesher,
   NOISE,
   chunk,
@@ -36,7 +37,6 @@ import {
   smooth,
   vary,
 } from './kit.ts';
-import { at } from './room.ts';
 import { grid, time } from './outside.ts';
 import type { Beyond } from './beyond.ts';
 

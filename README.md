@@ -11,7 +11,7 @@ _ha + ggis = haggis. Say it without the dot._
 
 </div>
 
-The hub is one 3D room at dawn. You roll a haggis about it: he is an egg on his side, so he swings round before he goes anywhere, and rocks upright when you let go. The neeps and the curling stone can be bumped, the coo in the window watches, and the fire will take a neep. Tattie, the wee white dog by the fire, will be along once you start making a noise. There is a bothy book on the stool, with clues to what there is to do here, and it keeps what you have done.
+The hub is one 3D room at dawn. You roll a haggis about it: he is an egg on his side, so he swings round before he goes anywhere, and rocks upright when you let go. The neeps and the curling stone can be bumped, the coo in the window watches, and the fire will take a neep. Tattie, the wee white dog by the fire, will be along once you start making a noise. There is a bothy book on the stool, with clues to what there is to do here, and it keeps what you have done and will paint you a postcard of it.
 
 Behind each open door is a real place from that door's game, not a picture of one. Go through and you are there, and then you are in the game.
 
@@ -38,6 +38,7 @@ The whole room is made in code when the page opens: no models and no textures ar
 |---|---|
 | `src/main.ts` | Starting up, and one frame after another |
 | `src/answers.ts` | What is heard, seen, said and written down for each thing that happens |
+| `src/postcard.ts` | The postcard: the room as it is now, the day and the stamps |
 | `src/book.ts`, `src/app/book.ts` | The bothy book: its pages, and what there is to do and what has been done |
 | `src/attic.ts` | What is kept in the browser |
 | `src/page.ts` | The page round the picture: what the bothy says, the card behind a door, fetching a game ahead of him |
@@ -50,7 +51,7 @@ The whole room is made in code when the page opens: no models and no textures ar
 | `src/bothy/dog.ts` | What Tattie does. `tattie.ts` draws her |
 | `src/bothy/view.ts` | Where the room is seen from, for a screen of any shape, and the opening |
 | `src/bothy/shot.ts`, `light.ts` | The camera that goes there, and the sun and lanterns |
-| `src/bothy/room.ts`, `outside.ts`, `fire.ts`, `coo.ts`, `haggis.ts`, `wireless.ts`, `ledger.ts` | The set and the cast |
+| `src/bothy/room.ts`, `roof.ts`, `outside.ts`, `fire.ts`, `coo.ts`, `haggis.ts`, `wireless.ts`, `ledger.ts` | The set and the cast |
 | `src/bothy/props.ts` | The neeps, the curling stone, and the dark under whatever stands on a floor |
 | `src/bothy/stir.ts` | What answers when something is bumped: lanterns, plates, dust |
 | `src/bothy/keepsakes.ts`, `festive.ts` | What he brings home from each game, and what is hung up on a few days of the year |

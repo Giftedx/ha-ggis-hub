@@ -19,6 +19,7 @@ interface ProductionProbe {
   rollNHaggis: ProbeResponse;
   rollNHaggisAssets: ProbeResponse[];
   version: ProbeResponse;
+  gone: ProbeResponse;
 }
 
 interface ProductionFailure {
@@ -35,6 +36,7 @@ interface RequiredHeader {
 interface ProductionModule {
   APEX_PROBE_URL: string;
   EXPECTED_APEX_LOCATION: string;
+  GONE_URL: string;
   HUB_URL: string;
   VERSION_URL: string;
   collectProductionProbeFailures: (probe: ProductionProbe) => ProductionFailure[];
@@ -48,6 +50,7 @@ const production = (await import(
 const {
   APEX_PROBE_URL,
   EXPECTED_APEX_LOCATION,
+  GONE_URL,
   HUB_URL,
   VERSION_URL,
   collectProductionProbeFailures,
@@ -237,6 +240,7 @@ function validProbe(): ProductionProbe {
       },
       body: validVersionBody(),
     },
+    gone: { url: GONE_URL, status: 404, headers: { 'cache-control': 'no-store' }, body: '' },
   };
 }
 
@@ -284,6 +288,20 @@ describe('collectProductionProbeFailures', () => {
 
   it('accepts current production contract: hub, apex redirect, headers, assets, mounted games, and /__version', () => {
     expect(collectProductionProbeFailures(validProbe())).toEqual([]);
+  });
+
+  it('fails when a script that is gone is answered with a page, or with one to be kept', () => {
+    const probe = validProbe();
+    probe.gone.status = 200;
+    const page = collectProductionProbeFailures(probe);
+    probe.gone = { ...probe.gone, status: 404, headers: probe.assets[0]!.headers! };
+    const kept = collectProductionProbeFailures(probe);
+    probe.gone = { url: GONE_URL, error: 'ENOTFOUND ha.ggis.xyz' };
+    const lost = collectProductionProbeFailures(probe);
+
+    expect(page.map(({ id }) => id)).toEqual(['gone-status']);
+    expect(kept.map(({ id }) => id)).toEqual(['gone-status']);
+    expect(lost.map(({ id }) => id)).toEqual(['gone-fetch-error']);
   });
 
   it('fails when the hub fetch fails', () => {

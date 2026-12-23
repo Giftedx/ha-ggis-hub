@@ -11,6 +11,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# It only reads.
+permissions:
+  contents: read
+
 jobs:
   # The same command as at home: links and claims, types, lint, format, tests, build.
   ts-verify:

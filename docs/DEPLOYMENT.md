@@ -44,9 +44,9 @@ Run `pnpm verify` and `pnpm gates` first. Commit first too, or `/__version` will
 `pnpm gates` builds the hub alone and empties `dist/`, so run `build:all` after it, not before.
 
 ```bash
-pnpm dlx wrangler@latest login   # The first time.
+pnpm dlx wrangler@4.177.0 login   # The first time.
 pnpm run build:all
-pnpm dlx wrangler@latest pages deploy dist --project-name=ha-ggis-hub --branch=main
+pnpm dlx wrangler@4.177.0 pages deploy dist --project-name=ha-ggis-hub --branch=main
 ```
 
 To go live before a game is ready, shut its door:
@@ -103,7 +103,7 @@ git checkout <good commit>
 pnpm install --frozen-lockfile
 pnpm run build:all
 node scripts/verify-dist.mjs --with-games
-pnpm dlx wrangler@latest pages deploy dist --project-name=ha-ggis-hub --branch=main
+pnpm dlx wrangler@4.177.0 pages deploy dist --project-name=ha-ggis-hub --branch=main
 ```
 
 `build:all` ends with that check, but run it again if you touched `dist/`. Do not deploy
@@ -115,6 +115,18 @@ pnpm dlx wrangler@latest pages deploy dist --project-name=ha-ggis-hub --branch=m
 `scripts/deploy-config.test.ts` holds them to what the site needs. A game's own copies are left out:
 only the ones at the top count. When two rules in `_headers` match a path and set the same header,
 Pages joins the values, so give a path one `Cache-Control` only.
+
+An address with nothing behind it gets `404.html`, which the build makes from `index.html`: the visitor
+sees the bothy and is told there is no door by that name. Do not go back to a catch-all in `_redirects`.
+It answered 200 to everything, so that a script from the last deploy came back as a web page, and
+`/assets/*` had the browser keep it for a year. `/og.png` and `/favicon-192.png` are names from the first
+hub that shared links still ask for.
+
+To see what Pages will do with a build before it is live:
+
+```bash
+pnpm dlx wrangler@4.177.0 pages dev dist
+```
 
 ## Domain
 

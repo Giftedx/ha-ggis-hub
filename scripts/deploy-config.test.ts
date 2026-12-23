@@ -2,14 +2,15 @@
 // that a lost or loosened header is seen before a deploy. docs/architecture.md says what each is for.
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 // @ts-expect-error: implicit any for JS module
 import { GAME_MOUNTS } from './game-mounts.mjs';
 
 const ROUTES = (GAME_MOUNTS as { route: string }[]).map((mount) => mount.route);
-const HEADERS_PATH = resolve(__dirname, '..', 'public', '_headers');
-const REDIRECTS_PATH = resolve(__dirname, '..', 'public', '_redirects');
+const PUBLIC = resolve(__dirname, '..', 'public');
+const HEADERS_PATH = join(PUBLIC, '_headers');
+const REDIRECTS_PATH = join(PUBLIC, '_redirects');
 
 describe('public/_headers', () => {
   const headers = readFileSync(HEADERS_PATH, 'utf8');
@@ -82,17 +83,25 @@ describe('public/_headers', () => {
 });
 
 describe('public/_redirects', () => {
-  const redirects = readFileSync(REDIRECTS_PATH, 'utf8');
+  const rules = readFileSync(REDIRECTS_PATH, 'utf8')
+    .split('\n')
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => line.split(/\s+/) as [from: string, to: string, status: string]);
 
-  it('has SPA fallback so deep links resolve to index.html', () => {
-    expect(redirects).toMatch(/^\/\*\s+\/index\.html\s+200/m);
+  it('answers no address with a page that is not there', () => {
+    // A catch-all with a 200 gave the bothy's own page for a script that had gone, and the rules for
+    // /assets/ had the browser keep it for a year. 404.html says the same thing with a 404.
+    for (const [from, , status] of rules) {
+      expect(from).not.toContain('*');
+      expect(status).toBe('301');
+    }
   });
 
-  it.each(ROUTES)('sends deep links under %s to that game, before the hub takes them', (route) => {
-    // The first rule that matches is the one used.
-    const lines = redirects.split('\n').map((line) => line.replace(/\s+/g, ' '));
-    const its = lines.indexOf(`${route}* ${route}index.html 200`);
-    expect(its).toBeGreaterThanOrEqual(0);
-    expect(its).toBeLessThan(lines.indexOf('/* /index.html 200'));
+  it('sends the old names to files that are there', () => {
+    expect(rules.map(([from]) => from)).toEqual(['/og.png', '/favicon-192.png']);
+    for (const [from, to] of rules) {
+      expect(existsSync(join(PUBLIC, to)), to).toBe(true);
+      expect(existsSync(join(PUBLIC, from)), from).toBe(false);
+    }
   });
 });

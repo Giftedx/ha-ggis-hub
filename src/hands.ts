@@ -54,6 +54,8 @@ export class Hands {
   constructor(private house: House) {
     const { canvas } = house;
     addEventListener('keydown', (e) => {
+      // A Mac never says that a key was let go if Cmd was down at the time.
+      if (e.metaKey) this.letGo();
       if (e.ctrlKey || e.metaKey || e.altKey || house.reading()) return;
       const onButton = e.target instanceof Element && e.target.closest('button, a');
       if (steers(e.code)) {
@@ -63,7 +65,7 @@ export class Hands {
       } else if (e.code === 'Space' && !onButton) {
         if (!e.repeat) this.hop = true;
         e.preventDefault();
-      } else if ((e.code === 'Enter' || e.code === 'KeyE') && !onButton && !e.repeat) {
+      } else if ((e.code === 'KeyE' || (e.code === 'Enter' && !onButton)) && !e.repeat) {
         this.useNearest();
       } else if (e.code === 'KeyB' && !e.repeat) house.read();
     });

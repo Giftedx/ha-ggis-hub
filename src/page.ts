@@ -77,10 +77,13 @@ export function breath(): Promise<void> {
 }
 
 /** Whether he can go straight into the game, or has to stop at the card first. */
-export const straightIn = (d: DoorPlan): boolean => onHub && !noUse(d);
+export const straightIn = (d: DoorPlan): boolean => onHub && d.route !== null && !noUse(d);
 
-/** The card at the far end of a door. `leaving` is called if they go on to the game. */
-export function showCard(d: DoorPlan, leaving: () => void): void {
+/**
+ * The card at the far end of a door. `leaving` is called if they go on to the game. `late`: they have
+ * asked for it already, and it has not come.
+ */
+export function showCard(d: DoorPlan, leaving: () => void, late = false): void {
   const early = NOT_LIVE_YET.includes(d.id),
     small = noUse(d),
     note = $('arrive-note'),
@@ -90,11 +93,13 @@ export function showCard(d: DoorPlan, leaving: () => void): void {
     ? 'This one opens when the new bothy goes live.'
     : small
       ? 'It needs a mouse, a keyboard and a wide screen.'
-      : '';
+      : late
+        ? 'It’s taking its time to answer.'
+        : '';
   note.hidden = note.textContent === '';
   play.hidden = early;
   play.href = hrefOf(d);
-  play.textContent = small ? 'Go anyway' : 'Play it on ha.ggis.xyz';
+  play.textContent = small ? 'Go anyway' : late ? 'Try again' : 'Play it on ha.ggis.xyz';
   play.onclick = leaving;
   $('arrive').hidden = false;
   (early ? $('back') : play).focus({ preventScroll: true });

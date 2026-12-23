@@ -6,6 +6,20 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Fixed
 
+- **A script or style from the last deploy is now a 404.** The hub's own page was sent in its place,
+  with a 200 and leave to keep it for a year, which could break the site for somebody who came in the
+  middle of a deploy until they emptied their browser. An address with no door still gets the bothy.
+- Pressing the browser's Back button after clicking a door twice sent you into the game again. Clicking
+  fast counted a door twice, and then what he brought home from it was never announced.
+- If a game did not answer, or you pressed Stop, you were left beyond its door with nothing to press.
+- When the browser had no room left, the book wrote the same line again and again and kept none.
+- On an iPhone, sound could wait for a button. It now starts with the first tap.
+- Pressing Music twice while it loaded said that the piper was not in.
+- Music carried on with nothing to stop it if the drawing failed.
+- E works while a button has the focus. On a Mac, Cmd no longer leaves a key held down.
+- The bells on 1 January are the old year's: the book would have said Hogmanay 2027 for 2026.
+- The fireworks for a full book come once.
+- The rules that were to send deep links under a game to that game are gone: Cloudflare ignores them.
 - A save written by a later version of the site is never written over, so going back a version loses
   nothing.
 - If the drawing breaks after it has started, or the graphics card goes and does not come back, the page
@@ -54,6 +68,11 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Added
 
+- **A postcard.** The book will paint one of the room as it is, with the day and a stamp for each thing
+  you have done, to send or to keep. It is made in your browser.
+- **There is a roof on the bothy.** Thatch along the edge, stars over it, and herbs, onions and copper
+  pans hung from the rafters. The top corners of the picture used to be plain dark.
+- The production check asks for a script that is not there, and wants a 404.
 - **The bothy book.** It is open on the stool by the fire, and has a button and the key B. It has a clue
   for each of twelve things to do, and writes in what you have done and when. Fill it and there are
   fireworks, and his crown is gold for good. It is kept in your browser under a new key,

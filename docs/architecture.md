@@ -33,8 +33,7 @@ there before any script runs.
 
 A new game also needs a place on the wall in `plan.ts`, a place behind its door, a picture of that
 place for its button (`node scripts/shots.mjs docs look` takes them into `src/doors/`), an entry in
-`scripts/game-mounts.mjs`, and rules in `public/_headers` and `public/_redirects`. Tests ask for the
-last two.
+`scripts/game-mounts.mjs`, and rules in `public/_headers`. Tests ask for the last two.
 
 `needsDesk` marks a game that needs a mouse, a keyboard and a wide window. A visitor without them is
 told before going in.
@@ -56,7 +55,7 @@ All three are in `localStorage`, in one envelope from `src/app/versioned-record.
 content and an FNV-1a checksum. The checksum finds damage; it is not a signature. A record that is
 damaged or unreadable gives the defaults and is written over. One from a later version of the site
 gives the defaults too, but is left alone, so that going back a version loses nothing. If storage is
-blocked, everything works until the page is shut. Schemas 0 and 1 of the settings still load. To change a shape: raise the schema, add a
+blocked or full, everything works until the page is shut. Schemas 0 and 1 of the settings still load. To change a shape: raise the schema, add a
 migration, keep the old bytes in a test ([ADR-0007](decisions/0007-hub-settings-persistence.md),
 [ADR-0008](decisions/0008-hub-progress-save.md), [ADR-0011](decisions/0011-bothy-book.md)).
 Only `src/attic.ts` opens the storage.
@@ -72,6 +71,8 @@ not touch them. Wild Haggis Survivors has used `whs_save`, `whs_meta_save` and `
 - **No WebGL, or something throws.** The page shows a still of the room, and the doors are plain links.
 - **The graphics card is taken away** (a laptop wakes, a phone runs short). The picture comes back by
   itself when the card does. If that takes more than four seconds, the still is shown until then.
+- **A game does not answer.** After eight seconds beyond its door there is a card, with a way to try again
+  and a way back.
 
 ## Looking inside
 

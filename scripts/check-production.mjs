@@ -5,6 +5,8 @@ export const HUB_URL = 'https://ha.ggis.xyz/';
 export const APEX_PROBE_URL = 'https://ggis.xyz/__haggis_probe?check=redirect';
 export const EXPECTED_APEX_LOCATION = 'https://ha.ggis.xyz/__haggis_probe?check=redirect';
 export const VERSION_URL = 'https://ha.ggis.xyz/__version';
+/** A script that is not there. */
+export const GONE_URL = 'https://ha.ggis.xyz/assets/index-NOTTHERE.js';
 
 export const requiredProductionHeaders = [
   { name: 'strict-transport-security', value: 'max-age=31536000; includeSubDomains; preload' },
@@ -77,6 +79,7 @@ export function collectProductionProbeFailures(probe) {
       }),
     ]),
     ...validateVersion(probe.version),
+    ...validateGone(probe.gone),
   ];
 }
 
@@ -145,6 +148,17 @@ function validateRequiredHeaders(idPrefix, url, headers) {
     }
   }
   return failures;
+}
+
+/** After a deploy, somebody still asks for the last one's scripts. A page that is kept is worse than none. */
+function validateGone(gone) {
+  const at = gone?.url ?? GONE_URL;
+  if (gone?.error !== undefined) return [failure('gone-fetch-error', at, gone.error)];
+  const kept = /immutable/.test(gone?.headers?.['cache-control'] ?? '');
+  if (gone?.status === 404 && !kept) return [];
+  return [
+    failure('gone-status', at, `status ${gone?.status}${kept ? ', immutable' : ''}; want 404`),
+  ];
 }
 
 function validateApexRedirect(apexRedirect) {
@@ -383,10 +397,11 @@ export async function runProductionProbe() {
     const get = (path) => fetchText(new URL(path, HUB_URL).href, { redirect: 'follow' });
     return [body, await Promise.all(paths.map(get))];
   };
-  const [[hub, assets], apexRedirect, version, games] = await Promise.all([
+  const [[hub, assets], apexRedirect, version, gone, games] = await Promise.all([
     page(HUB_URL),
     fetchText(APEX_PROBE_URL, { redirect: 'manual' }),
     fetchText(VERSION_URL, { redirect: 'follow' }),
+    fetchText(GONE_URL, { redirect: 'follow' }),
     Promise.all(
       MOUNTED.map(async (game) => {
         const [body, its] = await page(game.url);
@@ -397,7 +412,7 @@ export async function runProductionProbe() {
       })
     ),
   ]);
-  return { hub, assets, apexRedirect, version, ...Object.fromEntries(games.flat()) };
+  return { hub, assets, apexRedirect, version, gone, ...Object.fromEntries(games.flat()) };
 }
 
 async function fetchText(url, init) {

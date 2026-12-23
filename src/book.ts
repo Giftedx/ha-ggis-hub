@@ -1,9 +1,10 @@
 // The bothy book, open on the table: what there is to do here and what has been done.
 import { OCCASIONS, type Occasion } from './app/almanac.ts';
-import { deedsFor, has, readAll, unread, type Book } from './app/book.ts';
+import { dayOf, deedsFor, has, readAll, unread, type Book } from './app/book.ts';
 import { book, forget, progress } from './attic.ts';
 import { DOORS } from './bothy/plan.ts';
-import { $, touchy } from './page.ts';
+import { $, breath, touchy } from './page.ts';
+import { postcard } from './postcard.ts';
 
 export const DEEDS = deedsFor(DOORS);
 
@@ -81,9 +82,67 @@ export const shutBook = (): void => {
   dialog.close();
 };
 
-/** `torn` is called if they tear everything out. */
-export function openBook(torn: () => void): void {
-  if (dialog.open) return;
+const button = (cls: string, text: string, press: () => void): HTMLButtonElement => {
+  const e = el('button', cls, text) as HTMLButtonElement;
+  e.type = 'button';
+  e.onclick = press;
+  return e;
+};
+const closer = (): HTMLButtonElement => button('shut-book', 'Close', shutBook);
+
+/** How many times it has been opened. */
+let opened = 0;
+
+/** The postcard, laid over the book, with what can be done with it. */
+async function showPostcard(picture: () => HTMLCanvasElement, back: () => void): Promise<void> {
+  const now = opened;
+  await breath(); // So that the button can say so first.
+  const b = book.load(),
+    file = await postcard(
+      picture(),
+      inWords(dayOf(new Date())),
+      DEEDS.filter((d) => has(b, d.id)).map((d) => STAMPS[d.id]!)
+    ),
+    card = el('img', '') as HTMLImageElement,
+    keep = el('a', 'go', 'Keep it') as HTMLAnchorElement,
+    send = button('go', 'Send it', () => {
+      // They can change their mind while they choose who to.
+      navigator.share({ files: [file] }).catch(() => undefined);
+    }),
+    title = el('h2', '', 'A postcard');
+  // They may have shut the book by now, or opened it again.
+  if (now !== opened || !dialog.open) return;
+  title.id = 'ledger-title';
+  card.alt = 'The bothy as it is now, the day, and a stamp for each thing in the book.';
+  card.src = keep.href = URL.createObjectURL(file);
+  keep.download = file.name;
+  dialog.addEventListener(
+    'close',
+    () => {
+      URL.revokeObjectURL(card.src);
+    },
+    { once: true }
+  );
+  const ways = (navigator as Partial<Navigator>).canShare?.({ files: [file] })
+    ? [send, keep]
+    : [keep];
+  dialog.replaceChildren(
+    closer(),
+    el(
+      'section',
+      'card',
+      title,
+      card,
+      el('p', '', ...ways, button('quiet', 'Back to the book', back))
+    )
+  );
+  ways[0]!.focus();
+}
+
+/** `torn` is called if they tear everything out. `picture` takes one of the room. */
+export function openBook(torn: () => void, picture: () => HTMLCanvasElement): void {
+  opened++;
+  if (!dialog.open) dialog.showModal();
   const b = book.load(),
     { visits, doorEntries } = progress.load(),
     fresh = new Set(unread(b)),
@@ -96,14 +155,12 @@ export function openBook(torn: () => void): void {
     ['Best stone', b.stone === null ? 'not yet' : BEST[b.stone]!],
     ...(kept.length > 0 ? ([['Was here for', kept.join(', ')]] as [string, string][]) : []),
   ];
-  const tear = el('button', 'quiet', 'Start a clean book') as HTMLButtonElement,
-    close = el('button', 'shut-book', 'Close') as HTMLButtonElement,
+  const close = closer(),
     who = el('a', '', 'Michael McMillan') as HTMLAnchorElement;
   who.href = 'https://github.com/Giftedx/ha-ggis-hub';
   who.rel = 'noopener';
   let sure = false;
-  tear.type = close.type = 'button';
-  tear.onclick = () => {
+  const tear = button('quiet', 'Start a clean book', () => {
     if (!sure) {
       sure = true;
       tear.textContent = 'Tear out every page? This can’t be undone.';
@@ -112,10 +169,18 @@ export function openBook(torn: () => void): void {
     forget();
     dialog.close();
     torn();
-  };
-  close.onclick = () => {
-    dialog.close();
-  };
+  });
+  const make = button('go', 'Make a postcard', () => {
+    if (make.ariaDisabled) return;
+    make.ariaDisabled = 'true';
+    make.textContent = 'Painting it';
+    void showPostcard(picture, () => {
+      openBook(torn, picture);
+    }).catch(() => {
+      make.ariaDisabled = null;
+      make.textContent = 'It won’t come out. Try again?';
+    });
+  });
   const title = el('h2', '', 'The Bothy Book');
   title.id = 'ledger-title';
   const half = Math.ceil(DEEDS.length * 0.55),
@@ -149,6 +214,7 @@ export function openBook(torn: () => void): void {
         ),
         page(half, DEEDS.length),
         el('dl', '', ...facts.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))),
+        make,
         el(
           'footer',
           '',
@@ -165,13 +231,17 @@ export function openBook(torn: () => void): void {
       )
     )
   );
-  dialog.showModal();
   dialog.scrollTop = 0;
   close.focus({ preventScroll: true });
   book.save(readAll(b));
   light();
 }
 // A click outside the pages shuts it.
+// Not a drag that only ends there, as when somebody marks some words.
+let outside = false;
+dialog.addEventListener('pointerdown', (e) => {
+  outside = e.target === dialog;
+});
 dialog.addEventListener('click', (e) => {
-  if (e.target === dialog) dialog.close();
+  if (e.target === dialog && outside) dialog.close();
 });

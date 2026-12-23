@@ -16,10 +16,7 @@ import {
   OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
-  Quaternion,
   RepeatWrapping,
-  Shape,
-  ShapeGeometry,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
@@ -39,11 +36,14 @@ import {
   roofY,
   type Wall,
 } from './plan.ts';
+import { buildRoof, hangings } from './roof.ts';
 import {
   Mesher,
+  at,
   chunk,
   clamp,
   fbm,
+  grainy,
   lerp,
   matter,
   noise,
@@ -57,16 +57,6 @@ import {
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const UP = V(0, 1, 0);
-export const at = (x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1): Matrix4 =>
-  new Matrix4().compose(
-    V(x, y, z),
-    new Quaternion()
-      .setFromAxisAngle(UP, ry)
-      .multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), rx))
-      .multiply(new Quaternion().setFromAxisAngle(V(0, 0, 1), rz)),
-    V(s, s, s)
-  );
-
 /** Wall space: x along the wall, y up, z into the room. */
 export const wallMatrix = (w: Wall): Matrix4 =>
   new Matrix4().makeBasis(V(w.dx, 0, w.dz), UP, V(w.nx, 0, w.nz)).setPosition(w.ax, 0, w.az);
@@ -382,78 +372,8 @@ export async function buildRoom(
   /* ---------- floor ---------- */
   flagstones(floor, r);
 
-  /* ---------- roof ---------- */
-  for (const s of [-1, 1]) {
-    const tilt = Math.atan(0.44);
-    const width = 0.34;
-    for (let i = 0; i < 30; i++) {
-      const x = 0.1 + i * width * Math.cos(tilt);
-      if (x > 9) break;
-      const y = roofY(x) + 0.2;
-      roof.add(
-        chunk(width + 0.03, 0.05, 6.6, 0.02, 0.02, i * 7, 1, 1, 9),
-        at(s * x, y + (i % 2) * 0.02, -1.45, 0, 0, -s * tilt),
-        grainy(vary(OLD_OAK, r, 0.22), 2)
-      );
-    }
-    for (let k = 0; k < 5; k++) {
-      const z = -4.05 + k * 1.42,
-        len = 10.2;
-      const cx = (len / 2) * Math.cos(tilt);
-      roof.add(
-        chunk(len, 0.24, 0.2, 0.04, 0.07, k * 3 + s, 16, 2, 2),
-        at(s * cx, roofY(cx) + 0.02, z, 0, 0, -s * tilt),
-        grainy(vary(OAK, r, 0.1), 0)
-      );
-    }
-    for (const x of [2.5, 5.1])
-      roof.add(
-        chunk(0.17, 0.17, 6.4, 0.035, 0.05, x, 2, 2, 12),
-        at(s * x, roofY(x) + 0.13, -1.4, 0, 0, -s * tilt),
-        grainy(OAK, 2)
-      );
-  }
-  for (const s of [-1, 1]) {
-    const e = (x: number, z: number): Vector3 => V(s * x, roofY(x) + 0.27, z);
-    roof.quad(e(0, 1.8), e(9.5, 1.8), e(9.5, -4.7), e(0, -4.7), paint(0x140a0a));
-    roof.quad(e(0, -4.7), e(9.5, -4.7), e(9.5, 1.8), e(0, 1.8), paint(0x140a0a));
-  }
-  roof.add(chunk(0.26, 0.3, 6.6, 0.05, 0.06, 2, 2, 2, 14), at(0, 6.62, -1.4), grainy(OAK, 2));
-  roof.add(
-    chunk(7.4, 0.32, 0.34, 0.06, 0.1, 8, 22, 2, 2),
-    at(0, 4.72, BACK_Z + 0.32),
-    grainy(OAK, 0)
-  );
-  for (const s of [-1, 1])
-    roof.add(
-      chunk(1.7, 0.2, 0.2, 0.04, 0.05, 4 + s, 6, 2, 2),
-      at(s * 3.05, 4.05, BACK_Z + 0.34, 0, 0, -s * 0.95),
-      grainy(OAK, 0)
-    );
-
-  // Where the house is cut away for the audience: dark above, a bargeboard along the edge.
-  for (const s of [-1, 1]) {
-    const cut = new Mesh(
-      new ShapeGeometry(
-        new Shape([
-          new Vector2(0, roofY(0) + 0.28),
-          new Vector2(s * 16, roofY(16) + 0.28),
-          new Vector2(s * 16, 16),
-          new Vector2(0, 16),
-        ])
-      ),
-      new MeshBasicMaterial({ color: 0x160a12, side: DoubleSide })
-    );
-    cut.position.z = 1.86;
-    const side = new Mesh(new PlaneGeometry(9, 12), cut.material);
-    side.position.set(s * 13.2, 2, 4.4);
-    group.add(cut, side);
-    roof.add(
-      chunk(11, 0.3, 0.09, 0.03, 0.05, s, 16, 2, 1),
-      at(s * 5.0, roofY(5) + 0.14, 1.9, 0, 0, -s * Math.atan(0.44)),
-      grainy(OAK, 0)
-    );
-  }
+  group.add(buildRoof(roof, green, r));
+  hangings({ soft, green, metal, glaze });
 
   /* ---------- furniture ---------- */
   await breath();
@@ -515,16 +435,6 @@ export async function buildRoom(
 const RIM = 0.45;
 const MOSS = paint(0x6d7a34),
   ARCH = paint(0xa39182);
-
-/** Colour that runs along a plank: 0 = along x, 2 = along z, 1 = up. */
-export const grainy =
-  (base: Color, axis: 0 | 1 | 2) =>
-  (p: Vector3): Color => {
-    const s = [9, 9, 9];
-    s[axis] = 0.8;
-    const k = noise(p.x * s[0]!, p.y * s[1]!, p.z * s[2]!);
-    return base.clone().multiplyScalar(0.72 + k * 0.6);
-  };
 
 /* ------------------------------------------------------------------ */
 

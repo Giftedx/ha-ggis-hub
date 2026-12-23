@@ -1,3 +1,5 @@
+import { copyFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { leanThree } from './scripts/lean-three.ts';
 import { frontPage } from './src/app/front.ts';
@@ -9,6 +11,14 @@ export default defineConfig({
     {
       name: 'front-page',
       transformIndexHtml: { order: 'pre', handler: (html) => frontPage(html, DOORS) },
+    },
+    {
+      // An address with nothing behind it gets the bothy too, and is told so. Pages sends this page
+      // with a 404, so that nothing keeps it for a year in the place of a script that has gone.
+      name: 'nae-such-place',
+      writeBundle: ({ dir }) => {
+        copyFileSync(join(dir!, 'index.html'), join(dir!, '404.html'));
+      },
     },
   ],
   build: {
@@ -41,6 +51,7 @@ export default defineConfig({
         'src/hands.ts',
         'src/main.ts',
         'src/page.ts',
+        'src/postcard.ts',
         'src/tunes.ts',
         ...[
           'audio',
@@ -59,6 +70,7 @@ export default defineConfig({
           'outside',
           'post',
           'props',
+          'roof',
           'room',
           'shot',
           'stir',

@@ -46,7 +46,7 @@ export class Sound {
   wake(first = true): void {
     if (!this.ctx && !first) return;
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
       return;
     }
     try {

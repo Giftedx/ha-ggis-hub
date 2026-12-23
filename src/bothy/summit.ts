@@ -27,6 +27,7 @@ import {
 } from 'three';
 import type { Beyond } from './beyond.ts';
 import {
+  at,
   Mesher,
   NOISE,
   chunk,
@@ -41,7 +42,6 @@ import {
   smooth,
   vary,
 } from './kit.ts';
-import { at } from './room.ts';
 import { grid, time } from './outside.ts';
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);

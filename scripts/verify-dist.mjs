@@ -2,8 +2,8 @@
 //
 // Asserts:
 // - dist/_headers exists (security headers ship to Pages)
-// - dist/_redirects exists (SPA fallback)
-// - dist/index.html exists
+// - dist/_redirects exists
+// - dist/index.html exists, and dist/404.html is the same page
 // - dist/assets/ contains hashed chunks
 // - No .map files anywhere (source map policy)
 // - With --with-games: every game the bothy has a door to is mounted. Without one, its door
@@ -29,6 +29,10 @@ if (errors.length === 0) {
     'dist/_redirects missing (public/_redirects not copied)'
   );
   must(existsSync(join(dist, 'index.html')), 'dist/index.html missing');
+  must(
+    existsSync(join(dist, '404.html')),
+    'dist/404.html missing: Pages would answer 200 to every address, scripts that are gone included'
+  );
   must(existsSync(join(dist, '__version')), 'dist/__version missing (build provenance endpoint)');
   must(
     existsSync(join(dist, 'favicon.svg')),

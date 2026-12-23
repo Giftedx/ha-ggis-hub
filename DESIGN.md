@@ -20,6 +20,7 @@ Light does most of the work.
 
 - The sun is low and behind the back window. It throws the long shadows across the floor.
 - The fire and the lanterns are warm and close. The far corners are allowed to go dark.
+- Behind the audience it is still night: over the cut edge of the thatch there are stars.
 - Each open door spills its own colour onto the floor in front of it: cold blue from the
   snow, purple from the moor, amber from the bedroom. That is how you can tell from across
   the room which are open.
@@ -130,6 +131,8 @@ and has a button at the top of the page and the key B.
 - When every line is written in there are fireworks over the glen, and his crown is gold from then on.
 - It looks like a book: cream pages, oxblood boards, a gutter down the middle. One page on a phone.
 - It says that it is kept in the browser and nowhere else, and it can be emptied, if asked twice.
+- It makes a postcard: the room as it is that minute, "Frae the bothy", the day, and a stamp for each line
+  written in. It is a picture they can send or keep. Nothing is sent unless they send it.
 - The room stands still while it is read.
 
 ## Days

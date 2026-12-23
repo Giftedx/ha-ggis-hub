@@ -14,8 +14,20 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
-import { Mesher, NOISE, clamp, fbm, grit, lerp, noise, paint, rng, smooth, vary } from './kit.ts';
-import { at } from './room.ts';
+import {
+  at,
+  Mesher,
+  NOISE,
+  clamp,
+  fbm,
+  grit,
+  lerp,
+  noise,
+  paint,
+  rng,
+  smooth,
+  vary,
+} from './kit.ts';
 
 export const SUN = new Vector3(-7, 13, -185);
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);

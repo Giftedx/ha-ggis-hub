@@ -8,15 +8,14 @@ import {
 } from './app/progress.ts';
 import { createHubSettingsStore } from './app/settings.ts';
 
-/** Somewhere to keep things. If the browser will not have it, that is only until the page is shut. */
-const open = (which: 'localStorage' | 'sessionStorage'): Pick<Storage, 'getItem' | 'setItem'> => {
+/** Somewhere to keep things, if the browser will have it. */
+const open = (which: 'localStorage' | 'sessionStorage'): Storage | null => {
   try {
     const s = window[which];
     s.getItem('ggis_hub_book');
     return s;
   } catch {
-    const kept = new Map<string, string>();
-    return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
+    return null;
   }
 };
 const attic = open('localStorage'),
@@ -30,7 +29,7 @@ book.save(catchUp(book.load(), progress.load().doorEntries));
 
 /** Forgets who has been and what they did. The switches stay as they are. */
 export const forget = (): void => {
-  for (const key of [HUB_PROGRESS_KEY, BOOK_KEY]) attic.setItem(key, ''); // Even what a later version wrote.
+  for (const key of [HUB_PROGRESS_KEY, BOOK_KEY]) attic?.removeItem(key); // Even what a later version wrote.
   progress.save(createDefaultHubProgress());
   book.save(readAll({ deeds: {}, read: 0, stone: null, days: {} }));
 };
@@ -38,11 +37,11 @@ export const forget = (): void => {
 /** A note that lasts as long as the tab does. */
 export const note = (key: 'ggis_hub_last_door' | 'ggis_hub_pace') => ({
   read(): string | null {
-    return pocket.getItem(key) || null;
+    return pocket?.getItem(key) || null;
   },
   write(what: string | null): void {
     try {
-      pocket.setItem(key, what ?? '');
+      pocket?.setItem(key, what ?? '');
     } catch {
       // Full. It was only a note.
     }

@@ -8,9 +8,8 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import { Mesher, chunk, clamp, ease, lerp, noise, paint, rng, vary } from './kit.ts';
+import { at, Mesher, chunk, clamp, ease, lerp, noise, paint, rng, vary } from './kit.ts';
 import { crownGeometry } from './haggis.ts';
-import { at } from './room.ts';
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const NOSE = V(0, 0.1, 0.2);

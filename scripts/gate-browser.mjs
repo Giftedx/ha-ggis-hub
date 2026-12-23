@@ -111,7 +111,7 @@ await report('browser', set, {
     const roll = page.getByRole('link', { name: "Roll 'n' Haggis" });
     await roll.click();
     await run(page, 0.3);
-    await roll.click();
+    await roll.dblclick(); // And once more, for luck.
     await page.waitForURL('**/roll/', { timeout: 20000 });
     assert.equal((await saved(page, 'ggis_hub_save')).doorEntries['roll-n-haggis'], 1);
     const slow = await open({ at: 'https://elsewhere.example/' });
@@ -161,6 +161,22 @@ await report('browser', set, {
     const save = await saved(page, 'ggis_hub_save');
     assert.equal(save.visits, 1);
     assert.ok(save.lockedChaps >= 1);
+  },
+  async 'a game that does not answer leaves a way back'() {
+    const page = await open(WIDE);
+    await page.route('**/wild/', (r) => r.fulfill({ status: 204 })); // It never comes.
+    await page.evaluate(() => window.bothy.enter('wild-haggis-survivors'));
+    await run(page, 4);
+    await page.getByText('It’s taking its time to answer.').waitFor({ timeout: 20000 });
+    assert.equal(
+      await page.getByRole('link', { name: 'Try again' }).getAttribute('href'),
+      '/wild/'
+    );
+    await page.getByRole('button', { name: /Back/ }).click();
+    await run(page, 2);
+    assert.equal(await page.locator('#arrive').isVisible(), false);
+    assert.equal(await page.locator('#book').isVisible(), true);
+    assert.ok((await at(page)).z > -3, 'he is back in the room');
   },
   async 'a phone is warned about a game it cannot play, and can come back'() {
     const page = await open({ hasTouch: true });
@@ -526,6 +542,35 @@ await report('browser', set, {
     assert.deepEqual((await saved(page, 'ggis_hub_book')).deeds, {});
     assert.equal((await saved(page, 'ggis_hub_save')).visits, 1);
   },
+  async 'a postcard is painted, kept, and the room is as it was'() {
+    const page = await open({ viewport: { width: 320, height: 568 } });
+    await page.evaluate(() => window.bothy.did('coo'));
+    const size = () => page.evaluate(() => [window.view.width, window.view.height]);
+    const was = await size();
+    await page.keyboard.press('b');
+    await page.getByRole('button', { name: 'Make a postcard' }).press('Enter');
+    const card = page.getByRole('img', { name: /The bothy as it is now/ });
+    await card.waitFor({ timeout: 60000 });
+    const drawn = await card.evaluate(async (e) => {
+      await e.decode();
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      Object.assign(c.canvas, { width: 1500, height: 1000 });
+      c.drawImage(e, 0, 0);
+      const at = (x, y) => [...c.getImageData(x, y, 1, 1).data];
+      return { size: [e.naturalWidth, e.naturalHeight], edge: at(8, 8), sun: at(750, 300) };
+    });
+    assert.deepEqual(drawn.size, [1500, 1000]);
+    assert.ok(drawn.edge[0] > 235, `the edge is paper: ${drawn.edge}`);
+    assert.ok(drawn.sun[0] > 120, `the lights are up: ${drawn.sun}`);
+    assert.deepEqual(await size(), was);
+    const [kept] = await Promise.all([
+      page.waitForEvent('download'),
+      page.keyboard.press('Enter'), // The way to keep it is in hand already.
+    ]);
+    assert.equal(kept.suggestedFilename(), 'frae-the-bothy.jpg');
+    await page.getByRole('button', { name: 'Back to the book' }).click();
+    await page.getByText('1 of 12 written in').waitFor();
+  },
   async 'everything in the book can be done by rolling about'() {
     const page = await open(WIDE);
     // Each from where somebody could have rolled to, at a speed he can reach.
@@ -568,6 +613,7 @@ await report('browser', set, {
     };
     await beside(1.4, -1.9);
     assert.deepEqual(await deeds(), ['coo']);
+    await page.locator('#sound').press('Enter'); // A switch in hand does not get in the way.
     await beside(1.9, 0.3); // Nothing here but her.
     assert.ok((await deeds()).includes('tattie'), 'tattie');
     await beside(2.6, -1.9);
@@ -604,6 +650,26 @@ await report('browser', set, {
     await run(page, 0.1);
     await page.evaluate(() => window.bothy.greet());
     assert.equal(await page.evaluate(() => localStorage.getItem('ggis_hub_book')), later);
+  },
+  async 'no room left to keep things: it is written down once, until the page is shut'() {
+    const page = await open({
+      ...WIDE,
+      init: () => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException('full', 'QuotaExceededError');
+        };
+      },
+    });
+    await run(page, 0.1);
+    await page.evaluate(() => window.bothy.greet());
+    await page.getByText('In the book: Had a word with the coo').waitFor();
+    await page.evaluate(() => {
+      document.querySelector('#slip').textContent = '';
+      window.bothy.greet();
+    });
+    assert.equal(await page.locator('#slip').textContent(), '');
+    await page.locator('#book').click();
+    await page.getByText('1 of 12 written in').waitFor();
   },
   async 'nowhere to keep things: it all works until the page is shut'() {
     const page = await open({

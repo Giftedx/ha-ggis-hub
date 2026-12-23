@@ -18,8 +18,7 @@ import {
   Points,
   ShaderMaterial,
 } from 'three';
-import { Mesher, NOISE, clamp, ease, grit, noise, rng } from './kit.ts';
-import { at } from './room.ts';
+import { at, Mesher, NOISE, clamp, ease, grit, noise, rng } from './kit.ts';
 import { time } from './outside.ts';
 
 export class Fire {

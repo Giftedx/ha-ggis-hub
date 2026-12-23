@@ -22,8 +22,19 @@ import {
   type Material,
 } from 'three';
 import type { Beyond } from './beyond.ts';
-import { Mesher, chunk, clamp, lerp, matter, noise, paint, rng, vary, type Block } from './kit.ts';
-import { at } from './room.ts';
+import {
+  at,
+  Mesher,
+  chunk,
+  clamp,
+  lerp,
+  matter,
+  noise,
+  paint,
+  rng,
+  vary,
+  type Block,
+} from './kit.ts';
 import { time } from './outside.ts';
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);

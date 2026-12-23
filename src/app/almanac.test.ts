@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { OCCASIONS, greeting, occasionOn } from './almanac.ts';
+import { OCCASIONS, greeting, occasionOn, yearOf } from './almanac.ts';
 
 test('each occasion has its days, and most days have none', () => {
   for (const [month, day, is] of [
@@ -21,6 +21,17 @@ test('each occasion has its days, and most days have none', () => {
     [7, 1, null],
   ] as const)
     assert.equal(occasionOn(month, day), is, `${month}/${day}`);
+});
+
+test('the days either side of the bells are the same year’s', () => {
+  for (const [day, year] of [
+    ['2026-12-31', 2026],
+    ['2027-01-01', 2026],
+    ['2027-01-05', 2026],
+    ['2027-01-25', 2027],
+    ['2027-12-18', 2027],
+  ] as const)
+    assert.equal(yearOf(new Date(`${day}T12:00`)), year, day);
 });
 
 test('a first visit is not greeted, whatever day it is', () => {

@@ -58,7 +58,8 @@ export class Tunes {
         this.tell(true);
         return true;
       },
-      () => false
+      // Told to stop before it had started, which is not the same as not being able to.
+      (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
     );
   }
   /** The page has gone out of sight. */

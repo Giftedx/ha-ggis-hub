@@ -15,8 +15,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import type { Dog } from './dog.ts';
-import { Mesher, chunk, clamp, ease, lerp, noise, paint, rng, vary } from './kit.ts';
-import { at } from './room.ts';
+import { at, Mesher, chunk, clamp, ease, lerp, noise, paint, rng, vary } from './kit.ts';
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const HAIR = [0xf3ead8, 0xe9dcc4, 0xfaf4e8, 0xdfd0b6].map(paint);

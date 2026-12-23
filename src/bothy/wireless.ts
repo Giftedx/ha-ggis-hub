@@ -8,9 +8,8 @@ import {
   PlaneGeometry,
   Vector3,
 } from 'three';
-import { Mesher, chunk, ease, matter, paint } from './kit.ts';
+import { at, Mesher, chunk, ease, matter, paint } from './kit.ts';
 import { SOLIDS } from './plan.ts';
-import { at } from './room.ts';
 
 const W = 0.5,
   H = 0.33;

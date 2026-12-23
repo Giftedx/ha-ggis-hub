@@ -16,6 +16,6 @@ documents here that would lead someone into an unsafe setting.
 The games have their own repositories. A hole in one belongs there, but the games share this site's
 address, so if it reaches the hub or another game, report it here as well.
 
-There are no accounts, no server code, no payments and no visitor data beyond two small records kept
+There are no accounts, no server code, no payments and no visitor data beyond three small records kept
 in the visitor's own browser. How the site is protected is in
 [docs/architecture.md](docs/architecture.md#security).

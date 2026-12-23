@@ -15,7 +15,7 @@ import { answer } from './answers.ts';
 import { dayOf, full, keepDay, unread, write, type Indoors } from './app/book.ts';
 import { recordDoorEntry, recordVisit } from './app/progress.ts';
 import { Pacer, readPace, writePace, type Pace } from './app/pace.ts';
-import { OCCASIONS, greeting, occasionOn, type Occasion } from './app/almanac.ts';
+import { OCCASIONS, greeting, occasionOn, yearOf, type Occasion } from './app/almanac.ts';
 import { book, note, progress, settings } from './attic.ts';
 import { DEEDS, light as lightBook, openBook, reading, shutBook } from './book.ts';
 import { Hands, firstPad } from './hands.ts';
@@ -59,6 +59,10 @@ import {
   straightIn,
   touchy,
 } from './page.ts';
+import { PICTURE } from './postcard.ts';
+
+/** Stops whatever is playing. There is nothing on the flat page to stop it with. */
+let quiet = (): void => undefined;
 
 progress.save(recordVisit(progress.load()));
 const pocket = note('ggis_hub_last_door'),
@@ -74,8 +78,7 @@ const occasion = ((): Occasion | null => {
   return query.has('still') ? null : occasionOn(now.getMonth() + 1, now.getDate());
 })();
 
-if (occasion && !query.has('on'))
-  book.save(keepDay(book.load(), occasion, new Date().getFullYear()));
+if (occasion && !query.has('on')) book.save(keepDay(book.load(), occasion, yearOf(new Date())));
 lightBook();
 
 /** An address on the hub that leads nowhere: the server sends all of those here. */
@@ -97,6 +100,7 @@ function giveUp(e: unknown): void {
   settleTitle();
   document.body.classList.remove('passing');
   document.body.classList.add('flat');
+  quiet();
   say('The bothy won’t draw on this machine, but the doors below still work.', 60);
 }
 
@@ -142,7 +146,10 @@ async function start(): Promise<void> {
   canvas.addEventListener('webglcontextrestored', () => {
     clearTimeout(waiting);
     broken = false;
-    if (document.body.classList.replace('flat', 'lit')) hush();
+    if (document.body.classList.replace('flat', 'lit')) {
+      hush();
+      sound.on = settings.load().sfx.enabled;
+    }
     fire.light.shadow.needsUpdate = true;
     lens.look(scene, camera, true);
     again();
@@ -244,6 +251,10 @@ async function start(): Promise<void> {
   tunes.onchange = (playing) => {
     musicBtn.setAttribute('aria-pressed', String(playing));
   };
+  quiet = () => {
+    if (tunes.playing) void tunes.toggle();
+    sound.on = false;
+  };
   sound.on = settings.load().sfx.enabled;
   soundBtn.setAttribute('aria-pressed', String(sound.on));
   soundBtn.onclick = () => {
@@ -262,7 +273,8 @@ async function start(): Promise<void> {
     });
   };
   musicBtn.onclick = strikeUp;
-  for (const k of ['pointerdown', 'keydown'] as const)
+  // A phone only counts a touch as asking for sound once the finger is lifted.
+  for (const k of ['pointerdown', 'pointerup', 'keydown'] as const)
     addEventListener(
       k,
       () => {
@@ -283,9 +295,14 @@ async function start(): Promise<void> {
     scene.add(party.sky);
   };
   /** He was on his way out when it was filled, and is back. */
-  const wellDone = (): void => {
+  const wellDone = (id: string): void => {
     const b = book.load();
-    if (full(b, DEEDS) && unread(b).length > 0) window.setTimeout(celebrate, 6500);
+    // Only when it was that door that filled it, and only the first time he is home from it.
+    if (!full(b, DEEDS) || Object.keys(b.deeds).at(-1) !== id || !unread(b).includes(id)) return;
+    if (progress.load().doorEntries[id] === 1)
+      window.setTimeout(() => {
+        if (!going && !reading()) celebrate();
+      }, 6500);
   };
   /** Something worth writing down, if it is not there yet. */
   const did = (what: Indoors | DoorPlan['id']): void => {
@@ -307,7 +324,7 @@ async function start(): Promise<void> {
     openBook(() => {
       // As it was before anybody came.
       location.reload();
-    });
+    }, picture);
   };
   $('book').onclick = read;
 
@@ -376,11 +393,12 @@ async function start(): Promise<void> {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (document.body.classList.contains('flat')) return; // There is nobody to roll over to it.
       e.preventDefault();
-      if (hands.goal?.then === d && straightIn(d)) {
+      if (hands.goal?.then === d && straightIn(d) && !going) {
         // Asked twice. They have seen him roll, and want to be there.
-        leaveBy(d);
-        remember(d);
-        location.assign(hrefOf(d));
+        veil = 1;
+        enterFrom(d);
+        going = { d, done: true };
+        arrive(d);
       } else visit(d);
     });
   addEventListener('pointerdown', () => {
@@ -414,16 +432,32 @@ async function start(): Promise<void> {
     pocket.write(d.id);
   };
   const arrive = (d: DoorPlan): void => {
-    if (straightIn(d)) {
+    const leaving = (): void => {
       remember(d);
-      location.assign(hrefOf(d));
-    } else
-      showCard(d, () => {
-        remember(d);
-      });
+    };
+    if (!straightIn(d)) {
+      showCard(d, leaving);
+      return;
+    }
+    leaving();
+    location.assign(hrefOf(d));
+    // If the game does not answer, or they press Stop, there has to be a way out of here.
+    late = window.setTimeout(() => {
+      showCard(d, leaving, true);
+    }, 8000);
+  };
+  let late = 0;
+  /** Puts him on the step of a door, going in. */
+  const enterFrom = (d: DoorPlan): void => {
+    const p = wayOut(d, HAGGIS.hit);
+    Object.assign(room, { x: p.x, z: p.z, vx: d.wall.nx * -4, vz: d.wall.nz * -4 });
+    room.passing = true;
+    enter(d);
   };
   const reset = (id: string | null): void => {
     going = null;
+    clearTimeout(late);
+    late = 0;
     $('arrive').hidden = true;
     document.body.classList.remove('passing');
     Object.assign(room, { passing: false, y: 0, vy: 0, vx: 0, vz: 0, grounded: true });
@@ -439,10 +473,11 @@ async function start(): Promise<void> {
       dog.wait(d, true);
       dog.welcome();
       home(d.id, 0.9);
-      wellDone();
+      wellDone(d.id);
     }
   };
   $('back').onclick = () => {
+    if (late) stop(); // It may still be on its way.
     const d = going?.d.id ?? null;
     reset(d);
   };
@@ -456,10 +491,14 @@ async function start(): Promise<void> {
   let veil = 1,
     W = 1,
     H = 1;
-  const resize = (): void => {
-    W = Math.max(1, innerWidth);
-    H = Math.max(1, innerHeight);
-    gl.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][quality]!) * scale);
+  const resize = (
+    w = innerWidth,
+    h = innerHeight,
+    dots = Math.min(devicePixelRatio, [1, 1.5, 2][quality]!) * scale
+  ): void => {
+    W = Math.max(1, w);
+    H = Math.max(1, h);
+    gl.setPixelRatio(dots);
     gl.setSize(W, H, false);
     lens.resize();
     const b = gl.getDrawingBufferSize(new Vector2());
@@ -467,7 +506,9 @@ async function start(): Promise<void> {
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
   };
-  addEventListener('resize', resize);
+  addEventListener('resize', () => {
+    resize();
+  });
   resize();
 
   /** He is back from somewhere. The first time, he has something with him. */
@@ -485,7 +526,7 @@ async function start(): Promise<void> {
   if (full(book.load(), DEEDS)) {
     haggis.gild();
     twin.gild();
-    if (back) wellDone();
+    if (back) wellDone(back.id);
   }
   const house = {
     room,
@@ -701,6 +742,25 @@ async function start(): Promise<void> {
       performance.mark('hubFirstFrame');
     }
   };
+  /** The room as it is now, for a postcard. The window goes back to its own size after. */
+  const picture = (): HTMLCanvasElement => {
+    if (broken) throw new Error('There is nothing to draw on.');
+    const copy = document.createElement('canvas');
+    copy.width = PICTURE.w;
+    copy.height = PICTURE.h;
+    const draw = (): void => {
+      frameRoom(0, true);
+      tick(0);
+    };
+    veil = 0; // Not one taken while the lights were coming up.
+    resize(PICTURE.w, PICTURE.h, 1);
+    draw();
+    // Straight away: a drawing is only there until the page is next painted.
+    copy.getContext('2d')!.drawImage(canvas, 0, 0);
+    resize();
+    draw();
+    return copy;
+  };
   const nearestWay = (): Portal =>
     doors.portals.get(going?.d.id ?? '') ??
     [...doors.portals.values()].reduce((a, b) =>
@@ -732,11 +792,7 @@ async function start(): Promise<void> {
         visit,
         greet,
         enter: (id: DoorPlan['id']) => {
-          const d = DOORS.find((q) => q.id === id)!,
-            p = wayOut(d, HAGGIS.hit);
-          Object.assign(room, { x: p.x, z: p.z, vx: d.wall.nx * -4, vz: d.wall.nz * -4 });
-          room.passing = true;
-          enter(d);
+          enterFrom(DOORS.find((q) => q.id === id)!);
         },
         doorAt: (id: string) => {
           const d = DOORS.find((q) => q.id === id)!;

@@ -121,18 +121,18 @@ export interface StoredRecordStore<T> {
   save(value: T): void;
 }
 
-/** Bind a codec to a browser-storage key. Absent or throwing storage degrades
- *  to defaults on load and silently drops saves — stored records are a
- *  convenience and must never block hub startup. */
+/** Bind a codec to a browser-storage key. What cannot be stored, because storage is absent, blocked,
+ *  full or holds a later version's record, is kept here until the page is shut. */
 export function createStoredRecordStore<T>(
   key: string,
   codec: VersionedRecordCodec<T>,
   storage: RecordStorage | null | undefined
 ): StoredRecordStore<T> {
+  let kept: string | null = null;
   return {
     load(): T {
-      if (storage === undefined || storage === null) {
-        return codec.load(null);
+      if (kept !== null || storage === undefined || storage === null) {
+        return codec.load(kept);
       }
       try {
         return codec.load(storage.getItem(key));
@@ -142,15 +142,17 @@ export function createStoredRecordStore<T>(
     },
 
     save(value: T): void {
+      kept = codec.serialize(value);
       if (storage === undefined || storage === null) {
         return;
       }
       try {
         // The site has been rolled back. It will come forward again, and they will want this.
         if (codec.isLater(storage.getItem(key))) return;
-        storage.setItem(key, codec.serialize(value));
+        storage.setItem(key, kept);
+        kept = null;
       } catch {
-        // Blocked or quota-full storage: drop the save, keep the hub running.
+        // Blocked, or full: the games share the room there is.
       }
     },
   };

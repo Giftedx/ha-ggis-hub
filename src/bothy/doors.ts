@@ -24,8 +24,21 @@ import {
 } from 'three';
 import type { Occasion } from '../app/almanac.ts';
 import { DOOR, DOORS, type DoorPlan } from './plan.ts';
-import { Mesher, chunk, clamp, ease, fbm, lerp, matter, paint, rng, smooth, vary } from './kit.ts';
-import { at, grainy } from './room.ts';
+import {
+  at,
+  grainy,
+  Mesher,
+  chunk,
+  clamp,
+  ease,
+  fbm,
+  lerp,
+  matter,
+  paint,
+  rng,
+  smooth,
+  vary,
+} from './kit.ts';
 import type { Beyond } from './beyond.ts';
 import { Bedroom } from './bedroom.ts';
 import { Moor } from './moor.ts';

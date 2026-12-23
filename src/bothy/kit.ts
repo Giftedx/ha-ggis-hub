@@ -8,6 +8,7 @@ import {
   DataTexture,
   LinearFilter,
   Matrix4,
+  Quaternion,
   MeshStandardMaterial,
   RGFormat,
   RepeatWrapping,
@@ -115,6 +116,27 @@ export const NOISE = /* glsl */ `
   }
   float fbm(vec3 p) { float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + 7.7; a *= .5; } return v; }
 `;
+
+/** Somewhere, turned, and maybe bigger. */
+export const at = (x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1): Matrix4 =>
+  new Matrix4().compose(
+    new Vector3(x, y, z),
+    new Quaternion()
+      .setFromAxisAngle(new Vector3(0, 1, 0), ry)
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), rx))
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), rz)),
+    new Vector3(s, s, s)
+  );
+
+/** Colour that runs along a plank: 0 = along x, 2 = along z, 1 = up. */
+export const grainy =
+  (base: Color, axis: 0 | 1 | 2) =>
+  (p: Vector3): Color => {
+    const s = [9, 9, 9];
+    s[axis] = 0.8;
+    const k = noise(p.x * s[0]!, p.y * s[1]!, p.z * s[2]!);
+    return base.clone().multiplyScalar(0.72 + k * 0.6);
+  };
 
 type Paint = Color | ((p: Vector3, n: Vector3) => Color);
 export const paint = (hex: number): Color => {

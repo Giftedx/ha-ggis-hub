@@ -13,11 +13,22 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { Mesher, clamp, contacts, lerp, matter, noise, paint, rng, smooth, vary } from './kit.ts';
+import {
+  at,
+  Mesher,
+  clamp,
+  contacts,
+  lerp,
+  matter,
+  noise,
+  paint,
+  rng,
+  smooth,
+  vary,
+} from './kit.ts';
 import { SOLIDS } from './plan.ts';
 import type { Dog } from './dog.ts';
 import { HAGGIS, type Room } from './sim.ts';
-import { at } from './room.ts';
 
 const turned = (profile: readonly (readonly [number, number])[], seg: number): LatheGeometry =>
   new LatheGeometry(

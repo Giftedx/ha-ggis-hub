@@ -15,6 +15,10 @@ name: visual-recapture
 on:
   workflow_dispatch:
 
+# It only reads.
+permissions:
+  contents: read
+
 jobs:
   capture:
     name: capture visual goldens on linux

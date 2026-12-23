@@ -3,7 +3,8 @@
 Status: accepted
 Date: 2026-05-22
 Decision date: 2026-05-23
-Now: Option B, for all three games. `scripts/build-all.mjs` does the build steps described below
+Now: Option B, for all three games. `scripts/build-all.mjs` does the build steps described below. The
+rules in `_redirects` are gone: Pages ignored them ([Headers and paths](../DEPLOYMENT.md#headers-and-paths))
 Related: [The hub and its games](../project.md#the-hub-and-its-games), [Deployment](../DEPLOYMENT.md)
 
 ## Context
