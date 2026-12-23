@@ -45,6 +45,12 @@ MIT, Apache-2.0, BSD, ISC and Zlib licences are fine for code, and the SIL Open 
 fonts. Ask first about MPL, LGPL, GPL, AGPL, or a licence you cannot identify. The lockfile is
 committed, and CI installs from it exactly.
 
+pnpm itself is pinned by version and hash in `package.json`, and fetches that version of itself. In
+`pnpm-workspace.yaml` it is told to wait two days before it takes a new release of anything, to stop if a
+package is no longer published with the proof of origin it used to have, and to let nothing run while it
+is installed. The two scanners in CI are built from source, which Go checks against its public
+checksums. `pnpm audit` says nothing about pnpm: check it by hand when it is raised.
+
 ## Decisions
 
 Write an [ADR](decisions/README.md) for a change to how the page is drawn or built, where it is

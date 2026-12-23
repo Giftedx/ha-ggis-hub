@@ -7,6 +7,7 @@ Scope: the reference pictures for `scripts/gate-visual.mjs`
 |---|---|
 | `room.webp` | The room, wide |
 | `phone.webp` | The room on a phone |
+| `winter.webp`, `spring.webp`, `autumn.webp` | The glen in the seasons. The others are in summer |
 | `behind-<game>.webp` | Arriving through each door |
 
 The gate takes the same pictures with the clock stopped, shrinks both to a grid of a few hundred

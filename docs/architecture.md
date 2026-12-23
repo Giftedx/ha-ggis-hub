@@ -60,8 +60,10 @@ migration, keep the old bytes in a test ([ADR-0007](decisions/0007-hub-settings-
 [ADR-0008](decisions/0008-hub-progress-save.md), [ADR-0011](decisions/0011-bothy-book.md)).
 Only `src/attic.ts` opens the storage.
 
-Two notes last only as long as the tab, in `sessionStorage`: `ggis_hub_last_door`, so he comes back
-in by the door he left through, and `ggis_hub_pace`, how fine a picture this machine kept up with.
+Three notes last only as long as the tab, in `sessionStorage`: `ggis_hub_last_door`, so he comes back
+in by the door he left through; `ggis_hub_room`, where the neeps and the stone were lying; and
+`ggis_hub_pace`, how fine a picture this machine kept up with. None is trusted: a neep that could not
+have been where the note says goes back where it started.
 
 The games keep their own saves on the same domain, so the browser would let the hub at them. It must
 not touch them. Wild Haggis Survivors has used `whs_save`, `whs_meta_save` and `whs_game_settings`.
@@ -82,8 +84,9 @@ not touch them. Wild Haggis Survivors has used `whs_save`, `whs_meta_save` and `
 | `?still` | Stop the clock, and get `window.bothy` to step it, go through doors and read the room |
 | `?still=opening` | The same, from the opening shot |
 | `?on=burns` | Dress the room for a day: `andrew`, `yule`, `hogmanay` or `burns` |
+| `?season=winter` | See the glen in `winter`, `spring`, `summer` or `autumn` |
 
-The gates and `scripts/shots.mjs` use `?still`. The page leaves a performance mark, `hubFirstFrame`,
+The gates and `scripts/shots.mjs` use `?still`, where it is summer unless another season is asked for. The page leaves a performance mark, `hubFirstFrame`,
 when the bothy is first drawn. There are no analytics and no error reports: nothing a visitor does is
 sent anywhere, and nobody finds out that it broke unless they say so.
 

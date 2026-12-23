@@ -542,6 +542,37 @@ await report('browser', set, {
     assert.deepEqual((await saved(page, 'ggis_hub_book')).deeds, {});
     assert.equal((await saved(page, 'ggis_hub_save')).visits, 1);
   },
+  async 'the room is as he left it when he comes home, until the book is emptied'() {
+    const page = await open(WIDE);
+    const lying = () => page.evaluate(() => window.bothy.room.loose.map((t) => [t.x, t.z]));
+    const tidy = await lying();
+    await page.evaluate(() => {
+      const [neep, , , , stone] = window.bothy.room.loose;
+      Object.assign(neep, { x: 1.5, z: 3 });
+      Object.assign(stone, { x: 3.2, z: 2.2 });
+    });
+    const left = await lying();
+    const home = async () => {
+      await page.goto(new URL('/wild/', page.url()).href).catch(() => undefined);
+      await page.goto(new URL('/?still&q=0&season=winter', page.url()).href);
+      await page.waitForFunction(() => window.bothy);
+    };
+    await home();
+    assert.notDeepEqual(left, tidy);
+    assert.deepEqual(await lying(), left);
+    // Somebody who has been before hears what is out of the window.
+    await home();
+    await home();
+    await home();
+    await home();
+    await page.getByText('Snow on the hills.').waitFor();
+    await page.keyboard.press('b');
+    await page.getByRole('button', { name: 'Start a clean book' }).click();
+    await page.evaluate(() => (window.bothy = null));
+    await page.getByRole('button', { name: /can’t be undone/ }).click();
+    await page.waitForFunction(() => window.bothy);
+    assert.deepEqual(await lying(), tidy);
+  },
   async 'a postcard is painted, kept, and the room is as it was'() {
     const page = await open({ viewport: { width: 320, height: 568 } });
     await page.evaluate(() => window.bothy.did('coo'));

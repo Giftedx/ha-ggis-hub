@@ -227,7 +227,7 @@ export class Moor implements Beyond {
         vertexShader:
           'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader:
-          'varying vec2 u; void main() { float w = mix(.1, .5, u.x); float a = (1. - smoothstep(w * .4, w, abs(u.y - .5))) * pow(max(1. - u.x, 0.), 1.6); gl_FragColor = vec4(3., 2.3, 1.2, a * .3); }',
+          'varying vec2 u; void main() { float w = mix(.1, .5, u.x); float a = (1. - smoothstep(0., w, abs(u.y - .5))) * pow(max(1. - u.x, 0.), 2.4); gl_FragColor = vec4(3., 2.1, 1., a * .2); }',
       })
     );
     beam.position.set(5.2, 0.85, 0);

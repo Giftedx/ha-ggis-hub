@@ -43,23 +43,16 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      # taiki-e/install-action does not provide gitleaks. Pull the pinned
-      # release straight onto PATH.
-      - name: Install gitleaks
-        run: |
-          GITLEAKS_VERSION=8.30.1
-          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin gitleaks
-          gitleaks version
-      - name: Install osv-scanner
-        uses: taiki-e/install-action@v2
-        with:
-          tool: osv-scanner
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.24'
+          go-version: '1.27'
           # Nothing to cache: haggis-eval uses only the standard library.
           cache: false
+      # Built from source, so that Go checks each against its public list of checksums.
+      - name: Install the scanners
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1
       - run: pnpm install --frozen-lockfile
       # For the gates that open the page.
       - run: pnpm exec playwright install --with-deps chromium firefox webkit

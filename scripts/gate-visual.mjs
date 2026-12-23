@@ -18,6 +18,9 @@ const WIDE = { width: 640, height: 400 };
 const SCENES = {
   room: { view: WIDE },
   phone: { view: { width: 300, height: 650 } },
+  winter: { view: WIDE, season: 'winter' },
+  spring: { view: WIDE, season: 'spring' },
+  autumn: { view: WIDE, season: 'autumn' },
   'behind-roll-n-haggis': { view: WIDE, door: 'roll-n-haggis' },
   'behind-wild-haggis-survivors': { view: WIDE, door: 'wild-haggis-survivors' },
   'behind-just-five-more-minutes': { view: WIDE, door: 'just-five-more-minutes' },
@@ -31,10 +34,10 @@ const grid = (picture, { width, height }) =>
     .raw()
     .toBuffer();
 
-const look = async ({ view, door }) => {
+const look = async ({ view, door, season = 'summer' }) => {
   const page = await set.open({
     at: 'https://elsewhere.example/', // Where the way through a door ends on a card, not in a game.
-    search: '?still&q=1',
+    search: `?still&q=1&season=${season}`,
     viewport: view,
   });
   await page.addStyleTag({ content: '#stage > :not(canvas) { display: none }' });

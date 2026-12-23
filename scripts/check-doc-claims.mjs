@@ -58,7 +58,7 @@ function collectGateListFailures(files, slicesConfig) {
   }
   const requiredSnippets = [
     { file: 'package.json', snippet: '"docs:claims": "node scripts/check-doc-claims.mjs"' },
-    { file: 'package.json', snippet: '"verify": "node scripts/run-pnpm-sequence.mjs docs:claims ' },
+    { file: 'package.json', snippet: '"verify": "pnpm docs:claims && ' },
     {
       file: 'tools/haggis-eval/README.md',
       snippet: `\`pre-merge\` (${formatPlainGateList(preMergeGates)})`,

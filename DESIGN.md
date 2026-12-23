@@ -114,6 +114,8 @@ enough to be gone into, and it must not be a picture on a card.
   the mantel and stays: a snow globe with the Chef in it, a clockwork wild haggis that goes round
   clockwise, a small beige computer with Mudwick on it. A bump against the hearth shakes the snow.
 - When all three are there, the coo gets a paper crown.
+- The room is as he left it: the neeps and the stone lie where they stopped. Somebody tidies up once the
+  tab is shut.
 - What he does is written in [the bothy book](#the-bothy-book).
 - Somebody who has been before is greeted. Somebody new is told that the doors
   are for going through, and how to roll him; and told again if nothing has moved after half a minute.
@@ -134,6 +136,19 @@ and has a button at the top of the page and the key B.
 - It makes a postcard: the room as it is that minute, "Frae the bothy", the day, and a stamp for each line
   written in. It is a picture they can send or keep. Nothing is sent unless they send it.
 - The room stands still while it is read.
+
+## Seasons
+
+The glen out of the window keeps the time of year, by the visitor's own calendar and as it is in
+Scotland (`LOOKS` in `src/bothy/outside.ts`). The sun, the sky and the light in the room do not change:
+it is always dawn. `?season=winter`, `spring`, `summer` or `autumn` shows one early.
+
+| Months | Out of the window |
+|---|---|
+| December to February | Snow down to the loch, and a little falling |
+| March to May | Gorse, larches in new green, snow left on the tops |
+| June to August | Heather. The share card and the still are of this one |
+| September to November | Bracken the colour of the coo, and the larches gone gold |
 
 ## Days
 

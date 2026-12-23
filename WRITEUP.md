@@ -7,10 +7,11 @@ game. This page is about what is underneath.
 
 ## A room with no files in it
 
-The browser downloads about 193 KB of script, 75 KB of fonts and 3 KB of styles, and three small
+The browser downloads about 201 KB of script, 75 KB of fonts and 4 KB of styles, and three small
 pictures for the signboards. There are no models and no textures. The stones are laid one by one by a function that knows not
 to stack joints. The tartan, the plates, the signs over the doors, the word stitched on the haggis
-and the game on the bedroom computer are all drawn by code as the page opens. So are the sounds.
+and the game on the bedroom computer are all drawn by code as the page opens. So are the sounds. That is
+why the glen can have four seasons: each is a dozen colours and a height for the snow.
 
 Most of that script is three.js, although the build leaves out what is never used here: headsets,
 reflections, the shaders of a dozen materials. The room, three other worlds, the physics and the page

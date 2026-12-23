@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { OCCASIONS, greeting, occasionOn, yearOf } from './almanac.ts';
+import { OCCASIONS, SEASONS, greeting, occasionOn, seasonOn, yearOf } from './almanac.ts';
 
 test('each occasion has its days, and most days have none', () => {
   for (const [month, day, is] of [
@@ -35,12 +35,25 @@ test('the days either side of the bells are the same year’s', () => {
 });
 
 test('a first visit is not greeted, whatever day it is', () => {
-  for (const o of [null, ...OCCASIONS]) assert.equal(greeting(1, o), null);
+  for (const o of [null, ...OCCASIONS]) assert.equal(greeting(1, o, 'spring'), null);
 });
 
 test('somebody who comes back is greeted, and not with the same words twice running', () => {
-  for (let n = 2; n < 12; n++) assert.notEqual(greeting(n, null), greeting(n + 1, null));
-  const said = OCCASIONS.map((o) => greeting(5, o));
+  for (const s of SEASONS)
+    for (let n = 2; n < 14; n++)
+      assert.notEqual(greeting(n, null, s), greeting(n + 1, null, s), `${s} ${n}`);
+  const said = OCCASIONS.map((o) => greeting(5, o, 'spring'));
   assert.equal(new Set(said).size, OCCASIONS.length);
   assert.ok(said.every((s) => s !== null && s.length > 0 && s.length < 80));
+});
+
+test('every month has its season, and winter runs over the bells', () => {
+  const year = Array.from({ length: 12 }, (_, i) => seasonOn(i + 1)[0]);
+  assert.equal(year.join(''), 'ww' + 'sss' + 'sss' + 'aaa' + 'w');
+  assert.deepEqual([3, 6].map(seasonOn), ['spring', 'summer']);
+});
+
+test('what is out of the window is mentioned, each season in its own words', () => {
+  const said = SEASONS.map((s) => greeting(6, null, s));
+  assert.equal(new Set(said).size, SEASONS.length);
 });

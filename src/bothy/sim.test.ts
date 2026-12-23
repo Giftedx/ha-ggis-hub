@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { BOUNDS, DOORS, HOUSE, SOLIDS } from './plan.ts';
+import { BOUNDS, DOORS, HEARTH, HOUSE, SOLIDS } from './plan.ts';
 import { HAGGIS, Room, push, type Loose } from './sim.ts';
 
 const still = { x: 0, z: 0, hop: false };
@@ -252,4 +252,47 @@ test('loose things knock when they meet hard, and not when they barely touch', (
   };
   assert.equal(met(2), true);
   assert.equal(met(0.3), false);
+});
+
+test('a room is put back the way it was left', () => {
+  const was = new Room();
+  const [neep, , cooked, , stone] = was.loose as [Loose, Loose, Loose, Loose, Loose];
+  Object.assign(neep, { x: 1.25, z: 2.75, q: [0.6, 0, 0, 0.8] });
+  Object.assign(cooked, { x: 0, z: HEARTH.front - 1, away: 3 });
+  Object.assign(stone, { x: HOUSE.x, z: HOUSE.z });
+  const is = new Room();
+  is.putBack(was.lying);
+  const spots = is.loose.map((t) => [t.x, t.z]);
+  assert.deepEqual(spots[0], [1.25, 2.75]);
+  assert.deepEqual(is.loose[0]!.q, [0.6, 0, 0, 0.8]);
+  assert.deepEqual(spots[2], [cooked.homeX, cooked.homeZ], 'there is always another neep');
+  assert.deepEqual(spots[4], [HOUSE.x, HOUSE.z]);
+  assert.equal(is.lying, was.lying);
+  go(is, 0, 0, 1);
+  assert.deepEqual(is.happenings, [], 'and none of it counts as having been done again');
+});
+
+test('a room is not put back wrong', () => {
+  const tidy = new Room().lying;
+  const upTo = (spot: string): string => {
+    const r = new Room();
+    r.putBack([spot, ...tidy.split(' ').slice(1)].join(' '));
+    return r.lying;
+  };
+  for (const spot of [
+    '99,0,0,0,0,1', // Out on the hill.
+    '0,-3.6,0,0,0,1', // In the fire.
+    'NaN,1,0,0,0,1',
+    '1,Infinity,0,0,0,1',
+    '1,1,0,0,0,0', // Turned no way at all.
+    '1,1,0,0,1',
+    '1',
+    '',
+  ])
+    assert.equal(upTo(spot), tidy, spot);
+  const r = new Room();
+  for (const nonsense of ['', 'neeps', '1,1,0,0,0,1']) r.putBack(nonsense);
+  assert.equal(r.lying, tidy);
+  // Fair enough on the hearthstone, though, as long as it is not cooking.
+  assert.ok(upTo(`0,${HEARTH.front - 0.2},0,0,0,1`).startsWith('0.000,-3.180'));
 });

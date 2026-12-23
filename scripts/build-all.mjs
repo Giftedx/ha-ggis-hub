@@ -10,7 +10,6 @@ import { cp, readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { GAME_MOUNTS, locate, variableFor } from './game-mounts.mjs';
-import { spawnPnpmSync } from './pinned-pnpm.mjs';
 
 /** Only the hub's copies of these count, and they have to be at the top of dist/. */
 const NOT_COPIED = ['_headers', '_redirects'];
@@ -50,10 +49,10 @@ async function main() {
   if (missing.length > 0) throw new Error(`nothing was built.\n  ${missing.join('\n  ')}`);
 
   const here = { cwd: hubRoot, stdio: 'inherit' };
-  must('the hub build', spawnPnpmSync(['run', 'build'], here));
+  const windows = process.platform === 'win32'; // Where these are .cmd files, which need a shell.
+  must('the hub build', spawnSync('pnpm', ['run', 'build'], { ...here, shell: windows }));
   for (const mount of GAME_MOUNTS) {
     const { app } = locate(mount, hubRoot);
-    const windows = process.platform === 'win32'; // Where npm is a .cmd, which needs a shell.
     must(
       `the ${mount.id} build`,
       spawnSync('npm', ['run', mount.buildScript], { cwd: app, stdio: 'inherit', shell: windows })

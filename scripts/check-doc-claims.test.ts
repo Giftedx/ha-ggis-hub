@@ -26,7 +26,7 @@ const SLICES = { schema: 1, slices: { 'pre-merge': { gates: GATES } } };
 
 const GOOD: Files = {
   'package.json':
-    '"docs:claims": "node scripts/check-doc-claims.mjs", "verify": "node scripts/run-pnpm-sequence.mjs docs:claims typecheck"',
+    '"docs:claims": "node scripts/check-doc-claims.mjs", "verify": "pnpm docs:claims && pnpm typecheck"',
   'tools/haggis-eval/README.md': `\`pre-merge\` (${formatPlainGateList(GATES)})`,
   'docs/testing.md': `# Testing\n\nThe pre-merge slice runs ${formatBacktickGateList(GATES)}.`,
 };

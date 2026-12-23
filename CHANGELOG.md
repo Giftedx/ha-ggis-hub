@@ -4,8 +4,19 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ## [Unreleased]
 
+### Security
+
+- pnpm is 10.34.10 and pinned by hash. The old one, 10.12.1, had 26 published holes, some of them
+  letting a package write files outside the project, and `pnpm audit` does not look at pnpm.
+- New releases are not installed for two days, nor any that has lost its proof of origin, and no package
+  may run anything while it is installed.
+- CI builds gitleaks and osv-scanner from source, checked against Go's public checksums. One was a
+  download that nothing checked, and the other came through an action that is no longer needed.
+
 ### Fixed
 
+- The bedroom wall faded to white near the floor, where it was meant to have a skirting board. It has one.
+- The headlights on the moor had a hard edge.
 - **A script or style from the last deploy is now a 404.** The hub's own page was sent in its place,
   with a 200 and leave to keep it for a year, which could break the site for somebody who came in the
   middle of a deploy until they emptied their browser. An address with no door still gets the bothy.
@@ -33,6 +44,7 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 - All build and test tools are up to date: 29 known holes in them, two of them critical, are now none.
   None was in what visitors download.
+- `scripts/pinned-pnpm.mjs` and `run-pnpm-sequence.mjs` are gone. pnpm finds the right version of itself.
 - `src/main.ts` is split: what answers a happening is in `src/answers.ts`, and what is kept in the
   browser is in `src/attic.ts`.
 - **The hub is now a real 3D bothy.** The painting and the sprite are gone. You roll the haggis about
@@ -68,6 +80,10 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Added
 
+- **The glen has seasons.** Snow in winter, gorse in spring, heather in summer, bracken and gold larches in
+  autumn, by the visitor's calendar, and a line about it for somebody coming back.
+- **The room is as you left it** when you come home from a game: the neeps and the stone are where they
+  stopped.
 - **A postcard.** The book will paint one of the room as it is, with the day and a stamp for each thing
   you have done, to send or to keep. It is made in your browser.
 - **There is a roof on the bothy.** Thatch along the edge, stars over it, and herbs, onions and copper

@@ -6,14 +6,11 @@ const PACKAGE_JSON_PATH = resolve(__dirname, '..', 'package.json');
 describe('package manager script hygiene', () => {
   const manifest = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf8')) as {
     scripts?: Record<string, string>;
+    packageManager?: string;
   };
 
-  it('does not call bare nested pnpm run commands from package scripts', () => {
-    const offenders = Object.entries(manifest.scripts ?? {})
-      .filter(([, script]) => /\bpnpm\s+run\b/.test(script))
-      .map(([name]) => name);
-
-    expect(offenders).toEqual([]);
+  it('names one pnpm, down to its hash', () => {
+    expect(manifest.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/);
   });
 
   it('has every script it names', () => {

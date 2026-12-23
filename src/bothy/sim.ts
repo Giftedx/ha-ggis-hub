@@ -125,6 +125,29 @@ export class Room {
     ];
   }
 
+  /** Where everything is lying, for a room that has to be put back the way it was. */
+  get lying(): string {
+    return this.loose
+      .map((t) => (t.away > 0 ? [t.homeX, t.homeZ, 0, 0, 0, 1] : [t.x, t.z, ...t.q]))
+      .map((spot) => spot.map((n) => n.toFixed(3)).join())
+      .join(' ');
+  }
+
+  /** Puts everything back where it was lying. Anything that could not have been there goes home. */
+  putBack(lying: string): void {
+    const spots = lying.split(' ').map((spot) => spot.split(',').map(Number));
+    if (spots.length !== this.loose.length) return;
+    this.loose.forEach((t, i) => {
+      const [x, z, ...q] = spots[i] as [number, number, ...number[]];
+      if (q.length !== 4 || !(Math.abs(Math.hypot(...q) - 1) < 0.1)) return;
+      const grate = Math.abs(x) < HEARTH.mouth && Math.abs(z - HEARTH.front) < 0.4;
+      // Comes out false for anything that is not a number as well.
+      const inside = BOUNDS.every((w) => (x - w.ax) * w.nx + (z - w.az) * w.nz > t.r / 2);
+      if (inside || grate) Object.assign(t, { x, z, q });
+    });
+    this.things(0); // Nothing may be left halfway into a wall.
+  }
+
   get speed(): number {
     return Math.hypot(this.vx, this.vz);
   }

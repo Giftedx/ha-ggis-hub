@@ -15,7 +15,15 @@ import { answer } from './answers.ts';
 import { dayOf, full, keepDay, unread, write, type Indoors } from './app/book.ts';
 import { recordDoorEntry, recordVisit } from './app/progress.ts';
 import { Pacer, readPace, writePace, type Pace } from './app/pace.ts';
-import { OCCASIONS, greeting, occasionOn, yearOf, type Occasion } from './app/almanac.ts';
+import {
+  OCCASIONS,
+  SEASONS,
+  greeting,
+  occasionOn,
+  seasonOn,
+  yearOf,
+  type Occasion,
+} from './app/almanac.ts';
 import { book, note, progress, settings } from './attic.ts';
 import { DEEDS, light as lightBook, openBook, reading, shutBook } from './book.ts';
 import { Hands, firstPad } from './hands.ts';
@@ -67,6 +75,7 @@ let quiet = (): void => undefined;
 progress.save(recordVisit(progress.load()));
 const pocket = note('ggis_hub_last_door'),
   pace = note('ggis_hub_pace'),
+  left = note('ggis_hub_room'),
   lastDoor = pocket.read();
 pocket.write(null);
 
@@ -80,6 +89,11 @@ const occasion = ((): Occasion | null => {
 
 if (occasion && !query.has('on')) book.save(keepDay(book.load(), occasion, yearOf(new Date())));
 lightBook();
+
+/** The glen keeps the seasons. `?season=winter` tries one out, and a page held still is in summer. */
+const season =
+  SEASONS.find((s) => s === query.get('season')) ??
+  (query.has('still') ? 'summer' : seasonOn(new Date().getMonth() + 1));
 
 /** An address on the hub that leads nowhere: the server sends all of those here. */
 const lost = onHub && !['/', '/index.html'].includes(location.pathname);
@@ -168,7 +182,7 @@ async function start(): Promise<void> {
   await breath();
   const built = await buildRoom(Math.min(8, gl.capabilities.getMaxAnisotropy()), breath);
   await breath();
-  scene.add(built.group, buildOutside());
+  scene.add(built.group, buildOutside(season));
   const beams = buildBeams();
   scene.add(beams);
   const fire = new Fire(quality > 1);
@@ -212,6 +226,7 @@ async function start(): Promise<void> {
     haggis = new Haggis(),
     twin = new Haggis();
   scene.add(haggis.root);
+  let emptied = false;
   const props = room.loose.map((t) => {
     const g = t.kind === 'neep' ? neep(t.homeX * 100) : stone();
     g.children.forEach((c) => {
@@ -236,6 +251,11 @@ async function start(): Promise<void> {
     room.yaw = d.yaw;
     room.roll = -4.2;
   };
+  // The neeps are where they were left, until the tab is shut. Then somebody tidies up.
+  room.putBack(left.read() ?? '');
+  addEventListener('pagehide', () => {
+    left.write(emptied ? null : room.lying);
+  });
   comeBack(lastDoor);
   const back = doorOf(lastDoor);
   if (back) {
@@ -323,6 +343,7 @@ async function start(): Promise<void> {
     sound.page();
     openBook(() => {
       // As it was before anybody came.
+      emptied = true;
       location.reload();
     }, picture);
   };
@@ -830,7 +851,7 @@ async function start(): Promise<void> {
         ? 'There’s no door by that name. There are these, though.'
         : lastDoor
           ? null
-          : greeting(progress.load().visits, occasion);
+          : greeting(progress.load().visits, occasion, season);
       const how = touchy
         ? 'Roll him through a door to play. Drag to steer him, tap him to hop.'
         : 'Roll him through a door to play. Arrow keys or WASD, and Space to hop.';

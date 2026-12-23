@@ -11,9 +11,11 @@ import {
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
+  Points,
   ShaderMaterial,
   Vector3,
 } from 'three';
+import type { Season } from '../app/almanac.ts';
 import {
   at,
   Mesher,
@@ -33,7 +35,74 @@ export const SUN = new Vector3(-7, 13, -185);
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 export const time = { value: 0 };
 
-export function buildOutside(): Group {
+/** What grows out there, and how much of it is under snow. Colours are as paint. */
+interface Look {
+  /** The braes: one patch, another, and where the bushes are. */
+  readonly brae: readonly [number, number, number];
+  readonly hill: number;
+  /** The bushes: most of them, and the rest. Then the grass. */
+  readonly bush: readonly [number, number];
+  readonly grass: number;
+  /** How much of a clump is in bush. */
+  readonly thick: number;
+  /** How high the tufts stand. */
+  readonly tall: number;
+  readonly pine: readonly [number, number];
+  readonly larch: readonly [number, number];
+  /** The height that snow lies down to. */
+  readonly snow: number;
+}
+const LOOKS: Readonly<Record<Season, Look>> = {
+  winter: {
+    brae: [0x5a4a34, 0x6c5a3a, 0x5a4048],
+    hill: 0x5a4a40,
+    bush: [0x5c3a42, 0x74505a],
+    grass: 0x94804e,
+    thick: 0.6,
+    tall: 0.8,
+    pine: [0x1f302c, 0x8a6a3a],
+    larch: [0x3c2a26, 0x7a5038],
+    snow: -9,
+  },
+  // Gorse, which is out before anything else.
+  spring: {
+    brae: [0x4c662a, 0x6c7a30, 0x6a6a2a],
+    hill: 0x5c6a3c,
+    bush: [0xe8b41e, 0xf6d24a],
+    grass: 0x74903a,
+    thick: 0.62,
+    tall: 0.95,
+    pine: [0x20302a, 0x8a6a3a],
+    larch: [0x3a5226, 0xa8a048],
+    snow: 9,
+  },
+  summer: {
+    brae: [0x50552a, 0x7a6a30, 0x7a4b6e],
+    hill: 0x67603c,
+    bush: [0x9b4a97, 0xc879ae],
+    grass: 0x77763a,
+    thick: 0.86,
+    tall: 1,
+    pine: [0x20302a, 0x8a6a3a],
+    larch: [0x20302a, 0x8a6a3a],
+    snow: 99,
+  },
+  // Bracken, which goes the colour of the coo.
+  autumn: {
+    brae: [0x6a5426, 0x8a6428, 0x8a4422],
+    hill: 0x7c5630,
+    bush: [0xa84a1a, 0xd07a26],
+    grass: 0xa08838,
+    thick: 0.84,
+    tall: 1.05,
+    pine: [0x20302a, 0x8a6a3a],
+    larch: [0x8a4a12, 0xf0a030],
+    snow: 99,
+  },
+};
+
+export function buildOutside(season: Season): Group {
+  const look = LOOKS[season];
   const g = new Group();
   const sky = new Mesh(
     new PlaneGeometry(620, 260),
@@ -80,6 +149,16 @@ export function buildOutside(): Group {
     const toSun = Math.exp(-Math.hypot(p.x - SUN.x, (p.y - 8) * 1.4) / 46);
     return new Color(0.2, 0.095, 0.25).lerp(new Color(0.95, 0.34, 0.11), clamp(toSun * 0.85));
   };
+  /** Snow, blue where the sun is not. `lies` is how much of it a slope holds. */
+  const snowed = (c: Color, p: Vector3, up: number, lit: number, steep: number): Color => {
+    const down = look.snow + 5 * fbm(p.x * 0.12, p.z * 0.12, 6);
+    const lies = smooth(down, down + 1.6, p.y) * smooth(steep, steep + 0.18, up);
+    if (lies === 0) return c;
+    return c.lerp(
+      new Color(0.22, 0.16, 0.42).lerp(new Color(1.25, 0.6, 0.38), clamp(lit * 0.95)),
+      lies * 0.94
+    );
+  };
   const ridge = (x: number, z: number): number => 1 - Math.abs(fbm(x, z, 0, 5) * 2 - 1);
   const peak = (x: number, z: number, px: number, pz: number, w: number, tall: number): number => {
     const d = Math.hypot((x - px) / w, (z - pz) / (w * 0.85));
@@ -104,10 +183,11 @@ export function buildOutside(): Group {
     const scree = noise(p.x * 0.3, p.y * 0.5, p.z * 0.3);
     const rock = paint(0x4b3560)
       .lerp(paint(0x6c4b63), scree)
-      .lerp(paint(0x67603c), smooth(0.55, 0.9, up) * smooth(16, 3, p.y));
+      .lerp(paint(look.hill), smooth(0.55, 0.9, up) * smooth(16, 3, p.y));
     rock
       .multiplyScalar(0.5)
       .add(new Color(0.95, 0.3, 0.2).multiplyScalar(lit * (0.45 + 0.4 * scree)));
+    snowed(rock, p, up + scree * 0.3, lit, 0.62);
     return rock.lerp(haze(p), clamp(smooth(50, 200, -p.z) * 0.66 + smooth(5, -3, p.y) * 0.22));
   });
   /* ---------- the near braes ---------- */
@@ -129,14 +209,12 @@ export function buildOutside(): Group {
     const L = SUN.clone().sub(p).normalize(),
       lit = clamp(n.dot(L) * 1.1 + 0.16);
     const k = fbm(p.x * 0.35, p.z * 0.35, 2);
-    const c = paint(0x50552a)
-      .lerp(paint(0x7a6a30), smooth(0.4, 0.6, k))
-      .lerp(paint(0x7a4b6e), smooth(0.55, 0.68, k));
+    const c = paint(look.brae[0])
+      .lerp(paint(look.brae[1]), smooth(0.4, 0.6, k))
+      .lerp(paint(look.brae[2]), smooth(0.55, 0.68, k));
     if (n.y < 0.72) c.lerp(paint(0x6a5a60), 0.7);
-    return c
-      .multiplyScalar(0.55)
-      .add(new Color(1.0, 0.52, 0.24).multiplyScalar(lit * 0.42))
-      .lerp(haze(p), smooth(10, 62, -p.z) * 0.5);
+    c.multiplyScalar(0.55).add(new Color(1.0, 0.52, 0.24).multiplyScalar(lit * 0.42));
+    return snowed(c, p, n.y + (k - 0.5) * 0.5, lit, 0.62).lerp(haze(p), smooth(10, 62, -p.z) * 0.5);
   };
   grid(land, -34, 34, -52, -4.6, 70, 46, near, braeColour);
 
@@ -147,11 +225,9 @@ export function buildOutside(): Group {
       x = (r() - 0.5) * lerp(13, 52, (-z - 5) / 30),
       y = near(x, z);
     const clump = fbm(x * 0.35, z * 0.35, 2),
-      purple = clump > 0.5 ? r() < 0.86 : r() < 0.12;
-    const s = lerp(0.16, 0.42, r()) * (purple ? 1 : 0.85);
-    const base = purple
-      ? vary(paint(r() < 0.7 ? 0x9b4a97 : 0xc879ae), r, 0.3)
-      : vary(paint(0x77763a), r, 0.3);
+      bush = clump > 0.5 ? r() < look.thick : r() < 0.12;
+    const s = lerp(0.16, 0.42, r()) * (bush ? 1 : 0.85) * look.tall;
+    const base = vary(paint(bush ? look.bush[r() < 0.7 ? 0 : 1] : look.grass), r, 0.3);
     const back = new Color(1.3, 0.62, 0.32),
       hz = haze(V(x, y, z)),
       hk = smooth(10, 62, -z) * 0.5;
@@ -182,7 +258,9 @@ export function buildOutside(): Group {
     [-7.4, -18, 3.7],
     [-5.3, -26, 2.1],
   ] as const) {
-    pine(tufts, x, near(x, z) - 0.2, z, s, r, haze(V(x, 3, z)));
+    // Every third one is a larch, which is the only one to notice what month it is.
+    const [dark, rim] = Math.round(s * 10) % 3 ? look.pine : look.larch;
+    pine(tufts, x, near(x, z) - 0.2, z, s, r, haze(V(x, 3, z)), dark, rim, season === 'winter');
   }
   for (let i = 0; i < 46; i++) {
     // boulders
@@ -246,7 +324,37 @@ export function buildOutside(): Group {
     g.add(mist);
   }
   g.add(geese());
+  if (season === 'winter') g.add(snowfall());
   return g;
+}
+
+/** Not much of a fall. It is on its way over the hill. */
+function snowfall(): Points {
+  const r = rng(12),
+    at: number[] = [];
+  for (let i = 0; i < 700; i++) at.push(r(), r(), r() ** 1.6);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(at, 3));
+  const m = new Points(
+    g,
+    new ShaderMaterial({
+      uniforms: { t: time },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `uniform float t; varying float a;
+        void main() {
+          float far = mix(6., 42., position.z), fall = fract(position.y - t * mix(.075, .02, position.z));
+          vec3 p = vec3((position.x - .5) * far * 1.7 + sin(t * .7 + position.x * 60.) * .35, fall * far * .8 - 1., -far);
+          vec4 v = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v;
+          gl_PointSize = clamp(projectionMatrix[1][1] * 26. / -v.z, 1.5, 9.);
+          a = smoothstep(0., .1, fall) * smoothstep(1., .9, fall) * mix(.95, .5, position.z);
+        }`,
+      fragmentShader: `varying float a; void main() {
+        gl_FragColor = vec4(1.25, .85, .8, a * smoothstep(.5, .15, length(gl_PointCoord - .5))); }`,
+    })
+  );
+  m.frustumCulled = false;
+  return m;
 }
 
 /** A skein of geese, going over about once a minute. */
@@ -339,11 +447,15 @@ function pine(
   z: number,
   s: number,
   r: () => number,
-  hz: Color
+  hz: Color,
+  needles: number,
+  edge: number,
+  snowy: boolean
 ): void {
   const n = 8;
-  const dark = paint(0x20302a).lerp(hz, 0.16),
-    rim = paint(0x8a6a3a).lerp(hz, 0.25);
+  const dark = paint(needles).lerp(hz, 0.16),
+    rim = paint(edge).lerp(hz, 0.25),
+    white = new Color(0.62, 0.36, 0.5).lerp(hz, 0.15);
   out.add(new ConeGeometry(s * 0.03, s * 0.4, 5), at(x, y + s * 0.15, z), paint(0x3a2620));
   for (let i = 0; i < n; i++) {
     const t = i / n,
@@ -355,8 +467,12 @@ function pine(
         const j = 0.68 + r() * 0.6;
         p.setXYZ(k, p.getX(k) * j, p.getY(k) - r() * s * 0.03, p.getZ(k) * j);
       }
-    out.add(c, at(x, y + s * (0.18 + t * 0.8), z, r() * 6), (_, nn) =>
-      dark.clone().lerp(rim, clamp((x > 0 ? -nn.x : nn.x) * 0.9 + 0.05) * 0.8)
-    );
+    const low = y + s * (0.18 + t * 0.8) - s * 0.09;
+    out.add(c, at(x, y + s * (0.18 + t * 0.8), z, r() * 6), (p, nn) => {
+      const side = clamp((x > 0 ? -nn.x : nn.x) * 0.9 + 0.05);
+      const green = dark.clone().lerp(rim, side * 0.8);
+      // It lies on the ends of the branches, and they show dark under the next lot up.
+      return snowy ? green.lerp(white, smooth(s * 0.16, 0, p.y - low) * 0.85) : green;
+    });
   }
 }

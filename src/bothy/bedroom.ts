@@ -1,6 +1,7 @@
 // The far side of the Five More Minutes door: a bedroom one evening in October 2004, dinner nearly ready,
 // and a computer that has been left on.
 import {
+  type BufferGeometry,
   BackSide,
   CanvasTexture,
   Color,
@@ -34,6 +35,7 @@ import {
   rng,
   vary,
   type Block,
+  smooth,
 } from './kit.ts';
 import { time } from './outside.ts';
 
@@ -103,10 +105,16 @@ export class Bedroom implements Beyond {
           room.quad(p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), colour);
         }
     };
-    const paper = (along: number, y: number): Color => {
-      if (y < 0.13) return paint(0xe6dcc4); // skirting
-      return paint(0xd8b8a4).multiplyScalar(0.86 + 0.16 * noise(along * 5, y * 5));
-    };
+    // Darker towards the floor, where the lamp does not reach.
+    const paper = (along: number, y: number): Color =>
+      paint(0xd8b8a4).multiplyScalar(
+        (0.86 + 0.16 * noise(along * 5, y * 5)) * (0.72 + 0.28 * smooth(0, 0.9, y))
+      );
+    const skirting = paint(0xd9cdb2),
+      board = (long: number): BufferGeometry => chunk(long, 0.13, 0.03, 0.01, 0);
+    things.add(board(RIGHT - LEFT), at((LEFT + RIGHT) / 2, 0.065, BACK + 0.015), skirting);
+    for (const x of [LEFT + 0.015, RIGHT - 0.015])
+      things.add(board(-BACK), at(x, 0.065, BACK / 2, Math.PI / 2), skirting);
     const WIN = { z0: -3.7, z1: -2.2, y0: 1.05, y1: 2.2 };
     sheet(
       V(LEFT, 0, BACK),
