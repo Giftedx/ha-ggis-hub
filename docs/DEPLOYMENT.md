@@ -39,6 +39,14 @@ That builds the hub and each game, copies the games into `dist/`, writes `dist/_
 if a door would open on nothing or a game was built for another address. The list it works from is
 `scripts/game-mounts.mjs`. Each game has to be on a commit you want live.
 
+Roll 'n' Haggis has a script of its own, `build-sim.sh`, that reads `target/` in its checkout. If your cargo
+config sets another `target-dir`, cargo writes there instead, and the script stops or copies an old build.
+Name the folder for that run. The path starts at the top of the game's checkout:
+
+```bash
+CARGO_TARGET_DIR=target pnpm run build:all
+```
+
 The two wild haggis games go live together. The new one sends the runs people shared (`/wild/?run=…`), and
 anybody whose browser has no WebGL, to `/wild-survivors/`. It also has to have its own `/wild/sw.js`: the
 older game left a worker at that address which would go on opening the older game for ever.

@@ -11,6 +11,8 @@ import { dirname, join, relative, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 const ROOT = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
+/** A file's path inside three. On Windows Vite's names for files have / in them, and ROOT does not. */
+const inThree = (id: string): string => relative(ROOT, id).split(sep).join('/');
 
 /** What the renderer asks of a headset, answered by there not being one. */
 const NO_HEADSET = `
@@ -139,12 +141,13 @@ export function leanThree(): Plugin {
       resolve: { alias: [{ find: /^three$/, replacement: join(ROOT, 'src/Three.js') }] },
     }),
     load(id) {
-      const file = relative(ROOT, id).split(sep).join('/');
+      const file = inThree(id);
       left.delete(file);
       return INSTEAD.get(file);
     },
     transform(code, id) {
-      return id.startsWith(ROOT) && id.endsWith('.glsl.js') ? squeeze(code) : undefined;
+      const file = inThree(id);
+      return file.startsWith('src/') && file.endsWith('.glsl.js') ? squeeze(code) : undefined;
     },
     buildEnd(error) {
       if (!error && left.size > 0)
