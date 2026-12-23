@@ -2,10 +2,6 @@
 
 The site is static files on Cloudflare Pages. There is no server and no database.
 
-**The 3D bothy is not live yet.** It and all its games are ready. What is live is the first hub, with
-Wild Haggis Survivors at `/wild/` and the older Just Five More Minutes. Delete this paragraph when that
-changes.
-
 | Address | What |
 |---|---|
 | `https://ha.ggis.xyz/` | The hub |
