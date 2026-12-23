@@ -1,9 +1,33 @@
+import { copyFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { leanThree } from './scripts/lean-three.ts';
+import { frontPage } from './src/app/front.ts';
+import { DOORS } from './src/bothy/plan.ts';
 
 export default defineConfig({
+  plugins: [
+    leanThree(),
+    {
+      name: 'front-page',
+      transformIndexHtml: { order: 'pre', handler: (html) => frontPage(html, DOORS) },
+    },
+    {
+      // An address with nothing behind it gets the bothy too, and is told so. Pages sends this page
+      // with a 404, so that nothing keeps it for a year in the place of a script that has gone.
+      name: 'nae-such-place',
+      writeBundle: ({ dir }) => {
+        copyFileSync(join(dir!, 'index.html'), join(dir!, '404.html'));
+      },
+    },
+  ],
   build: {
     sourcemap: false,
-    target: 'es2022'
+    // Every picture is a file of its own, so that it can be kept, and weighed.
+    assetsInlineLimit: 0,
+    target: 'es2022',
+    // three.js is most of the bundle and there is nothing on the page without it.
+    chunkSizeWarningLimit: 900,
   },
   test: {
     environment: 'node',
@@ -17,12 +41,43 @@ export default defineConfig({
       exclude: [
         'src/**/*.test.ts',
         'src/**/*.d.ts',
-        // Browser-only entry point: imports DOM + WASM at module level,
-        // cannot be exercised in a node vitest env.
+        // Everything below draws, plays or listens: it needs a canvas, WebGL or
+        // WebAudio, so a node test can only pretend to run it. The browser smokes,
+        // the visual gate and the soak run it for real. Rules that decide
+        // anything (plan, sim, saves, registry) are not on this list. See ADR-0010.
+        'src/answers.ts',
+        'src/attic.ts',
+        'src/book.ts',
+        'src/hands.ts',
         'src/main.ts',
-        // Auto-generated wasm bindings + thin loader shim (no authored logic).
-        'src/generated/**',
-        'src/wasm/generated-loader.ts',
+        'src/page.ts',
+        'src/postcard.ts',
+        'src/tunes.ts',
+        ...[
+          'audio',
+          'bedroom',
+          'beyond',
+          'coo',
+          'doors',
+          'festive',
+          'fire',
+          'haggis',
+          'keepsakes',
+          'kit',
+          'ledger',
+          'light',
+          'moor',
+          'outside',
+          'post',
+          'props',
+          'roof',
+          'room',
+          'shot',
+          'stir',
+          'summit',
+          'tattie',
+          'wireless',
+        ].map((name) => `src/bothy/${name}.ts`),
       ],
       thresholds: {
         lines: 100,
@@ -31,6 +86,6 @@ export default defineConfig({
         branches: 100,
       },
       reporter: ['text', 'json'],
-    }
-  }
+    },
+  },
 });

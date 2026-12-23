@@ -1,43 +1,39 @@
-# Agent Instructions for ha.ggis Hub
+# Agent instructions for ha.ggis Hub
 
-This file is the fast path for autonomous agents entering the repository. It summarizes the canonical docs; it does not replace them.
+The short way in. It points at the documents; it does not replace them.
 
-## Required reading before edits
+## Read first
 
-1. `README.md`
-2. `docs/README.md`
-3. `docs/foundation/11-quality-manifesto.md` (covers engineering principles and autopilot rules)
-4. `docs/foundation/00-project-charter.md` (covers product vision)
-5. `docs/foundation/05-stack-decision-record.md`
-6. `docs/foundation/07-quality-gates.md` (covers technical bar and release definition)
-7. `docs/foundation/12-craft-commitments.md` (covers dependency policy)
-8. Any ADR related to the files you will touch ([ADR index](docs/decisions/README.md))
+1. [`README.md`](README.md): what it is, a map of the code, how to run and check it
+2. [`docs/project.md`](docs/project.md): the rules, and what a new dependency has to answer
+3. [`docs/architecture.md`](docs/architecture.md): how the parts fit, saves, doors, debugging
+4. For how it looks or sounds, [`DESIGN.md`](DESIGN.md). For checks, [`docs/testing.md`](docs/testing.md).
+   For a deploy, [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 
-## Current phase
+The [decisions](docs/decisions/README.md) say why. The older ones describe code that is gone, so do
+not build from them. What changed and when is in [`CHANGELOG.md`](CHANGELOG.md).
 
-End-to-end functional and deployed at `https://ha.ggis.xyz/`. Rust workspace (`hub-core`, `hub-wasm`, `hub-hardlang`), WASM boundary, TypeScript/Vite host, Canvas2D bothy renderer with painted WebP backdrop and procedural fallback, Wee Chieftain haggis mascot, opt-in hub music (two MP3 tracks, `preload=none`), self-hosted Old Standard TT serif font. Hub-owned persistence on a shared versioned-envelope codec (`src/app/versioned-record.ts`): `ggis_hub_settings` (ADR-0007, schema 2 adds the chap-sound preference) and the `ggis_hub_save` progress record (ADR-0008 — visits, chap rotation, door entries; host-side only, sim untouched). Hand-rolled WebAudio chap-knock SFX, gesture-bound and default-on with a persisted opt-out (ADR-0009). Browser smokes on chromium (8, incl. a11y) + firefox + webkit (7 core each). Full gate matrix via `tools/haggis-eval`: rust, rust-cov (llvm-cov 100% lines/fns), docs (report/doc claim drift), ts, coverage (vitest v8 100% all metrics), security, perf, browser, multi-browser, determinism, visual, a11y, soak, supply-chain (cargo deny + machete + gitleaks + osv-scanner), differential rng, differential hash. 100% TS and Rust line/function coverage enforced. Prettier formatting and docs-claim gates in `pnpm verify`. FNV-signed tamper-evident JSON reports (keyless FNV-1a, not cryptographic signatures), two-tier CI in `.github/workflows/ci.yml`, deploy headers + manifest + OG card in `public/`. The plan slice history is in [`docs/plans/2026-05-22-implementation-sequence.md`](docs/plans/2026-05-22-implementation-sequence.md); the running ledger of changes is in [`CHANGELOG.md`](CHANGELOG.md).
+## Easy to get wrong
 
-## Prime rule
+- `src/games/registry.ts` decides which doors are open. The floor plan, the links and the drawing
+  follow it.
+- `src/bothy/sim.ts`, `plan.ts`, `view.ts`, `steer.ts`, `dog.ts` and `bursts.ts` hold the rules,
+  are fully unit-tested, and must not import three.js or read a clock.
+- The other files in `src/bothy/` only draw or play. Only the timing of `night.ts` has a unit test, so
+  look: `node scripts/shots.mjs <folder>` takes stills, `pnpm gates` plays the page.
+- `ggis_hub_settings`, `ggis_hub_save` and `ggis_hub_book` are in visitors' browsers. Change their shape only with a
+  migration.
+- The games are separate repositories. Never read or write their storage.
+- Saves and reports carry a keyless FNV-1a checksum. It is not a cryptographic signature, and
+  `docs:claims` rejects wording that says it is.
+- `docs:claims` also rejects a link, a heading or a path in the documents that leads nowhere.
 
-Do not implement from archived plans. `docs/archive/` is provenance only. The historical [foundation plan](docs/plans/2026-05-22-ha-ggis-hub-foundation.md) is also provenance — its actions are done.
+## How to work
 
-`.hermes/` contains external tooling state, not canonical content.
-
-## Architecture default
-
-The accepted foundation direction is:
-
-```text
-Rust hub-core -> WASM wrapper -> TypeScript/Vite host -> Canvas2D renderer
-```
-
-Renderer is hand-rolled Canvas2D per [ADR-0005](docs/decisions/0005-canvas2d-first-room-renderer.md); visual direction is locked by [ADR-0006](docs/decisions/0006-hub-visual-direction-highland-dawn-bothy.md).
-
-## Agent behavior
-
-- Make routine doc/link/drift fixes autonomously.
-- Do not add dependencies without dependency rationale or ADR.
-- Do not weaken quality gates to pass.
-- Update docs and ADRs when design changes.
-- Label planned commands as planned until they actually run.
-- Never claim a check passed unless you ran it.
+- Fix wrong documents, dead links and small drift without asking.
+- Do not add a dependency without answering the questions in
+  [`docs/project.md`](docs/project.md#dependencies).
+- Do not weaken a gate to pass it.
+- Change the documents in the same commit as the thing they describe. Write an ADR when
+  [`docs/project.md`](docs/project.md#decisions) asks for one.
+- Never say a check passed unless you ran it.

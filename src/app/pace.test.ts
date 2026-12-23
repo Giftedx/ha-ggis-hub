@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { Pacer, readPace, writePace } from './pace.ts';
+
+/** Runs for `secs` on a machine that takes `cost(pace)` for a picture. */
+const runs = (p: Pacer, secs: number, cost: (quality: number, scale: number) => number): number => {
+  let drops = 0;
+  for (let t = 0; t < secs;) {
+    const took = cost(p.pace.quality, p.pace.scale);
+    if (p.took(took)) drops++;
+    t += took;
+  }
+  return drops;
+};
+const fresh = (): Pacer => new Pacer({ quality: 2, scale: 1 });
+
+test('a quick machine is left alone', () => {
+  const p = fresh();
+  assert.equal(
+    runs(p, 60, () => 1 / 60),
+    0
+  );
+  assert.deepEqual(p.pace, { quality: 2, scale: 1 });
+});
+
+test('a slow one comes down until it is smooth, and stays there', () => {
+  const p = fresh();
+  assert.equal(
+    runs(p, 60, (q) => (q > 0 ? 0.03 + q * 0.01 : 0.02)),
+    2
+  );
+  assert.deepEqual(p.pace, { quality: 0, scale: 1 });
+});
+
+test('if that is not enough, fewer dots are drawn, but not without end', () => {
+  const p = fresh();
+  runs(p, 200, (q, s) => 0.06 * s * s + q * 0.02);
+  assert.equal(p.pace.quality, 0);
+  assert.ok(p.pace.scale < 0.7 && p.pace.scale > 0.5, `${p.pace.scale}`);
+  const q = fresh();
+  runs(q, 400, (_, s) => 0.38 * s * s * (q.pace.quality * 0.1 + 0.8));
+  assert.ok(q.pace.scale > 0.5, `${q.pace.scale}`);
+});
+
+test('one held to 30 loses no more than it takes to find out', () => {
+  const p = fresh();
+  assert.equal(
+    runs(p, 120, () => 1 / 30),
+    1
+  );
+});
+
+test('neither the first two seconds nor a long pause counts', () => {
+  const p = fresh();
+  assert.equal(
+    runs(p, 1.9, () => 0.1),
+    0
+  );
+  for (let i = 0; i < 200; i++) assert.equal(p.took(3), false);
+});
+
+test('it can be told to leave things as they are', () => {
+  const p = new Pacer({ quality: 1, scale: 1 }, false);
+  assert.equal(
+    runs(p, 30, () => 0.2),
+    0
+  );
+});
+
+test('what it came to can be written down and read back', () => {
+  for (const pace of [
+    { quality: 1, scale: 1 },
+    { quality: 0, scale: 0.64 },
+  ])
+    assert.deepEqual(readPace(writePace(pace)), pace);
+  for (const bad of [null, '', '2 1', '0', '0 0.1', '1 2', '1 1 1', 'x y', '0 x'])
+    assert.equal(readPace(bad), null, bad ?? 'nothing');
+});

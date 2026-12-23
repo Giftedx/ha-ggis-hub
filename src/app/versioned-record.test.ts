@@ -164,11 +164,49 @@ describe('createStoredRecordStore', () => {
     // must never block hub startup.
     for (const storage of [null, undefined]) {
       const store = createStoredRecordStore(KEY, createSampleCodec(), storage);
-      expect(store.load()).toEqual({ count: 0 });
+      expect(store.load(), String(storage)).toEqual({ count: 0 });
       expect(() => {
         store.save({ count: 7 });
-      }).not.toThrow();
+      }, String(storage)).not.toThrow();
     }
+  });
+
+  it('leaves alone what a later version of the site has written', () => {
+    const storage = new FakeStorage();
+    const later = '{"schema":99,"count":7,"more":true}';
+    storage.values.set(KEY, later);
+    const store = createStoredRecordStore(KEY, createSampleCodec(), storage);
+
+    store.save({ count: 1 });
+    expect(storage.values.get(KEY)).toBe(later);
+
+    // Anything else that cannot be read is no use to anybody, and is written over.
+    for (const broken of ['{', 'null', '[]', '{"schema":"x"}', '{"schema":0}']) {
+      storage.values.set(KEY, broken);
+      store.save({ count: 1 });
+      expect(store.load(), broken).toEqual({ count: 1 });
+    }
+  });
+
+  it('keeps what will not go in until the page is shut, and stores it once it will', () => {
+    const storage = new FakeStorage();
+    const store = createStoredRecordStore(KEY, createSampleCodec(), storage);
+    store.save({ count: 1 });
+
+    storage.throwOnSet = true;
+    store.save({ count: 2 });
+    expect(store.load()).toEqual({ count: 2 });
+    expect(createStoredRecordStore(KEY, createSampleCodec(), storage).load()).toEqual({ count: 1 });
+
+    storage.throwOnSet = false;
+    store.save({ count: 3 });
+    storage.values.set(KEY, createSampleCodec().serialize({ count: 4 })); // Another tab.
+    expect(store.load()).toEqual({ count: 4 });
+
+    storage.values.set(KEY, '{"schema":99}');
+    store.save({ count: 5 });
+    expect(store.load()).toEqual({ count: 5 });
+    expect(storage.values.get(KEY)).toBe('{"schema":99}');
   });
 
   it('degrades to defaults when the backing storage throws', () => {

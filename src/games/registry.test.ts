@@ -1,20 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import {
-  HUB_GAME_REGISTRY,
-  getGameById,
-  validateGameRegistry,
-  validateRoomRegistryCoherence,
-} from './registry';
+import { HUB_GAME_REGISTRY, getGameById, validateGameRegistry } from './registry';
 
 describe('game registry', () => {
-  it('keeps the canonical registry valid and maps Wild Haggis Survivors by stable id', () => {
+  it('keeps the canonical registry valid and maps Wild Haggis by the id that is in every save', () => {
     expect(validateGameRegistry(HUB_GAME_REGISTRY)).toEqual([]);
 
-    const whs = getGameById(HUB_GAME_REGISTRY, 'wild-haggis-survivors');
+    const wild = getGameById(HUB_GAME_REGISTRY, 'wild-haggis-survivors');
 
-    expect(whs).toMatchObject({
+    expect(wild).toMatchObject({
       id: 'wild-haggis-survivors',
-      title: 'Wild Haggis Survivors',
+      title: 'Wild Haggis',
       status: 'playable',
       launch: { kind: 'route', target: '/wild/' },
     });
@@ -31,13 +26,10 @@ describe('game registry', () => {
     });
   });
 
-  it('keeps future doors non-launchable', () => {
-    const future = getGameById(HUB_GAME_REGISTRY, 'future-bothy');
-
-    expect(future).toMatchObject({
-      id: 'future-bothy',
-      status: 'coming-soon',
-      launch: { kind: 'none' },
+  it("keeps Roll 'n' Haggis launchable on the hub route", () => {
+    expect(getGameById(HUB_GAME_REGISTRY, 'roll-n-haggis')).toMatchObject({
+      status: 'playable',
+      launch: { kind: 'route', target: '/roll/' },
     });
   });
 
@@ -140,58 +132,5 @@ describe('game registry', () => {
     ).toEqual([
       'bad-backslash-slash: Route launch target must be a same-origin absolute path: /\\/evil.example/',
     ]);
-  });
-
-  it('accepts the canonical first-room door table', () => {
-    expect(
-      validateRoomRegistryCoherence(
-        [
-          { id: 'wild-haggis-survivors', status: 'launchable' },
-          { id: 'just-five-more-minutes', status: 'launchable' },
-          { id: 'future-bothy', status: 'locked' },
-        ],
-        HUB_GAME_REGISTRY
-      )
-    ).toEqual([]);
-  });
-
-  it('rejects room doors missing from the registry or with mismatched launchability', () => {
-    expect(
-      validateRoomRegistryCoherence(
-        [
-          { id: 'wild-haggis-survivors', status: 'launchable' },
-          { id: 'just-five-more-minutes', status: 'launchable' },
-          { id: 'missing-door', status: 'launchable' },
-        ],
-        HUB_GAME_REGISTRY
-      )
-    ).toEqual(['Room door "missing-door" has no registry entry']);
-
-    expect(
-      validateRoomRegistryCoherence(
-        [
-          { id: 'wild-haggis-survivors', status: 'launchable' },
-          { id: 'just-five-more-minutes', status: 'launchable' },
-          { id: 'future-bothy', status: 'launchable' },
-        ],
-        HUB_GAME_REGISTRY
-      )
-    ).toEqual(['Launchable room door "future-bothy" maps to non-playable registry entry']);
-
-    expect(
-      validateRoomRegistryCoherence(
-        [
-          { id: 'wild-haggis-survivors', status: 'locked' },
-          { id: 'just-five-more-minutes', status: 'launchable' },
-        ],
-        HUB_GAME_REGISTRY
-      )
-    ).toEqual(['Locked room door "wild-haggis-survivors" maps to playable registry entry']);
-  });
-
-  it('rejects a playable registry game that has no room door', () => {
-    expect(
-      validateRoomRegistryCoherence([{ id: 'future-bothy', status: 'locked' }], HUB_GAME_REGISTRY)
-    ).toContain('Playable registry game "wild-haggis-survivors" has no room door');
   });
 });

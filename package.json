@@ -1,48 +1,46 @@
 {
   "name": "ha-ggis-hub",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.12.1",
-  "description": "Playable Rust/WASM haggis games lobby for ha.ggis.xyz.",
+  "packageManager": "pnpm@10.34.10+sha512.d3f54fd81d194586d220d5aeb3989e627aa3cd0ad8a26162bae2a4a6e0a4178d5e99056d8d33f63034b0633da942c7f59f843baba3716a9837a826c9aaa01e4a",
+  "description": "A 3D Highland bothy: the front door to the haggis games at ha.ggis.xyz.",
   "engines": {
     "node": ">=22 <26",
     "pnpm": ">=10 <11"
   },
   "scripts": {
-    "build:wasm": "wasm-pack build crates/hub-wasm --target web --out-dir ../../src/generated/hub-wasm --release",
-    "build": "node scripts/run-pnpm-sequence.mjs build:wasm && vite build && node scripts/write-version-manifest.mjs",
-    "build:verified": "node scripts/run-pnpm-sequence.mjs build && node scripts/verify-dist.mjs",
-    "build:whs": "npm --prefix ../wild-haggis-survivors run build",
-    "copy:whs": "node scripts/copy-game-build.mjs wild-haggis-survivors",
-    "build:jfmm": "npm --prefix ../../experiments/just-five-more-minutes run build:hub",
-    "copy:jfmm": "node scripts/copy-game-build.mjs just-five-more-minutes",
-    "build:all": "node scripts/run-pnpm-sequence.mjs build build:whs copy:whs build:jfmm copy:jfmm && node scripts/write-version-manifest.mjs",
+    "build": "vite build && node scripts/write-version-manifest.mjs",
+    "build:verified": "vite build && node scripts/write-version-manifest.mjs && node scripts/verify-dist.mjs",
+    "build:all": "node scripts/build-all.mjs",
     "production:check": "node scripts/check-production.mjs",
     "test": "vitest run",
     "docs:claims": "node scripts/check-doc-claims.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/ scripts/ vite.config.ts --max-warnings=0",
     "fmt:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.mjs\" \"scripts/**/*.ts\"",
-    "verify": "node scripts/run-pnpm-sequence.mjs docs:claims typecheck lint fmt:check test build:verified",
-    "rasterize:og": "node scripts/rasterize-og.mjs",
-    "rasterize:favicon": "node scripts/rasterize-favicon.mjs",
-    "rasterize:brand": "node scripts/run-pnpm-sequence.mjs rasterize:og rasterize:favicon",
-    "rasterize:music": "node scripts/render-wario-share-audio.mjs",
-    "visual:capture": "node scripts/run-visual-gate.mjs capture",
-    "visual:verify": "node scripts/run-visual-gate.mjs verify",
-    "coverage": "vitest run --coverage"
+    "verify": "pnpm docs:claims && pnpm typecheck && pnpm lint && pnpm fmt:check && pnpm test && pnpm build:verified",
+    "coverage": "vitest run --coverage",
+    "gates": "node scripts/run-gates.mjs",
+    "visual:capture": "node scripts/gate-visual.mjs capture",
+    "stills": "node scripts/shots.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.19.19",
-    "@vitest/coverage-v8": "^4.1.7",
-    "eslint": "10.4.0",
-    "playwright": "^1.60.0",
-    "prettier": "^3.8.3",
-    "sharp": "^0.34.5",
+    "@types/three": "^0.188.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "10.17.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.59.4",
-    "vite": "8.0.16",
-    "vitest": "4.1.7"
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/young-serif": "^5.3.1",
+    "three": "^0.188.0"
   }
 }

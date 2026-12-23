@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -6,63 +6,33 @@ on:
   pull_request:
     branches: [main]
 
-# Cancel any in-flight CI run on the same ref when a new push lands.
-# Without this, queued runs pile up (visible during the 2026-05-23
-# bring-up where four runs queued in sequence after rapid fixes).
+# A new push stops the run for the one before it.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# It only reads.
+permissions:
+  contents: read
+
 jobs:
-  # Fast PR gate — runs the `pnpm verify` chain alone (the exact command
-  # developers run locally, so CI and local stay in lockstep). Chain:
-  # docs:claims → tsc → eslint → prettier --check → vitest → build:verified. Note that
-  # build:verified → build → build:wasm shells out to wasm-pack, so this
-  # job needs the Rust toolchain + wasm32 target + wasm-pack even though
-  # its focus is the TypeScript surface. wasm-pack is a prebuilt binary
-  # and hub-wasm is tiny, so rust-cache keeps warm runs quick.
+  # The same command as at home: links and claims, types, lint, format, tests, build.
   ts-verify:
     name: pnpm verify (fast PR gate)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      # Version pin lives in package.json's "packageManager" field
-      # (pnpm@10.12.1). action-setup reads it automatically.
+      # Takes the pnpm version from "packageManager" in package.json.
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-      - name: Install wasm-pack
-        uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-pack
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
 
-  # Full release gate via haggis-eval. Runs the orchestrator's `all`
-  # subcommand which composes 16 gate subcommands (25 individual checks) sequentially:
-  # rust (cargo fmt+clippy+test), rust-cov (llvm-cov lines=100% fns=100%),
-  # docs (report-signing/documentation claim drift), ts (tsc+vitest+build), coverage
-  # (vitest v8 thresholds: lines=100% stmts=100% fns=100% branches=100%),
-  # security (deploy-config.test — headers+CSP+cache), perf (bundle
-  # budgets + W3C paint-timing FCP/LCP/DCL via Playwright), browser
-  # (chromium: 7 smokes — 6 core + a11y), multi-browser (firefox + webkit:
-  # 6 core smokes, a11y excluded — tab-focus behaviour is OS-dependent),
-  # determinism
-  # (same-seed state-hash equality across two runs), visual (aHash
-  # diff vs tests/golden/ with Hamming tolerance), a11y (26 WCAG 2.2
-  # AA spot-checks, hand-rolled, no axe-core dep), soak (15s RAF loop
-  # heap-growth < 5 MB), supply-chain (cargo deny: licenses + RustSec
-  # advisories + source policy; cargo machete: unused deps; gitleaks:
-  # secret scan; osv-scanner: cross-ecosystem CVE scan),
-  # differential hash (C vs Rust FNV-1a,
-  # 100k+ cases), differential rng (WAT vs Rust xoshiro128**, 100k+
-  # cases). Emits an FNV-signed tamper-evident JSON report to target/haggis-eval/all-*.json.
+  # Every gate in tools/haggis-eval/README.md, one after another, and a JSON report of them in
+  # target/haggis-eval/.
   haggis-eval-all:
     name: haggis-eval all (release gate)
     runs-on: ubuntu-latest
@@ -73,59 +43,18 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: llvm-tools-preview
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-llvm-cov
-      # gitleaks is a Go binary published only via GitHub Releases (not on
-      # crates.io), so taiki-e/install-action does not provide it and its
-      # cargo-binstall fallback errors with "gitleaks is not found". Pull
-      # the pinned release tarball straight onto PATH instead.
-      - name: Install gitleaks
-        run: |
-          GITLEAKS_VERSION=8.30.1
-          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin gitleaks
-          gitleaks version
-      # osv-scanner: the google/osv-scanner-action/osv-installer@v2 path
-      # never resolved — there is no v2 tag and no osv-installer subaction
-      # in that repo. Install the binary directly via taiki-e, matching
-      # the other release-gate tools.
-      - name: Install osv-scanner
-        uses: taiki-e/install-action@v2
-        with:
-          tool: osv-scanner
-      # The supply-chain gate also shells out to `cargo deny` and `cargo
-      # machete`; neither was installed. Latent because the job always
-      # failed earlier at osv-scanner action resolution.
-      - name: Install cargo-deny
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-deny
-      - name: Install cargo-machete
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-machete
-      # wasm-pack: the ts, perf, browser, a11y, visual, and soak gates all
-      # run `pnpm run build`, which builds the WASM crate first.
-      - name: Install wasm-pack
-        uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-pack
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.24'
-          # haggis-eval is stdlib-only, so there's no go.sum to key the
-          # module cache on. Disable cache to silence the "Dependencies
-          # file is not found" warning.
+          go-version: '1.27'
+          # Nothing to cache: haggis-eval uses only the standard library.
           cache: false
+      # Built from source, so that Go checks each against its public list of checksums.
+      - name: Install the scanners
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1
       - run: pnpm install --frozen-lockfile
-      # Playwright browser needed by `browser` smoke gate.
+      # For the gates that open the page.
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Lint and test haggis-eval
         working-directory: tools/haggis-eval

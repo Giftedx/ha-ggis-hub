@@ -4,11 +4,10 @@ import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { GAME_MOUNTS, locate } from './game-mounts.mjs';
 
 const execFileAsync = promisify(execFile);
 const DEFAULT_OUTPUT = 'dist/__version';
-const WHS_ROUTE = '/wild/';
-const JFMM_ROUTE = '/just-five-more-minutes/';
 
 export function summarizeDirtyFiles(porcelain) {
   return String(porcelain)
@@ -17,15 +16,8 @@ export function summarizeDirtyFiles(porcelain) {
     .filter(Boolean);
 }
 
-export function buildVersionManifest({
-  generatedAt,
-  packageJson,
-  hubGit,
-  whsGit,
-  whsBuild,
-  jfmmGit,
-  jfmmBuild,
-}) {
+/** `games` has the git state and the mounted build of each, by its id. */
+export function buildVersionManifest({ generatedAt, packageJson, hubGit, games }) {
   return {
     schema: 1,
     generatedAt,
@@ -34,16 +26,16 @@ export function buildVersionManifest({
       packageVersion: packageJson.version,
       git: gitManifest(hubGit),
     },
-    wildHaggisSurvivors: {
-      route: WHS_ROUTE,
-      source: gameSourceManifest(whsGit),
-      build: buildManifest(whsBuild),
-    },
-    justFiveMoreMinutes: {
-      route: JFMM_ROUTE,
-      source: gameSourceManifest(jfmmGit),
-      build: buildManifest(jfmmBuild),
-    },
+    ...Object.fromEntries(
+      GAME_MOUNTS.map(({ id, versionKey, route }) => [
+        versionKey,
+        {
+          route,
+          source: gameSourceManifest(games[id].git),
+          build: buildManifest(games[id].build),
+        },
+      ])
+    ),
   };
 }
 
@@ -54,25 +46,24 @@ export async function writeVersionManifest(path, manifest) {
 
 async function collectVersionManifest(rootDir) {
   const packageJson = JSON.parse(await readFile(resolve(rootDir, 'package.json'), 'utf8'));
-  const hubGit = await readGitState(rootDir, '.');
-  const whsPath = resolve(rootDir, '..', 'wild-haggis-survivors');
-  const whsGit = await readGitState(whsPath, '../wild-haggis-survivors');
-  const whsBuild = await readMountedBuild(resolve(rootDir, 'dist', 'wild'), 'dist/wild');
-  const jfmmPath = resolve(rootDir, '..', '..', 'experiments', 'just-five-more-minutes');
-  const jfmmGit = await readGitState(jfmmPath, '../../experiments/just-five-more-minutes');
-  const jfmmBuild = await readMountedBuild(
-    resolve(rootDir, 'dist', 'just-five-more-minutes'),
-    'dist/just-five-more-minutes'
+  const games = await Promise.all(
+    GAME_MOUNTS.map(async (mount) => {
+      const { checkout, shown } = locate(mount, rootDir);
+      const dist = `dist/${mount.distDir}`;
+      return [
+        mount.id,
+        {
+          git: await readGitState(checkout, shown),
+          build: await readMountedBuild(resolve(rootDir, dist), dist),
+        },
+      ];
+    })
   );
-
   return buildVersionManifest({
     generatedAt: new Date().toISOString(),
     packageJson,
-    hubGit,
-    whsGit,
-    whsBuild,
-    jfmmGit,
-    jfmmBuild,
+    hubGit: await readGitState(rootDir, '.'),
+    games: Object.fromEntries(games),
   });
 }
 
@@ -104,7 +95,7 @@ async function readGitState(repoPath, displayPath) {
       branch: null,
       dirty: null,
       dirtyFiles: [],
-      error: error.message,
+      error: error.message.replaceAll(repoPath, displayPath),
     };
   }
 }
@@ -145,7 +136,8 @@ async function readMountedBuild(mountDist, displayPath) {
       assetCount: 0,
       fingerprint: null,
       indexSha256: null,
-      error: error.message,
+      // Everyone can read this file, so it does not say where on this machine it was built.
+      error: error.message.replaceAll(mountDist, displayPath),
     };
   }
 }
@@ -241,13 +233,13 @@ async function main() {
   const target = resolve(rootDir, output);
   const manifest = await collectVersionManifest(rootDir);
   await writeVersionManifest(target, manifest);
-  const hubDirty = manifest.hub.git.dirty ? 'dirty' : 'clean';
-  const whsDirty = manifest.wildHaggisSurvivors.source.dirty ? 'dirty' : 'clean';
-  const whsBuild = manifest.wildHaggisSurvivors.build.mounted ? 'mounted' : 'not-mounted';
-  const jfmmDirty = manifest.justFiveMoreMinutes.source.dirty ? 'dirty' : 'clean';
-  const jfmmBuild = manifest.justFiveMoreMinutes.build.mounted ? 'mounted' : 'not-mounted';
+  const dirt = (git) => `${git.shortCommit ?? 'unknown'}:${git.dirty ? 'dirty' : 'clean'}`;
+  const games = GAME_MOUNTS.map(({ short, versionKey }) => {
+    const { source, build } = manifest[versionKey];
+    return `${short}=${dirt(source)}:${build.mounted ? 'mounted' : 'not-mounted'}`;
+  });
   console.log(
-    `[version] wrote ${normalizePath(relative(rootDir, target))} hub=${manifest.hub.git.shortCommit ?? 'unknown'}:${hubDirty} whs=${manifest.wildHaggisSurvivors.source.shortCommit ?? 'unknown'}:${whsDirty}:${whsBuild} jfmm=${manifest.justFiveMoreMinutes.source.shortCommit ?? 'unknown'}:${jfmmDirty}:${jfmmBuild}`
+    `[version] wrote ${normalizePath(relative(rootDir, target))} hub=${dirt(manifest.hub.git)} ${games.join(' ')}`
   );
 }
 

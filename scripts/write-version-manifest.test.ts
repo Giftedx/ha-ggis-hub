@@ -27,10 +27,7 @@ interface VersionModule {
     generatedAt: string;
     packageJson: { name: string; version: string };
     hubGit: GitState;
-    whsGit: GitState;
-    whsBuild: BuildSummary;
-    jfmmGit: GitState;
-    jfmmBuild: BuildSummary;
+    games: Record<string, { git: GitState; build: BuildSummary }>;
   }) => unknown;
   summarizeDirtyFiles: (porcelain: string) => string[];
   writeVersionManifest: (path: string, manifest: unknown) => Promise<void>;
@@ -85,6 +82,15 @@ const mountedJfmmBuild: BuildSummary = {
   indexSha256: 'd'.repeat(64),
 };
 
+const rollGit: GitState = { ...cleanJfmmGit, path: '../roll-n-haggis' };
+const unmounted: BuildSummary = {
+  mounted: false,
+  assetCount: 0,
+  fingerprint: null,
+  indexSha256: null,
+  error: 'missing',
+};
+
 describe('summarizeDirtyFiles', () => {
   it('keeps porcelain dirty-state evidence compact and stable', () => {
     expect(summarizeDirtyFiles(' M src/game.ts\n?? notes.txt\n')).toEqual([
@@ -104,10 +110,12 @@ describe('buildVersionManifest', () => {
       generatedAt: '2026-06-12T00:00:00.000Z',
       packageJson: { name: 'ha-ggis-hub', version: '0.2.4' },
       hubGit: cleanHubGit,
-      whsGit: dirtyWhsGit,
-      whsBuild: mountedWhsBuild,
-      jfmmGit: cleanJfmmGit,
-      jfmmBuild: mountedJfmmBuild,
+      games: {
+        'wild-haggis-survivors': { git: dirtyWhsGit, build: mountedWhsBuild },
+        'wild-survivors': { git: dirtyWhsGit, build: unmounted },
+        'just-five-more-minutes': { git: cleanJfmmGit, build: mountedJfmmBuild },
+        'roll-n-haggis': { git: rollGit, build: unmounted },
+      },
     });
 
     expect(manifest).toEqual({
@@ -125,7 +133,7 @@ describe('buildVersionManifest', () => {
           dirtyFiles: [],
         },
       },
-      wildHaggisSurvivors: {
+      wildHaggis: {
         route: '/wild/',
         source: {
           present: true,
@@ -142,6 +150,19 @@ describe('buildVersionManifest', () => {
           fingerprint: 'a'.repeat(64),
           indexSha256: 'b'.repeat(64),
         },
+      },
+      wildHaggisSurvivors: {
+        route: '/wild-survivors/',
+        source: {
+          present: true,
+          path: '../wild-haggis-survivors',
+          commit: 'fedcba9876543210fedcba9876543210fedcba98',
+          shortCommit: 'fedcba9',
+          branch: 'main',
+          dirty: true,
+          dirtyFiles: ['M src/game.ts', '?? notes.txt'],
+        },
+        build: unmounted,
       },
       justFiveMoreMinutes: {
         route: '/just-five-more-minutes/',
@@ -161,72 +182,55 @@ describe('buildVersionManifest', () => {
           indexSha256: 'd'.repeat(64),
         },
       },
+      rollNHaggis: {
+        route: '/roll/',
+        source: {
+          present: true,
+          path: '../roll-n-haggis',
+          commit: cleanJfmmGit.commit,
+          shortCommit: 'abcdef0',
+          branch: 'master',
+          dirty: false,
+          dirtyFiles: [],
+        },
+        build: unmounted,
+      },
     });
   });
 
-  it('records unavailable WHS source explicitly instead of guessing from hub assets', () => {
+  it('says so when a game has no checkout or was not built, instead of guessing', () => {
+    const missing: GitState = {
+      available: false,
+      path: '../wild-haggis-survivors',
+      commit: null,
+      shortCommit: null,
+      branch: null,
+      dirty: null,
+      dirtyFiles: [],
+      error: 'not a git checkout',
+    };
+    const neither = { git: missing, build: unmounted };
     const manifest = buildVersionManifest({
       generatedAt: '2026-06-12T00:00:00.000Z',
       packageJson: { name: 'ha-ggis-hub', version: '0.2.4' },
       hubGit: cleanHubGit,
-      whsGit: {
-        available: false,
-        path: '../wild-haggis-survivors',
-        commit: null,
-        shortCommit: null,
-        branch: null,
-        dirty: null,
-        dirtyFiles: [],
-        error: 'not a git checkout',
-      },
-      whsBuild: {
-        mounted: false,
-        assetCount: 0,
-        fingerprint: null,
-        indexSha256: null,
-        error: 'dist/wild/index.html missing',
-      },
-      jfmmGit: {
-        available: false,
-        path: '../../experiments/just-five-more-minutes',
-        commit: null,
-        shortCommit: null,
-        branch: null,
-        dirty: null,
-        dirtyFiles: [],
-        error: 'not a git checkout',
-      },
-      jfmmBuild: {
-        mounted: false,
-        assetCount: 0,
-        fingerprint: null,
-        indexSha256: null,
-        error: 'dist/just-five-more-minutes/index.html missing',
+      games: {
+        'wild-haggis-survivors': neither,
+        'wild-survivors': neither,
+        'just-five-more-minutes': neither,
+        'roll-n-haggis': neither,
       },
     });
 
+    const described = {
+      source: { present: false, commit: null, error: 'not a git checkout' },
+      build: { mounted: false, error: 'missing' },
+    };
     expect(manifest).toMatchObject({
-      wildHaggisSurvivors: {
-        source: {
-          present: false,
-          error: 'not a git checkout',
-        },
-        build: {
-          mounted: false,
-          error: 'dist/wild/index.html missing',
-        },
-      },
-      justFiveMoreMinutes: {
-        route: '/just-five-more-minutes/',
-        source: {
-          present: false,
-          error: 'not a git checkout',
-        },
-        build: {
-          mounted: false,
-          error: 'dist/just-five-more-minutes/index.html missing',
-        },
-      },
+      wildHaggis: described,
+      wildHaggisSurvivors: described,
+      justFiveMoreMinutes: described,
+      rollNHaggis: described,
     });
   });
 });

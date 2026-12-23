@@ -1,0 +1,298 @@
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { BOUNDS, DOORS, HEARTH, HOUSE, SOLIDS } from './plan.ts';
+import { HAGGIS, Room, push, type Loose } from './sim.ts';
+
+const still = { x: 0, z: 0, hop: false };
+const go = (r: Room, x: number, z: number, secs: number): void => {
+  for (let t = 0; t < secs; t += 1 / 60) r.step(1 / 60, { x, z, hop: false });
+};
+const inside = (r: Room): void => {
+  for (const w of BOUNDS) {
+    const out = (r.x - w.ax) * w.nx + (r.z - w.az) * w.nz;
+    assert.ok(out > HAGGIS.hit - 0.02, `outside a wall by ${out}`);
+  }
+  for (const s of SOLIDS) {
+    const hit = push(s, r.x, r.z, HAGGIS.hit - 0.03);
+    assert.equal(hit, null, `inside something solid at ${r.x}, ${r.z}`);
+  }
+};
+
+test('every wall faces the middle of the room', () => {
+  for (const w of BOUNDS) assert.ok((0 - w.ax) * w.nx + (1 - w.az) * w.nz > 2);
+});
+
+test('the haggis cannot leave the room, whichever way it is pushed', () => {
+  for (let i = 0; i < 48; i++) {
+    const r = new Room();
+    r.open.clear();
+    const a = (i / 48) * Math.PI * 2;
+    for (let t = 0; t < 4; t += 1 / 60) {
+      r.step(1 / 60, { x: Math.sin(a), z: Math.cos(a), hop: i % 3 === 0 });
+    }
+    go(r, 0, 0, 0.5);
+    inside(r);
+  }
+});
+
+test('a very slow frame does not tunnel through a wall', () => {
+  const r = new Room();
+  r.open.clear();
+  r.vx = 30;
+  r.step(0.5, still);
+  inside(r);
+});
+
+test('it rolls without slipping', () => {
+  const r = new Room();
+  go(r, 0, -1, 0.3);
+  const z = r.z,
+    roll = r.roll;
+  go(r, 0, -1, 0.25);
+  assert.ok(Math.abs(r.z - z - (r.roll - roll) * HAGGIS.short) < 0.02);
+});
+
+test('left alone it comes to rest right way up, facing out', () => {
+  for (const [x, z] of [
+    [1, 0],
+    [-1, 0.4],
+    [0.3, 1],
+    [-0.7, -0.7],
+  ] as const) {
+    const r = new Room();
+    r.open.clear();
+    go(r, x, z, 0.7);
+    go(r, 0, 0, 14);
+    assert.ok(r.speed < 0.05, `still moving at ${r.speed}`);
+    assert.ok(Math.cos(r.roll) > 0.98, `rolled to ${r.roll}`);
+    assert.ok(Math.cos(r.yaw) > 0.98, `turned to ${r.yaw}`);
+  }
+});
+
+test('left alone for long he fidgets, and does not wander off', () => {
+  const r = new Room();
+  go(r, 0, 0, 16);
+  const { x, z } = r;
+  assert.ok(r.speed < 0.02);
+  go(r, 0, 0, 1.3);
+  assert.ok(Math.abs(Math.sin(r.roll)) > 0.05, `rolled to ${r.roll}`);
+  go(r, 0, 0, 180);
+  assert.ok(Math.hypot(r.x - x, r.z - z) < 0.5, `ended at ${r.x}, ${r.z}`);
+  inside(r);
+});
+
+test('an open door lets you in once; a shut one gets chapped', () => {
+  for (const d of DOORS)
+    for (const shut of [false, true]) {
+      const r = new Room();
+      if (shut) r.open.delete(d.id);
+      r.loose = [];
+      r.x = d.x + d.wall.nx * 2;
+      r.z = d.z + d.wall.nz * 2;
+      go(r, -d.wall.nx, -d.wall.nz, 2);
+      const kinds = r.happenings.map((h) => h.kind);
+      if (shut) assert.ok(kinds.includes('chap') && !kinds.includes('enter'), d.id);
+      else assert.equal(kinds.filter((k) => k === 'enter').length, 1, d.id);
+    }
+});
+
+test('the same pushes always end in the same place', () => {
+  const play = (): string => {
+    const r = new Room();
+    r.open.clear();
+    for (let i = 0; i < 60 * 12; i++) {
+      const a = Math.floor(i / 37) * 1.9;
+      r.step(1 / 60, { x: Math.sin(a), z: Math.cos(a), hop: i % 90 === 0 });
+      r.happenings.length = 0;
+    }
+    return JSON.stringify(r);
+  };
+  assert.equal(play(), play());
+});
+
+test('the fire turns haggis away and eats neeps', () => {
+  const r = new Room();
+  r.x = 0;
+  r.z = -1;
+  go(r, 0, -1, 1);
+  assert.ok(r.happenings.some((h) => h.kind === 'hot'));
+  inside(r);
+
+  const s = new Room();
+  s.x = 5;
+  s.z = 2;
+  const neep = s.loose[0]!;
+  Object.assign(neep, { x: 0, z: -1.5, vz: -5 });
+  go(s, 0, 0, 2);
+  assert.ok(s.happenings.some((h) => h.kind === 'burn'));
+  go(s, 0, 0, 6);
+  assert.ok(neep.away === 0 && Math.abs(neep.x - neep.homeX) < 0.5, 'a fresh neep turns up');
+});
+
+test('loose things stay in the room', () => {
+  const r = new Room();
+  r.open.clear();
+  for (let i = 0; i < 60 * 40; i++) {
+    const a = Math.floor(i / 45) * 2.4;
+    r.step(1 / 60, { x: Math.sin(a), z: Math.cos(a), hop: i % 200 === 0 });
+    for (const t of r.loose) {
+      if (t.away > 0) continue;
+      for (const w of BOUNDS)
+        assert.ok((t.x - w.ax) * w.nx + (t.z - w.az) * w.nz > -0.9, `${t.kind} at ${t.x}, ${t.z}`);
+    }
+  }
+});
+
+test('drifting up to an open door is not going through it', () => {
+  const r = new Room(),
+    d = DOORS[1]!;
+  r.loose = [];
+  r.x = d.x + d.wall.nx * (HAGGIS.hit - 0.01);
+  r.z = d.z + d.wall.nz * (HAGGIS.hit - 0.01);
+  r.step(1 / 60, still);
+  assert.equal(r.passing, false);
+  assert.equal(r.happenings.length, 0);
+});
+
+test('a curling stone stops at the hearth, and lands with a clunk', () => {
+  const r = new Room();
+  const stone = r.loose.find((t) => t.kind === 'stone')!;
+  r.x = 5;
+  Object.assign(stone, { x: 0, z: -1.6, y: 0.8, vz: -6 });
+  go(r, 0, 0, 3);
+  assert.ok(stone.z > -3.2 && stone.away === 0, `the stone is at ${stone.z}`);
+  assert.ok(r.happenings.some((h) => h.kind === 'knock' && h.what === 'stone'));
+});
+
+test('things in exactly the same place come apart', () => {
+  const r = new Room();
+  const [a, b] = r.loose as [(typeof r.loose)[0], (typeof r.loose)[0]];
+  Object.assign(a, { x: 0, z: 1, vx: 0, vz: 0 });
+  Object.assign(b, { x: 0, z: 1, vx: 0, vz: 0 });
+  Object.assign(r, { x: 0, z: 1 });
+  go(r, 0, 0, 1);
+  for (const v of [r.x, r.z, a.x, a.z, b.x, b.z]) assert.ok(Number.isFinite(v));
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= a.r + b.r - 0.02);
+});
+
+test('whatever ends up inside furniture leaves by the nearest side', () => {
+  const box = { kind: 'box', x: 0, z: 0, hx: 1, hz: 0.5, yaw: 0 } as const;
+  const out = (x: number, z: number): number[] => {
+    const p = push(box, x, z, 0.2)!;
+    return [p.nx, p.nz, p.by].map((v) => Math.round(v * 100) / 100 + 0);
+  };
+  assert.deepEqual(out(0.9, 0), [1, 0, 0.3]);
+  assert.deepEqual(out(-0.9, 0), [-1, 0, 0.3]);
+  assert.deepEqual(out(0, 0.4), [0, 1, 0.3]);
+  assert.deepEqual(out(0, -0.4), [0, -1, 0.3]);
+  assert.deepEqual(out(0, 0), [0, 1, 0.7]);
+  const thin = push({ ...box, hx: 0.5, hz: 1 }, 0, 0, 0.2)!;
+  assert.deepEqual([thin.nx, thin.by], [1, 0.7]);
+  const barrel = push({ kind: 'round', x: 0, z: 0, r: 0.5 }, 0, 0, 0.2)!;
+  assert.ok(barrel.by > 0.69);
+});
+
+test('a bump says what was hit', () => {
+  const bumped = (x: number, z: number, wx: number, wz: number): string[] => {
+    const r = new Room();
+    r.loose = [];
+    Object.assign(r, { x, z });
+    go(r, wx, wz, 1);
+    return r.happenings.flatMap((h) => (h.kind === 'bump' ? [h.what] : []));
+  };
+  assert.ok(bumped(-5, 0.55, -1, 0).includes('barrel'));
+  assert.ok(bumped(5.2, 0.4, 0.4, -1).includes('dresser'));
+  assert.ok(bumped(0, 2, 0, 1).includes('wall'));
+});
+
+test('a stone he sends into the house is scored once, when it stops', () => {
+  const send = (off: number): number[] => {
+    const r = new Room(),
+      stone = r.loose.find((t) => t.kind === 'stone')!;
+    r.loose = [stone];
+    // He knocks it, and it is put where it would have run to.
+    Object.assign(r, { x: -4, z: 2.5 });
+    Object.assign(stone, { x: -2.4, z: 2.5 });
+    for (let i = 0; i < 300 && stone.vx === 0; i++) r.step(1 / 60, { x: 1, z: 0, hop: false });
+    assert.ok(stone.vx > 0, 'he hit it');
+    Object.assign(r, { x: -4, vx: 0, vz: 0 });
+    Object.assign(stone, { x: HOUSE.x + off, z: HOUSE.z, vx: 0, vz: 0 });
+    go(r, 0, 0, 2);
+    return r.happenings.flatMap((h) => (h.kind === 'house' ? [h.ring] : []));
+  };
+  assert.deepEqual(send(0.05), [0]);
+  assert.deepEqual(send(0.3), [1]);
+  assert.deepEqual(send(0.6), [2]);
+  assert.deepEqual(send(1), [3]);
+  assert.deepEqual(send(1.3), [3], 'touching the edge');
+  assert.deepEqual(send(1.6), []);
+});
+
+test('a gentle enough push does reach the house', () => {
+  const reached = [0.1, 0.2, 0.25, 0.3, 0.4].some((secs) => {
+    const r = new Room();
+    Object.assign(r, { x: -3.8, z: 2.5 });
+    go(r, 1, 0, secs);
+    go(r, 0, 0, 14);
+    return r.happenings.some((h) => h.kind === 'house');
+  });
+  assert.ok(reached);
+});
+
+test('loose things knock when they meet hard, and not when they barely touch', () => {
+  const met = (v: number): boolean => {
+    const r = new Room(),
+      [a, b] = r.loose as [Loose, Loose];
+    r.loose = [a, b];
+    r.x = -5;
+    Object.assign(a, { x: 0, z: 2, vx: v, vz: 0 });
+    Object.assign(b, { x: a.r + b.r - 0.01, z: 2, vx: 0, vz: 0 });
+    r.step(1 / 60, { x: 0, z: 0, hop: false });
+    return r.happenings.some((h) => h.kind === 'knock' && h.what === 'both');
+  };
+  assert.equal(met(2), true);
+  assert.equal(met(0.3), false);
+});
+
+test('a room is put back the way it was left', () => {
+  const was = new Room();
+  const [neep, , cooked, , stone] = was.loose as [Loose, Loose, Loose, Loose, Loose];
+  Object.assign(neep, { x: 1.25, z: 2.75, q: [0.6, 0, 0, 0.8] });
+  Object.assign(cooked, { x: 0, z: HEARTH.front - 1, away: 3 });
+  Object.assign(stone, { x: HOUSE.x, z: HOUSE.z });
+  const is = new Room();
+  is.putBack(was.lying);
+  const spots = is.loose.map((t) => [t.x, t.z]);
+  assert.deepEqual(spots[0], [1.25, 2.75]);
+  assert.deepEqual(is.loose[0]!.q, [0.6, 0, 0, 0.8]);
+  assert.deepEqual(spots[2], [cooked.homeX, cooked.homeZ], 'there is always another neep');
+  assert.deepEqual(spots[4], [HOUSE.x, HOUSE.z]);
+  assert.equal(is.lying, was.lying);
+  go(is, 0, 0, 1);
+  assert.deepEqual(is.happenings, [], 'and none of it counts as having been done again');
+});
+
+test('a room is not put back wrong', () => {
+  const tidy = new Room().lying;
+  const upTo = (spot: string): string => {
+    const r = new Room();
+    r.putBack([spot, ...tidy.split(' ').slice(1)].join(' '));
+    return r.lying;
+  };
+  for (const spot of [
+    '99,0,0,0,0,1', // Out on the hill.
+    '0,-3.6,0,0,0,1', // In the fire.
+    'NaN,1,0,0,0,1',
+    '1,Infinity,0,0,0,1',
+    '1,1,0,0,0,0', // Turned no way at all.
+    '1,1,0,0,1',
+    '1',
+    '',
+  ])
+    assert.equal(upTo(spot), tidy, spot);
+  const r = new Room();
+  for (const nonsense of ['', 'neeps', '1,1,0,0,0,1']) r.putBack(nonsense);
+  assert.equal(r.lying, tidy);
+  // Fair enough on the hearthstone, though, as long as it is not cooking.
+  assert.ok(upTo(`0,${HEARTH.front - 0.2},0,0,0,1`).startsWith('0.000,-3.180'));
+});

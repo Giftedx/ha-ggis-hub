@@ -7,8 +7,6 @@ import (
 // All runs every wired gate sequentially and returns the aggregate.
 func All() []gate.Result {
 	out := []gate.Result{}
-	out = append(out, Rust()...)
-	out = append(out, RustCov()...)
 	out = append(out, Docs()...)
 	out = append(out, Ts()...)
 	out = append(out, Coverage()...)
@@ -21,7 +19,5 @@ func All() []gate.Result {
 	out = append(out, A11y()...)
 	out = append(out, Soak()...)
 	out = append(out, SupplyChain()...)
-	out = append(out, Differential("hash")...)
-	out = append(out, Differential("rng")...)
 	return out
 }

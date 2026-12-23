@@ -37,8 +37,8 @@ export default tseslint.config(
       // Stub classes need typed constructors for interface compatibility
       // (e.g., `new (seed: bigint) => Handle`) even when the body is empty.
       '@typescript-eslint/no-useless-constructor': 'off',
-      // Mocks and stubs frequently need `any` to shape-match generated or
-      // partially-typed module interfaces (e.g., the WASM bindgen module).
+      // Mocks and stubs frequently need `any` to shape-match
+      // partially-typed module interfaces.
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',

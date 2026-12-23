@@ -1,16 +1,18 @@
-// Verify the production dist/ directory matches the documented
-// deployment contract (cloudflare-pages.md). Run AFTER `pnpm build`.
+// Checks that dist/ is fit to deploy. Run it after `pnpm build`.
 //
 // Asserts:
 // - dist/_headers exists (security headers ship to Pages)
-// - dist/_redirects exists (SPA fallback)
-// - dist/index.html exists
+// - dist/_redirects exists
+// - dist/index.html exists, and dist/404.html is the same page
 // - dist/assets/ contains hashed chunks
 // - No .map files anywhere (source map policy)
-// - Bundle stays under sanity limit (~200KB total assets)
+// - With --with-games: every game is mounted, and built for the address it is at. Without one, its
+//   door would lead back to the bothy.
+// Sizes are the perf gate's business (scripts/gate-perf.mjs).
 
 import { readFileSync, statSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { GAME_MOUNTS } from './game-mounts.mjs';
 
 const dist = resolve(process.cwd(), 'dist');
 const errors = [];
@@ -27,6 +29,10 @@ if (errors.length === 0) {
     'dist/_redirects missing (public/_redirects not copied)'
   );
   must(existsSync(join(dist, 'index.html')), 'dist/index.html missing');
+  must(
+    existsSync(join(dist, '404.html')),
+    'dist/404.html missing: Pages would answer 200 to every address, scripts that are gone included'
+  );
   must(existsSync(join(dist, '__version')), 'dist/__version missing (build provenance endpoint)');
   must(
     existsSync(join(dist, 'favicon.svg')),
@@ -36,7 +42,11 @@ if (errors.length === 0) {
     existsSync(join(dist, 'favicon.png')),
     'dist/favicon.png missing — tab icon broken in production'
   );
-  must(existsSync(join(dist, 'og.png')), 'dist/og.png missing — social share card broken');
+  must(existsSync(join(dist, 'og.jpg')), 'dist/og.jpg missing — social share card broken');
+  must(
+    existsSync(join(dist, 'bothy.jpg')),
+    'dist/bothy.jpg missing — nothing behind the words where the room cannot be drawn'
+  );
   must(existsSync(join(dist, 'manifest.webmanifest')), 'dist/manifest.webmanifest missing');
   must(existsSync(join(dist, 'assets')), 'dist/assets/ missing');
 
@@ -49,21 +59,11 @@ if (errors.length === 0) {
       assets.some((f) => f.endsWith('.js')),
       'no .js chunk in dist/assets'
     );
-    must(
-      assets.some((f) => f.endsWith('.wasm')),
-      'no .wasm in dist/assets'
-    );
     // Vite hashes assets as `name-HASH.ext` (8+ char hash before ext).
-    const hashedPattern = /-[A-Za-z0-9_-]{8,}\.[a-z]+$/;
+    const hashedPattern = /-[A-Za-z0-9_-]{8,}\.[a-z][a-z0-9]*$/;
     must(
       assets.every((f) => hashedPattern.test(f)),
       `unhashed assets found (caching policy violation): ${assets.filter((f) => !hashedPattern.test(f)).join(', ')}`
-    );
-    const totalBytes = assets.reduce((sum, f) => sum + statSync(join(dist, 'assets', f)).size, 0);
-    const LIMIT = 200 * 1024;
-    must(
-      totalBytes <= LIMIT,
-      `assets total ${totalBytes} bytes exceeds sanity limit ${LIMIT} — investigate`
     );
   }
 
@@ -105,22 +105,13 @@ if (errors.length === 0) {
         typeof version.hub?.git?.dirty === 'boolean',
         'dist/__version missing boolean hub.git.dirty'
       );
-      must(
-        version.wildHaggisSurvivors?.route === '/wild/',
-        'dist/__version WHS route must be /wild/'
-      );
-      must(
-        typeof version.wildHaggisSurvivors?.build?.mounted === 'boolean',
-        'dist/__version missing boolean wildHaggisSurvivors.build.mounted'
-      );
-      must(
-        version.justFiveMoreMinutes?.route === '/just-five-more-minutes/',
-        'dist/__version JFMM route must be /just-five-more-minutes/'
-      );
-      must(
-        typeof version.justFiveMoreMinutes?.build?.mounted === 'boolean',
-        'dist/__version missing boolean justFiveMoreMinutes.build.mounted'
-      );
+      for (const { versionKey: key, route } of GAME_MOUNTS) {
+        must(version[key]?.route === route, `dist/__version ${key} route must be ${route}`);
+        must(
+          typeof version[key]?.build?.mounted === 'boolean',
+          `dist/__version missing boolean ${key}.build.mounted`
+        );
+      }
     }
   }
 
@@ -129,7 +120,7 @@ if (errors.length === 0) {
     const headers = readFileSync(join(dist, '_headers'), 'utf8');
     must(
       /Content-Security-Policy:.*'wasm-unsafe-eval'/.test(headers),
-      'CSP missing wasm-unsafe-eval (WASM init will fail in production)'
+      'CSP missing wasm-unsafe-eval (a game that needs it would fail in production)'
     );
     must(headers.includes('Strict-Transport-Security'), 'HSTS header missing');
     must(
@@ -140,6 +131,26 @@ if (errors.length === 0) {
       /\/__version[\s\S]*?Cache-Control: public, max-age=0, must-revalidate/.test(headers),
       '/__version revalidation cache header missing'
     );
+  }
+}
+
+if (process.argv.includes('--with-games')) {
+  for (const { id, distDir, route, marker } of GAME_MOUNTS) {
+    const page = join(dist, distDir, 'index.html');
+    if (!existsSync(page)) {
+      errors.push(`${id} is not mounted at dist/${distDir}/`);
+      continue;
+    }
+    const html = readFileSync(page, 'utf8');
+    must(
+      marker.test(html),
+      `dist/${distDir}/ has another game in it: its page does not say ${marker}`
+    );
+    // A build for another address looks for its scripts there, and starts with a blank page.
+    const astray = [...html.matchAll(/(?:src|href)="(\/[^"]*\/assets\/[^"]*)"/g)]
+      .map(([, path]) => path)
+      .filter((path) => !path.startsWith(`${route}assets/`));
+    must(astray.length === 0, `${id} was not built for ${route}: it asks for ${astray.join(', ')}`);
   }
 }
 

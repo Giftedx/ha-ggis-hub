@@ -1,8 +1,9 @@
 # ADR-0001: Rust/WASM Core, TypeScript Host, Replaceable Renderer
 
-Status: accepted
+Status: superseded
 Date: 2026-05-22
-Related: [Architecture options](../research/2026-05-23-architecture-options-evaluation.md), [Stack decision record](../foundation/05-stack-decision-record.md)
+Superseded by: [ADR-0010](0010-3d-bothy.md)
+Related: the architecture options and the stack decision record, in git history
 
 ## Context
 

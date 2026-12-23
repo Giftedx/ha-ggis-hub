@@ -14,15 +14,16 @@ export interface HubGameDefinition {
 
 export const WILD_HAGGIS_SURVIVORS_GAME_ID = 'wild-haggis-survivors';
 export const JUST_FIVE_MORE_MINUTES_GAME_ID = 'just-five-more-minutes';
+export const ROLL_N_HAGGIS_GAME_ID = 'roll-n-haggis';
 
 export const HUB_GAME_REGISTRY: readonly HubGameDefinition[] = [
   {
+    // Named for the game that was here first, which is now at /wild-survivors/ with no door of its
+    // own. The id stays: it is in visitors' saves.
     id: WILD_HAGGIS_SURVIVORS_GAME_ID,
-    title: 'Wild Haggis Survivors',
+    title: 'Wild Haggis',
     status: 'playable',
-    // Option B (ADR-0003): WHS build is mounted under this Pages project at
-    // /wild/ (copied into dist/wild/ by scripts/copy-game-build.mjs). Same-origin
-    // route — no external redirect. Canonical home: ha.ggis.xyz/wild.
+    // Every game is a build of its own, copied under its route by scripts/build-all.mjs (ADR-0003).
     launch: { kind: 'route', target: '/wild/' },
   },
   {
@@ -32,12 +33,12 @@ export const HUB_GAME_REGISTRY: readonly HubGameDefinition[] = [
     launch: { kind: 'route', target: '/just-five-more-minutes/' },
   },
   {
-    // Comin' wi' the next moon — placeholder for the next door in the
-    // bothy. Title is Scots-tinted lobby voice, not a final game name.
-    id: 'future-bothy',
-    title: "Comin' Wi' The Next Moon",
-    status: 'coming-soon',
-    launch: { kind: 'none' },
+    // To shut this door again, make it 'coming-soon' with launch 'none': the
+    // bothy then freezes it over and answers knocks instead.
+    id: ROLL_N_HAGGIS_GAME_ID,
+    title: "Roll 'n' Haggis",
+    status: 'playable',
+    launch: { kind: 'route', target: '/roll/' },
   },
 ];
 
@@ -50,39 +51,6 @@ export function getGameById(
   id: string
 ): HubGameDefinition | undefined {
   return registry.find((game) => game.id === id);
-}
-
-/** Room door ids and launchability must match the static game registry.
- *  Catches drift in both directions: a new door without a registry entry,
- *  and a playable registry entry with no room door. */
-export function validateRoomRegistryCoherence(
-  roomDoors: ReadonlyArray<{ readonly id: string; readonly status: 'launchable' | 'locked' }>,
-  registry: readonly HubGameDefinition[]
-): string[] {
-  const errors: string[] = [];
-
-  for (const door of roomDoors) {
-    const game = getGameById(registry, door.id);
-    if (game === undefined) {
-      errors.push(`Room door "${door.id}" has no registry entry`);
-      continue;
-    }
-    if (door.status === 'launchable' && game.status !== 'playable') {
-      errors.push(`Launchable room door "${door.id}" maps to non-playable registry entry`);
-    }
-    if (door.status === 'locked' && game.status === 'playable') {
-      errors.push(`Locked room door "${door.id}" maps to playable registry entry`);
-    }
-  }
-
-  const roomDoorIds = new Set(roomDoors.map((d) => d.id));
-  for (const game of registry) {
-    if (game.status === 'playable' && !roomDoorIds.has(game.id)) {
-      errors.push(`Playable registry game "${game.id}" has no room door`);
-    }
-  }
-
-  return errors;
 }
 
 export function validateGameRegistry(registry: readonly HubGameDefinition[]): string[] {

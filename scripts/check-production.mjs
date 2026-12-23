@@ -1,11 +1,12 @@
 import { pathToFileURL } from 'node:url';
+import { GAME_MOUNTS } from './game-mounts.mjs';
 
 export const HUB_URL = 'https://ha.ggis.xyz/';
 export const APEX_PROBE_URL = 'https://ggis.xyz/__haggis_probe?check=redirect';
 export const EXPECTED_APEX_LOCATION = 'https://ha.ggis.xyz/__haggis_probe?check=redirect';
-export const WILD_ROUTE_URL = 'https://ha.ggis.xyz/wild/';
-export const JUST_FIVE_MORE_MINUTES_ROUTE_URL = 'https://ha.ggis.xyz/just-five-more-minutes/';
 export const VERSION_URL = 'https://ha.ggis.xyz/__version';
+/** A script that is not there. */
+export const GONE_URL = 'https://ha.ggis.xyz/assets/index-NOTTHERE.js';
 
 export const requiredProductionHeaders = [
   { name: 'strict-transport-security', value: 'max-age=31536000; includeSubDomains; preload' },
@@ -22,6 +23,9 @@ export const requiredProductionHeaders = [
   },
 ];
 
+/** Every game behind a door, with the address of its page. */
+const MOUNTED = GAME_MOUNTS.map((mount) => ({ ...mount, url: new URL(mount.route, HUB_URL).href }));
+
 const REQUIRED_CSP_SNIPPETS = [
   "default-src 'self'",
   "base-uri 'none'",
@@ -36,17 +40,23 @@ const SHA_1_PATTERN = /^[a-f0-9]{40}$/i;
 const SHA_256_PATTERN = /^[a-f0-9]{64}$/i;
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-export function extractAssetPaths(html) {
-  return [
-    ...new Set(
-      [
-        ...String(html).matchAll(
-          /["']((?:\/assets\/|\/wild\/assets\/|\/just-five-more-minutes\/assets\/)[^"']+\.(?:css|js|wasm))["']/g
-        ),
-      ].map((match) => match[1])
-    ),
-  ];
+/** Scripts and styles a page loads from its own site. `page` is where relative links start from. */
+export function extractAssetPaths(html, page = HUB_URL) {
+  const found = [...String(html).matchAll(/["']([^"'\s]*\bassets\/[^"'\s]+\.(?:css|js|wasm))["']/g)]
+    .map((match) => new URL(match[1], page))
+    .filter((url) => url.origin === new URL(HUB_URL).origin)
+    .map((url) => url.pathname);
+  return [...new Set(found)];
 }
+
+const assetsOf = (html, page) =>
+  extractAssetPaths(html ?? '', page).filter((path) =>
+    path.startsWith(`${new URL(page).pathname}assets/`)
+  );
+
+/** Asked for again on every visit, so that a deploy or a rollback is seen at once. */
+const isFresh = (cacheControl) =>
+  cacheControl.includes('max-age=0') && cacheControl.includes('must-revalidate');
 
 export function collectProductionProbeFailures(probe) {
   return [
@@ -55,32 +65,21 @@ export function collectProductionProbeFailures(probe) {
     ...validateAssets({
       idPrefix: 'asset',
       ownerUrl: HUB_URL,
-      expectedPaths: extractAssetPaths(probe.hub?.body ?? '').filter((path) =>
-        path.startsWith('/assets/')
-      ),
+      expectedPaths: assetsOf(probe.hub?.body, HUB_URL),
       assets: probe.assets ?? [],
     }),
-    ...validateWild(probe.wild),
-    ...validateAssets({
-      idPrefix: 'wild-asset',
-      ownerUrl: WILD_ROUTE_URL,
-      expectedPaths: extractAssetPaths(probe.wild?.body ?? '').filter((path) =>
-        path.startsWith('/wild/assets/')
-      ),
-      assets: probe.wildAssets ?? [],
-      missingHashedId: 'wild-no-hashed-assets',
-    }),
-    ...validateJustFiveMoreMinutes(probe.justFiveMoreMinutes),
-    ...validateAssets({
-      idPrefix: 'jfmm-asset',
-      ownerUrl: JUST_FIVE_MORE_MINUTES_ROUTE_URL,
-      expectedPaths: extractAssetPaths(probe.justFiveMoreMinutes?.body ?? '').filter((path) =>
-        path.startsWith('/just-five-more-minutes/assets/')
-      ),
-      assets: probe.justFiveMoreMinutesAssets ?? [],
-      missingHashedId: 'jfmm-no-hashed-assets',
-    }),
+    ...MOUNTED.flatMap((game) => [
+      ...validateGame(game, probe[game.versionKey]),
+      ...validateAssets({
+        idPrefix: `${game.short}-asset`,
+        ownerUrl: game.url,
+        expectedPaths: assetsOf(probe[game.versionKey]?.body, game.url),
+        assets: probe[`${game.versionKey}Assets`] ?? [],
+        missingHashedId: `${game.short}-no-hashed-assets`,
+      }),
+    ]),
     ...validateVersion(probe.version),
+    ...validateGone(probe.gone),
   ];
 }
 
@@ -105,7 +104,7 @@ function validateHub(hub) {
   failures.push(...validateRequiredHeaders('hub', hub?.url ?? HUB_URL, hub?.headers ?? {}));
 
   const cacheControl = hub?.headers?.['cache-control'] ?? '';
-  if (!cacheControl.includes('max-age=0') || !cacheControl.includes('must-revalidate')) {
+  if (!isFresh(cacheControl)) {
     failures.push(
       failure(
         'hub-cache-control',
@@ -151,6 +150,17 @@ function validateRequiredHeaders(idPrefix, url, headers) {
   return failures;
 }
 
+/** After a deploy, somebody still asks for the last one's scripts. A page that is kept is worse than none. */
+function validateGone(gone) {
+  const at = gone?.url ?? GONE_URL;
+  if (gone?.error !== undefined) return [failure('gone-fetch-error', at, gone.error)];
+  const kept = /immutable/.test(gone?.headers?.['cache-control'] ?? '');
+  if (gone?.status === 404 && !kept) return [];
+  return [
+    failure('gone-status', at, `status ${gone?.status}${kept ? ', immutable' : ''}; want 404`),
+  ];
+}
+
 function validateApexRedirect(apexRedirect) {
   if (apexRedirect?.error !== undefined) {
     return [failure('apex-fetch-error', apexRedirect.url ?? APEX_PROBE_URL, apexRedirect.error)];
@@ -188,14 +198,14 @@ function validateAssets({ idPrefix, ownerUrl, expectedPaths, assets, missingHash
       failure(
         missingHashedId ?? `${idPrefix}-none-hashed`,
         ownerUrl,
-        `no hashed ${expectedAssetPrefix(expectedPaths)} references found`
+        `no hashed ${new URL(ownerUrl).pathname}assets/* references found`
       )
     );
   }
   if (assets.length !== expectedPaths.length) {
     failures.push(
       failure(
-        'asset-count',
+        `${idPrefix}-count`,
         ownerUrl,
         `fetched ${assets.length} assets; expected ${expectedPaths.length}`
       )
@@ -233,103 +243,28 @@ function validateAssets({ idPrefix, ownerUrl, expectedPaths, assets, missingHash
   return failures;
 }
 
-function expectedAssetPrefix(expectedPaths) {
-  if (expectedPaths.some((path) => path.startsWith('/wild/'))) {
-    return '/wild/assets/*';
-  }
-  if (expectedPaths.some((path) => path.startsWith('/just-five-more-minutes/'))) {
-    return '/just-five-more-minutes/assets/*';
-  }
-  return '/assets/*';
-}
-
-function validateWild(wild) {
-  if (wild?.error !== undefined) {
-    return [failure('wild-fetch-error', wild.url ?? WILD_ROUTE_URL, wild.error)];
+function validateGame(game, page) {
+  const at = page?.url ?? game.url;
+  if (page?.error !== undefined) {
+    return [failure(`${game.short}-fetch-error`, at, page.error)];
   }
   const failures = [];
-  if (wild?.url !== WILD_ROUTE_URL) {
-    failures.push(
-      failure(
-        'wild-route-url',
-        wild?.url ?? '<missing>',
-        `want same-origin route ${WILD_ROUTE_URL}`
-      )
-    );
-  }
-  if (wild?.status !== 200) {
-    failures.push(
-      failure('wild-status', wild?.url ?? WILD_ROUTE_URL, `status ${wild?.status}; want 200`)
-    );
-  }
-  if (!/^text\/html\b/i.test(wild?.headers?.['content-type'] ?? '')) {
-    failures.push(
-      failure(
-        'wild-content-type',
-        wild?.url ?? WILD_ROUTE_URL,
-        `content-type ${wild?.headers?.['content-type'] ?? '<missing>'}; want text/html`
-      )
-    );
-  }
-  if (!/Wild Haggis Survivors/i.test(wild?.body ?? '')) {
-    failures.push(
-      failure('wild-html-marker', wild?.url ?? WILD_ROUTE_URL, 'missing WHS HTML marker')
-    );
-  }
-  failures.push(
-    ...validateRequiredHeaders('wild', wild?.url ?? WILD_ROUTE_URL, wild?.headers ?? {})
+  const type = page?.headers?.['content-type'] ?? '';
+  const must = (ok, id, detail) => {
+    if (!ok) failures.push(failure(`${game.short}-${id}`, at, detail));
+  };
+  must(page?.url === game.url, 'route-url', `want same-origin route ${game.url}`);
+  must(page?.status === 200, 'status', `status ${page?.status}; want 200`);
+  must(/^text\/html\b/i.test(type), 'content-type', `content-type ${type}; want text/html`);
+  // A game that is not mounted falls through to the hub's own page, which is why this looks.
+  must(game.marker.test(page?.body ?? ''), 'html-marker', `the page does not say ${game.marker}`);
+  const cacheControl = page?.headers?.['cache-control'] ?? '';
+  must(
+    isFresh(cacheControl),
+    'cache-control',
+    `cache-control ${cacheControl || '<missing>'}; want max-age=0, must-revalidate`
   );
-  return failures;
-}
-
-function validateJustFiveMoreMinutes(jfmm) {
-  if (jfmm?.error !== undefined) {
-    return [failure('jfmm-fetch-error', jfmm.url ?? JUST_FIVE_MORE_MINUTES_ROUTE_URL, jfmm.error)];
-  }
-  const failures = [];
-  if (jfmm?.url !== JUST_FIVE_MORE_MINUTES_ROUTE_URL) {
-    failures.push(
-      failure(
-        'jfmm-route-url',
-        jfmm?.url ?? '<missing>',
-        `want same-origin route ${JUST_FIVE_MORE_MINUTES_ROUTE_URL}`
-      )
-    );
-  }
-  if (jfmm?.status !== 200) {
-    failures.push(
-      failure(
-        'jfmm-status',
-        jfmm?.url ?? JUST_FIVE_MORE_MINUTES_ROUTE_URL,
-        `status ${jfmm?.status}; want 200`
-      )
-    );
-  }
-  if (!/^text\/html\b/i.test(jfmm?.headers?.['content-type'] ?? '')) {
-    failures.push(
-      failure(
-        'jfmm-content-type',
-        jfmm?.url ?? JUST_FIVE_MORE_MINUTES_ROUTE_URL,
-        `content-type ${jfmm?.headers?.['content-type'] ?? '<missing>'}; want text/html`
-      )
-    );
-  }
-  if (!/Just Five More Minutes/i.test(jfmm?.body ?? '')) {
-    failures.push(
-      failure(
-        'jfmm-html-marker',
-        jfmm?.url ?? JUST_FIVE_MORE_MINUTES_ROUTE_URL,
-        'missing Just Five More Minutes HTML marker'
-      )
-    );
-  }
-  failures.push(
-    ...validateRequiredHeaders(
-      'jfmm',
-      jfmm?.url ?? JUST_FIVE_MORE_MINUTES_ROUTE_URL,
-      jfmm?.headers ?? {}
-    )
-  );
+  failures.push(...validateRequiredHeaders(game.short, at, page?.headers ?? {}));
   return failures;
 }
 
@@ -353,7 +288,7 @@ function validateVersion(version) {
     );
   }
   const cacheControl = version?.headers?.['cache-control'] ?? '';
-  if (!cacheControl.includes('max-age=0') || !cacheControl.includes('must-revalidate')) {
+  if (!isFresh(cacheControl)) {
     failures.push(
       failure(
         'version-cache-control',
@@ -410,146 +345,43 @@ function validateVersion(version) {
       failure('version-hub-dirty', version?.url ?? VERSION_URL, 'hub.git.dirty must be boolean')
     );
   }
-  if (manifest.wildHaggisSurvivors?.route !== '/wild/') {
-    failures.push(
-      failure('version-whs-route', version?.url ?? VERSION_URL, 'WHS route must be /wild/')
+  for (const game of MOUNTED) {
+    const { route, source, build } = manifest[game.versionKey] ?? {};
+    const must = (ok, id, detail) => {
+      if (!ok) {
+        const where = version?.url ?? VERSION_URL;
+        failures.push(failure(`version-${game.short}-${id}`, where, detail));
+      }
+    };
+    must(route === game.route, 'route', `${game.versionKey}.route must be ${game.route}`);
+    // A game can be deployed from a folder that is not a git checkout, and then says so.
+    const unknown = source?.present === false && source.commit === null;
+    must(
+      unknown || SHA_1_PATTERN.test(source?.commit ?? ''),
+      'commit',
+      `${game.versionKey}.source.commit must be a 40-hex git SHA, or null if not from git`
     );
-  }
-  if (!SHA_1_PATTERN.test(manifest.wildHaggisSurvivors?.source?.commit ?? '')) {
-    failures.push(
-      failure(
-        'version-whs-commit',
-        version?.url ?? VERSION_URL,
-        'wildHaggisSurvivors.source.commit must be a 40-hex git SHA'
-      )
+    must(
+      unknown || typeof source?.dirty === 'boolean',
+      'dirty',
+      `${game.versionKey}.source.dirty must be boolean`
     );
-  }
-  if (typeof manifest.wildHaggisSurvivors?.source?.dirty !== 'boolean') {
-    failures.push(
-      failure(
-        'version-whs-dirty',
-        version?.url ?? VERSION_URL,
-        'wildHaggisSurvivors.source.dirty must be boolean'
-      )
+    must(build?.mounted === true, 'build', `${game.versionKey} is not mounted`);
+    if (build?.mounted !== true) continue;
+    must(
+      Number.isInteger(build.assetCount) && build.assetCount > 0,
+      'asset-count',
+      `${game.versionKey}.build.assetCount must be positive`
     );
-  }
-  if (manifest.wildHaggisSurvivors?.build?.mounted !== true) {
-    failures.push(
-      failure(
-        'version-whs-build',
-        version?.url ?? VERSION_URL,
-        'WHS mounted build provenance missing'
-      )
-    );
-  }
-  if (
-    !Number.isInteger(manifest.wildHaggisSurvivors?.build?.assetCount) ||
-    manifest.wildHaggisSurvivors.build.assetCount < 1
-  ) {
-    failures.push(
-      failure(
-        'version-whs-asset-count',
-        version?.url ?? VERSION_URL,
-        'WHS assetCount must be positive'
-      )
-    );
-  }
-  if (!SHA_256_PATTERN.test(manifest.wildHaggisSurvivors?.build?.fingerprint ?? '')) {
-    failures.push(
-      failure(
-        'version-whs-fingerprint',
-        version?.url ?? VERSION_URL,
-        'WHS build fingerprint must be sha256'
-      )
-    );
-  }
-  if (!SHA_256_PATTERN.test(manifest.wildHaggisSurvivors?.build?.indexSha256 ?? '')) {
-    failures.push(
-      failure(
-        'version-whs-index-sha',
-        version?.url ?? VERSION_URL,
-        'WHS indexSha256 must be sha256'
-      )
-    );
-  }
-  if (manifest.justFiveMoreMinutes?.route !== '/just-five-more-minutes/') {
-    failures.push(
-      failure(
-        'version-jfmm-route',
-        version?.url ?? VERSION_URL,
-        'JFMM route must be /just-five-more-minutes/'
-      )
-    );
-  }
-  if (
-    manifest.justFiveMoreMinutes?.source?.commit !== null &&
-    !SHA_1_PATTERN.test(manifest.justFiveMoreMinutes?.source?.commit ?? '')
-  ) {
-    failures.push(
-      failure(
-        'version-jfmm-commit',
-        version?.url ?? VERSION_URL,
-        'justFiveMoreMinutes.source.commit must be null or a 40-hex git SHA'
-      )
-    );
-  }
-  if (
-    manifest.justFiveMoreMinutes?.source?.present !== false &&
-    typeof manifest.justFiveMoreMinutes?.source?.dirty !== 'boolean'
-  ) {
-    failures.push(
-      failure(
-        'version-jfmm-dirty',
-        version?.url ?? VERSION_URL,
-        'justFiveMoreMinutes.source.dirty must be boolean'
-      )
-    );
-  }
-  if (manifest.justFiveMoreMinutes?.build?.mounted !== true) {
-    failures.push(
-      failure(
-        'version-jfmm-build',
-        version?.url ?? VERSION_URL,
-        'JFMM mounted build provenance missing'
-      )
-    );
-  }
-  if (
-    manifest.justFiveMoreMinutes?.build?.mounted === true &&
-    (!Number.isInteger(manifest.justFiveMoreMinutes.build?.assetCount) ||
-      manifest.justFiveMoreMinutes.build.assetCount < 1)
-  ) {
-    failures.push(
-      failure(
-        'version-jfmm-asset-count',
-        version?.url ?? VERSION_URL,
-        'JFMM assetCount must be positive when mounted'
-      )
-    );
-  }
-  if (
-    manifest.justFiveMoreMinutes?.build?.mounted === true &&
-    !SHA_256_PATTERN.test(manifest.justFiveMoreMinutes.build?.fingerprint ?? '')
-  ) {
-    failures.push(
-      failure(
-        'version-jfmm-fingerprint',
-        version?.url ?? VERSION_URL,
-        'JFMM build fingerprint must be sha256 when mounted'
-      )
-    );
-  }
-  if (
-    manifest.justFiveMoreMinutes?.build?.mounted === true &&
-    !SHA_256_PATTERN.test(manifest.justFiveMoreMinutes.build?.indexSha256 ?? '')
-  ) {
-    failures.push(
-      failure(
-        'version-jfmm-index-sha',
-        version?.url ?? VERSION_URL,
-        'JFMM indexSha256 must be sha256 when mounted'
-      )
-    );
+    for (const [id, key] of [
+      ['fingerprint', 'fingerprint'],
+      ['index-sha', 'indexSha256'],
+    ])
+      must(
+        SHA_256_PATTERN.test(build[key] ?? ''),
+        id,
+        `${game.versionKey}.build.${key} must be sha256`
+      );
   }
   return failures;
 }
@@ -559,49 +391,28 @@ function failure(id, url, detail) {
 }
 
 export async function runProductionProbe() {
-  const hub = await fetchText(HUB_URL, { redirect: 'follow' });
-  const apexRedirect = await fetchText(APEX_PROBE_URL, { redirect: 'manual' });
-  const wild = await fetchText(WILD_ROUTE_URL, { redirect: 'follow' });
-  const justFiveMoreMinutes = await fetchText(JUST_FIVE_MORE_MINUTES_ROUTE_URL, {
-    redirect: 'follow',
-  });
-  const version = await fetchText(VERSION_URL, { redirect: 'follow' });
-  const assets = [];
-  if (hub.error === undefined) {
-    for (const assetPath of extractAssetPaths(hub.body).filter((path) =>
-      path.startsWith('/assets/')
-    )) {
-      assets.push(await fetchText(new URL(assetPath, HUB_URL).href, { redirect: 'follow' }));
-    }
-  }
-  const wildAssets = [];
-  if (wild.error === undefined) {
-    for (const assetPath of extractAssetPaths(wild.body).filter((path) =>
-      path.startsWith('/wild/assets/')
-    )) {
-      wildAssets.push(await fetchText(new URL(assetPath, HUB_URL).href, { redirect: 'follow' }));
-    }
-  }
-  const justFiveMoreMinutesAssets = [];
-  if (justFiveMoreMinutes.error === undefined) {
-    for (const assetPath of extractAssetPaths(justFiveMoreMinutes.body).filter((path) =>
-      path.startsWith('/just-five-more-minutes/assets/')
-    )) {
-      justFiveMoreMinutesAssets.push(
-        await fetchText(new URL(assetPath, HUB_URL).href, { redirect: 'follow' })
-      );
-    }
-  }
-  return {
-    hub,
-    apexRedirect,
-    assets,
-    wild,
-    wildAssets,
-    justFiveMoreMinutes,
-    justFiveMoreMinutesAssets,
-    version,
+  const page = async (url) => {
+    const body = await fetchText(url, { redirect: 'follow' });
+    const paths = body.error === undefined ? assetsOf(body.body, url) : [];
+    const get = (path) => fetchText(new URL(path, HUB_URL).href, { redirect: 'follow' });
+    return [body, await Promise.all(paths.map(get))];
   };
+  const [[hub, assets], apexRedirect, version, gone, games] = await Promise.all([
+    page(HUB_URL),
+    fetchText(APEX_PROBE_URL, { redirect: 'manual' }),
+    fetchText(VERSION_URL, { redirect: 'follow' }),
+    fetchText(GONE_URL, { redirect: 'follow' }),
+    Promise.all(
+      MOUNTED.map(async (game) => {
+        const [body, its] = await page(game.url);
+        return [
+          [game.versionKey, body],
+          [`${game.versionKey}Assets`, its],
+        ];
+      })
+    ),
+  ]);
+  return { hub, assets, apexRedirect, version, gone, ...Object.fromEntries(games.flat()) };
 }
 
 async function fetchText(url, init) {
@@ -654,7 +465,7 @@ async function main() {
     return;
   }
   console.log(
-    'production-check OK — ha.ggis.xyz, ggis.xyz redirect, headers/CSP, immutable assets, /wild/, /just-five-more-minutes/, and /__version verified'
+    `production-check OK — ha.ggis.xyz, ggis.xyz redirect, headers/CSP, immutable assets, ${GAME_MOUNTS.map((mount) => mount.route).join(', ')} and /__version verified`
   );
 }
 

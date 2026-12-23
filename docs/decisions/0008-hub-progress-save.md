@@ -1,8 +1,9 @@
 # ADR-0008: Hub Progress Save
 
 Status: accepted
+Now: the record and its schema stand. The Rust sim and the painted room it mentions went with [ADR-0010](0010-3d-bothy.md)
 Date: 2026-07-10
-Related: [Data and save boundaries](../architecture/data-and-save-boundaries.md), [ADR-0007](0007-hub-settings-persistence.md), [Craft commitments](../foundation/12-craft-commitments.md), [Implementation sequence — Slice 7](../plans/2026-05-22-implementation-sequence.md)
+Related: [Saves](../architecture.md#saves), [ADR-0007](0007-hub-settings-persistence.md)
 
 ## Context
 

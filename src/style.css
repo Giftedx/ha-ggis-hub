@@ -1,348 +1,835 @@
-/* Old Standard TT — self-hosted latin subset, v22.
-   Source: Google Fonts (fonts.google.com/specimen/Old+Standard+TT).
-   License: SIL Open Font License 1.1 (OFL-1.1). */
 @font-face {
-  font-family: 'Old Standard TT';
-  font-style: normal;
+  font-family: 'Young Serif';
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/old-standard-tt-latin-400.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('@fontsource/young-serif/files/young-serif-latin-400-normal.woff2') format('woff2');
 }
-
 @font-face {
-  font-family: 'Old Standard TT';
-  font-style: italic;
-  font-weight: 400;
+  font-family: 'Alegreya Sans';
+  font-weight: 500;
   font-display: swap;
-  src: url('/fonts/old-standard-tt-latin-400i.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2') format('woff2');
 }
-
 @font-face {
-  font-family: 'Old Standard TT';
-  font-style: normal;
+  font-family: 'Alegreya Sans';
   font-weight: 700;
   font-display: swap;
-  src: url('/fonts/old-standard-tt-latin-700.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2') format('woff2');
 }
-
 :root {
-  color-scheme: light dark;
-  /* Hub Dawn Bothy tokens — locked in docs/decisions/0006-hub-visual-direction-highland-dawn-bothy.md.
-     The hub has its OWN palette/typography; it does NOT adopt WHS's DESIGN.md tokens. */
-  --hub-peat-brown:     #3a2418;
-  --hub-oat-tan:        #c4a878;
-  --hub-tatties-cream:  #f0e6c8;
-  --hub-neeps-orange:   #e4a020;
-  --hub-heather-purple: #7a4a9c;
-  --hub-dawn-pink:      #f4c8b8;
-  --hub-whisky-amber:   #c8842a;
-  --hub-bracken-green:  #5a7a5a;
-  --hub-cairn-stone:    #b8a878;
-  --hub-ember-red:      #c44218;
-  --hub-ink-deep:       #1a0e08;
-
-  color: var(--hub-tatties-cream);
-  background: var(--hub-peat-brown);
-  font-family: 'Old Standard TT', Georgia, "Iowan Old Style", "Apple Garamond",
-               Baskerville, "Times New Roman", serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  color-scheme: dark;
+  --ink: #fff1d6;
+  --dim: #e6cdb0;
+  --night: #13090f;
+  --ember: #ffb454;
+  --heather: #6d3a72;
+  /* What a notch or a home bar takes up. */
+  --top: env(safe-area-inset-top, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --left: env(safe-area-inset-left, 0px);
 }
-
 * {
   box-sizing: border-box;
+  margin: 0;
 }
-
 html,
 body {
+  height: 100%;
+  background: var(--night);
+  color: var(--ink);
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  font:
+    500 17px/1.35 'Alegreya Sans',
+    'Segoe UI',
+    sans-serif;
+}
+/* A fire already lit, for as long as the bothy takes to build. */
+#stage {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(60% 42% at 50% 62%, #7a3414 0%, #3a1716 45%, #13090f 100%);
+}
+#view {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--hub-ink-deep);
-}
-
-#app {
-  position: fixed;
-  inset: 0;
-}
-
-.scene {
-  position: absolute;
-  inset: 0;
   display: block;
-  background: var(--hub-peat-brown);
-  /* Contain ::before's negative z-index fill within this element. */
-  isolation: isolate;
-}
-
-.scene-canvas {
-  display: block;
-  /* 3:2 playfield is centred on the viewport. On widescreens the extra
-     area is the deep peat-brown frame (bothy as a framed picture). On
-     portrait / tall viewports the letterbox bars are filled by a blurred
-     blow-up of the backdrop (.scene::before) so the scene fills the phone
-     instead of floating in dead brown. Transparent so that fill shows. */
-  width: 100vw;
-  height: 100vh;
-  object-fit: contain;
-  background: transparent;
-  image-rendering: auto;
-}
-
-/* Portrait / tall viewports (narrower than the 3:2 playfield): a 3:2 painted
-   room cannot fill a tall phone without cropping the side-wall doors or
-   distorting the painting, so fill the top/bottom letterbox with a blurred,
-   dimmed blow-up of the backdrop. The crisp room sits centred over it; the
-   phone reads as full of scene. Widescreen (aspect >= 3:2) keeps the clean
-   framed border, so the landscape visual golden is unaffected. */
-@media (max-aspect-ratio: 3 / 2) {
-  .scene::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: url('/art/bothy-storybook-backdrop.webp') center center / cover no-repeat;
-    filter: blur(28px) brightness(0.5) saturate(0.85);
-    transform: scale(1.12);
-    pointer-events: none;
-  }
-}
-
-.scene-brand {
-  position: fixed;
-  left: 1.2rem;
-  bottom: 0.85rem;
-  margin: 0;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
-  font-style: italic;
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  opacity: 0.55;
-  text-shadow: 0 1px 8px var(--hub-ink-deep);
-  pointer-events: none;
-  z-index: 2;
+  touch-action: none;
+  outline: none;
+  -webkit-user-select: none;
   user-select: none;
 }
-
-.scene-direct {
-  position: fixed;
-  right: 1.2rem;
-  bottom: 0.85rem;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
-  font-style: italic;
-  font-size: 0.72rem;
-  font-weight: 500;
-  text-decoration: none;
-  letter-spacing: 0.04em;
-  opacity: 0.55;
-  text-shadow: 0 1px 8px var(--hub-ink-deep);
-  pointer-events: auto;
-  transition: color 200ms ease, opacity 200ms ease;
-  z-index: 2;
-}
-
-.scene-direct:hover,
-.scene-direct:focus-visible {
-  color: var(--hub-neeps-orange);
-  opacity: 0.92;
-}
-
-/* Keyboard focus indicator. Colour-shift alone isn't enough — WCAG
-   2.4.7 wants a visible non-colour signal too, so the outline is
-   explicit. Lantern-warm neeps-orange ring matches the hover/focus
-   text colour so the indicator reads as part of the bothy palette. */
-.scene-direct:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-.scene-music,
-.scene-sfx {
-  position: fixed;
-  top: 0.85rem;
-  right: 1.2rem;
-  margin: 0;
-  padding: 0.34rem 0.52rem 0.38rem;
-  color: var(--hub-cairn-stone);
-  background: rgba(26, 14, 8, 0.74);
-  border: 1px solid rgba(184, 168, 120, 0.34);
-  border-radius: 3px;
-  font: inherit;
-  font-size: 0.72rem;
-  font-style: italic;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  opacity: 0.68;
-  cursor: pointer;
-  z-index: 2;
-  transition: color 200ms ease, border-color 200ms ease, opacity 200ms ease;
-}
-
-/* Sounds pill sits left of the music pill. State lives in its text
-   ("sounds on" / "sounds aff") — no persistent highlight, because a
-   default-on control lit orange all session would shout. */
-.scene-sfx {
-  right: 6.1rem;
-}
-
-.scene-music:hover,
-.scene-music:focus-visible,
-.scene-music.is-playing,
-.scene-sfx:hover,
-.scene-sfx:focus-visible {
-  color: var(--hub-neeps-orange);
-  border-color: rgba(228, 160, 32, 0.66);
-  opacity: 0.95;
-}
-
-.scene-music:focus-visible,
-.scene-sfx:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
-}
-
-.scene-music:disabled {
-  cursor: not-allowed;
-  opacity: 0.38;
-}
-
-.scene-fallback {
-  /* Screen-reader-only by default — charter playable path is discoverable
-     without a visible tutorial plate. Semantic content + direct link stay
-     in the DOM for WCAG fallback path; link expands on keyboard focus. */
+header {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-  color: var(--hub-tatties-cream);
-  background: var(--hub-ink-deep);
-  font-family: inherit;
-  font-size: 0.78rem;
-  line-height: 1.35;
-  letter-spacing: 0.01em;
-  z-index: 2;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(14px + var(--top)) calc(18px + var(--right)) 14px calc(18px + var(--left));
   pointer-events: none;
 }
-
-.scene-fallback h2,
-.scene-fallback p {
-  margin: 0;
+h1 {
+  font:
+    400 27px/1 'Young Serif',
+    Georgia,
+    serif;
+  text-shadow: 0 2px 10px #0009;
 }
-
-.scene-fallback h2 {
-  color: var(--hub-cairn-stone);
-  font-size: 0.82rem;
-  font-style: italic;
-  letter-spacing: 0.04em;
+/* Until the room is lit the name is the whole page: big, in the middle, over the glow of the fire. */
+/* How big it is goes in steps: not every browser can divide one length by another. */
+body {
+  --big: 3.4;
+  --zoom: 1;
 }
-
-.scene-fallback p + p {
-  margin-top: 0.35rem;
+@media (max-width: 356px), (max-height: 460px) {
+  body {
+    --big: 3;
+  }
 }
-
-.scene-fallback a {
-  color: var(--hub-neeps-orange);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+@media (min-width: 1300px) and (min-height: 600px) {
+  body {
+    --big: 4.6;
+  }
+}
+@media (min-width: 1800px) and (min-height: 900px) {
+  body {
+    --zoom: 1.25;
+  }
+}
+h1 {
+  transform-origin: 0 0;
+  transition: transform 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.title h1 {
+  transform: translate(
+      calc(50vw / var(--zoom) - 18px - var(--left) - 50% * var(--big)),
+      calc(21vh / var(--zoom))
+    )
+    scale(var(--big));
+}
+#tag {
+  position: absolute;
+  inset: 0 20px auto;
+  top: calc(21vh + 36px * var(--big) * var(--zoom));
+  font-size: clamp(19px, 2vw, 28px);
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 1px 10px #1b0418,
+    0 0 3px #1b0418;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s,
+    visibility 0.4s;
+  pointer-events: none;
+}
+.title #tag {
+  opacity: 1;
+  visibility: visible;
+}
+h1 i {
+  font-style: normal;
+  color: var(--ember);
+  padding: 0 0.06em;
+}
+button,
+a {
+  font: inherit;
+  color: inherit;
   pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-
-.scene-fallback a:focus,
-.scene-fallback a:focus-visible {
-  position: fixed;
-  top: 0.9rem;
-  left: 1.2rem;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 0.55rem 0.7rem 0.6rem;
-  overflow: visible;
-  clip: auto;
-  white-space: normal;
-  max-width: min(21rem, calc(100vw - 2.4rem));
-  background: var(--hub-ink-deep);
-  border: 1px solid rgba(184, 168, 120, 0.28);
-  border-radius: 3px;
-  z-index: 3;
+/* They do nothing until the room is built. */
+.tools {
+  display: flex;
+  gap: 6px;
+  transition:
+    opacity 0.4s,
+    visibility 0.4s;
 }
-
-.scene-fallback a:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
-  border-radius: 2px;
+.tools button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--dim);
+  text-shadow: 0 1px 5px #000c;
+  white-space: nowrap;
 }
-
-.scene-status {
-  position: fixed;
-  top: 0.9rem;
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
-  font-size: 0.9rem;
-  font-style: italic;
-  letter-spacing: 0.02em;
+.tools button::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+.tools button[aria-pressed='true']::before {
+  background: var(--ember);
+  border-color: var(--ember);
+}
+.tools button:hover {
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--ember);
+  outline-offset: 2px;
+}
+/*
+  A signboard for every door, the same wood as the ones on the wall, with a look through the door
+  let into the end of it. They are in the page from the start, so they work before the room does.
+*/
+#doors {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 0 calc(12px + var(--right)) calc(16px + var(--bottom)) calc(12px + var(--left));
   pointer-events: none;
-  z-index: 2;
-  opacity: 0.78;
 }
-
-.scene-status:empty {
+#doors > * {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  text-decoration: none;
+  color: var(--ink);
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+#doors span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 56px;
+  padding: 6px 20px 7px 80px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at calc(100% - 9px) 9px, #0c0507 0 2px, #0000 2.6px),
+    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #0c0507 0 2px, #0000 2.6px),
+    repeating-linear-gradient(178.6deg, #0000 0 5px, #1d090755 5px 6px, #0000 6px 11px),
+    linear-gradient(#6b3420, #45201a 82%, #2e1412);
+  background-color: #4d251b;
+  box-shadow:
+    inset 0 1px 0 #b0694266,
+    0 5px 14px #0008;
+}
+#doors b {
+  font:
+    400 18px/1.15 'Young Serif',
+    Georgia,
+    serif;
+  text-shadow: 0 -1px 0 #1a0806;
+  white-space: nowrap;
+}
+#doors small {
+  font-size: 14.5px;
+  line-height: 1.25;
+  color: #f2d3b3;
+  white-space: nowrap;
+}
+/* The doorway: an arch, with its door's paint round it. */
+#doors img {
+  position: absolute;
+  left: 12px;
+  bottom: 6px;
+  width: 56px;
+  height: 75px;
+  object-fit: cover;
+  border: 3px solid var(--paint);
+  border-radius: 28px 28px 3px 3px;
+  box-shadow: 0 2px 8px #0009;
+  transition:
+    border-color 0.2s,
+    transform 0.25s;
+  transform-origin: 50% 100%;
+}
+#doors > .roll-n-haggis {
+  --paint: #8fc0de;
+}
+#doors > .wild-haggis-survivors {
+  --paint: #b53cab;
+}
+#doors > .just-five-more-minutes {
+  --paint: #ece3cf;
+}
+#doors > .shut {
+  --paint: #6d5a55;
+}
+#doors > .shut img {
+  filter: grayscale(0.8) brightness(0.55);
+}
+#doors > *:hover img,
+#doors > .near img,
+#doors > :focus-visible img {
+  border-color: var(--ember);
+  transform: scale(1.14);
+}
+#doors > .near {
+  transform: translateY(-6px);
+}
+#say {
+  position: absolute;
+  left: 50%;
+  bottom: calc(116px + var(--bottom));
+  width: max-content;
+  max-width: min(620px, calc(100% - 32px));
+  transform: translate(-50%, 8px);
+  padding: 9px 17px;
+  border-radius: 9px;
+  background: #1c0e17e0;
+  font-size: 19px;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+  pointer-events: none;
+}
+#say.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* He is standing where the words would go. */
+#say.up {
+  bottom: auto;
+  top: calc(66px + var(--top));
+}
+.slipped #say {
+  margin-top: 52px;
+}
+#arrive {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 calc(20px + var(--right)) calc(max(9vh, 40px) + var(--bottom)) calc(20px + var(--left));
+  text-align: center;
+  animation: rise 0.7s both;
+  pointer-events: none;
+}
+#arrive h2 {
+  font:
+    400 clamp(34px, 6.4vw, 74px)/1.02 'Young Serif',
+    Georgia,
+    serif;
+  text-shadow:
+    0 3px 26px #1b0418,
+    0 1px 3px #1b0418;
+  text-wrap: balance;
+  margin-bottom: 22px;
+}
+#arrive p {
+  margin: -10px 0 20px;
+  font-size: 20px;
+  text-shadow:
+    0 1px 8px #1b0418,
+    0 0 2px #1b0418;
+}
+#arrive div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+#arrive a,
+#arrive button {
+  min-height: 50px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 10px;
+  font-size: 19px;
+  text-decoration: none;
+  background: #1c0e17d9;
+}
+#arrive .go {
+  background: var(--ember);
+  color: #2a1206;
+  font-weight: 700;
+}
+#arrive .go:hover {
+  background: #ffc678;
+}
+.passing header,
+.passing #doors {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
+}
+[hidden] {
+  display: none !important;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.plain {
+  position: fixed;
+  inset: auto 0 calc(162px + var(--bottom));
+  width: fit-content;
+  max-width: min(60ch, calc(100% - 32px));
+  margin-inline: auto;
+  padding: 10px 18px;
+  border-radius: 9px;
+  background: #1c0e17e8;
+  text-align: center;
+  text-wrap: balance;
+}
+/* No room to roll about in, so a picture of it. */
+body.flat #stage,
+body:has(.plain) #stage {
+  background: #13090f url('/bothy.jpg') center / cover;
+}
+body:not(.lit) .tools {
+  opacity: 0;
+  visibility: hidden;
+}
+body.flat #view,
+body.flat .tools {
   display: none;
 }
-
-@media (max-width: 420px) {
-  .scene-fallback a:focus,
-  .scene-fallback a:focus-visible {
-    top: 0.65rem;
-    left: 0.7rem;
-    max-width: calc(100vw - 1.4rem);
-    padding: 0.45rem 0.55rem;
-    font-size: 0.72rem;
-    line-height: 1.25;
+@media (max-width: 385px) {
+  .tools {
+    gap: 0;
+  }
+  .tools button {
+    padding: 0 7px;
+    font-size: 17px;
   }
 }
-
-/* Dev-mode diagnostics overlay — visible only when ?debug=1 is in the URL.
-   Monospace, top-right, pointer-events off so it never blocks interaction. */
-.debug-overlay {
-  position: fixed;
-  top: 0.7rem;
-  right: 0.8rem;
-  margin: 0;
-  padding: 0.45rem 0.7rem;
-  background: rgba(26, 14, 8, 0.88);
-  color: var(--hub-tatties-cream);
-  font-family: 'Menlo', 'Consolas', 'Courier New', monospace;
-  font-size: 0.72rem;
-  line-height: 1.55;
-  letter-spacing: 0.01em;
+@media (max-width: 350px) {
+  .tools {
+    margin-right: -8px;
+  }
+  .tools button {
+    padding: 0 5px;
+    font-size: 15px;
+  }
+  .tools button::before {
+    margin-right: 5px;
+  }
+}
+/* No room for what each game is, so only its name, with the doorway standing on it. */
+@media (max-width: 860px) {
+  #doors {
+    gap: 8px;
+    padding-inline: calc(8px + var(--left)) calc(8px + var(--right));
+  }
+  #doors > * {
+    flex: 0 1 172px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #doors img {
+    position: relative;
+    inset: auto;
+    margin-bottom: -6px;
+    width: 58px;
+    height: 74px;
+    border-radius: 29px 29px 3px 3px;
+    z-index: 1;
+  }
+  #doors span {
+    align-self: stretch;
+    min-height: 60px;
+    padding: 10px 5px 7px;
+    text-align: center;
+  }
+  #doors b {
+    font-size: clamp(14px, 4vw, 17px);
+    line-height: 1.08;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  #doors small {
+    display: none;
+  }
+  #say {
+    bottom: calc(162px + var(--bottom));
+    font-size: 18px;
+  }
+}
+@media (max-width: 640px) {
+  header {
+    padding: calc(10px + var(--top)) calc(12px + var(--right)) 10px calc(16px + var(--left));
+  }
+}
+/* A big screen is looked at from further off. */
+@media (min-width: 1800px) and (min-height: 900px) {
+  header,
+  #doors,
+  #say,
+  #slip,
+  #arrive {
+    zoom: var(--zoom);
+  }
+}
+@media (max-height: 460px) {
+  /* Up in the sky, where it does not cover him. */
+  #say,
+  #say.up {
+    inset: calc(50px + var(--top)) auto auto 50%;
+    max-width: calc(100% - 32px);
+    font-size: 17px;
+    line-height: 1.2;
+  }
+  .title #say {
+    inset: calc(6px + var(--top)) auto auto calc(10px + var(--left));
+    max-width: calc(100% - 320px);
+    transform: none;
+  }
+  .slipped #say {
+    margin-top: 44px;
+  }
+  #slip {
+    top: calc(50px + var(--top));
+  }
+  #doors {
+    padding-bottom: calc(8px + var(--bottom));
+  }
+  #doors > * {
+    flex: none;
+    display: block;
+  }
+  #doors img {
+    position: absolute;
+    inset: auto auto 5px 8px;
+    margin: 0;
+    width: 36px;
+    height: 46px;
+    border-width: 2px;
+    border-radius: 18px 18px 2px 2px;
+  }
+  #doors span {
+    min-height: 44px;
+    padding: 4px 14px 5px 53px;
+    text-align: left;
+  }
+  #doors b {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  #doors small {
+    display: none;
+  }
+  .plain {
+    inset: calc(6px + var(--top)) 0 auto;
+    padding-block: 4px;
+  }
+  .title h1 {
+    transform: translate(calc(50vw - 18px - var(--left) - 50% * var(--big)), 20vh) scale(var(--big));
+  }
+  #tag {
+    top: calc(20vh + 36px * var(--big));
+  }
+  header {
+    padding-block: calc(4px + var(--top)) 4px;
+  }
+  #arrive {
+    padding-bottom: calc(20px + var(--bottom));
+  }
+  #arrive h2 {
+    margin-bottom: 12px;
+  }
+}
+/* A very small window, or a page made four times bigger to be read: the names, and nothing to lean on. */
+@media (max-height: 460px) and (max-width: 640px) {
+  #doors > * {
+    flex: 0 1 auto;
+  }
+  #doors img {
+    display: none;
+  }
+  #doors span {
+    padding: 4px 12px 5px;
+    text-align: center;
+  }
+  #doors b {
+    font-size: 14px;
+    white-space: normal;
+  }
+  #say,
+  #say.up,
+  .plain {
+    top: calc(50px + var(--top));
+    max-width: calc(100% - 24px);
+  }
+  #arrive h2 {
+    font-size: 24px;
+    margin-bottom: 12px;
+  }
+  #arrive p {
+    margin: -6px 0 10px;
+    font-size: 17px;
+  }
+  /* One thing at a time. */
+  body.passing #slip.on,
+  .title #say {
+    opacity: 0;
+  }
+}
+/* ---------- the bothy book ---------- */
+/* Not a switch like its neighbours: two pages and a spine. */
+#book::before {
+  width: 15px;
+  height: 11px;
+  border: 0;
+  border-radius: 2px;
+  vertical-align: -1px;
+  background: linear-gradient(90deg, currentColor 45%, #0000 45% 55%, currentColor 55%);
+}
+#book.new {
+  color: var(--ember);
+}
+#book.new::before {
+  box-shadow: 0 0 11px 2px #ffb454aa;
+}
+/* A slip of paper from it, when something has been written in. */
+#slip {
+  position: absolute;
+  right: calc(18px + var(--right));
+  top: calc(64px + var(--top));
+  max-width: calc(100% - 32px);
+  padding: 7px 14px 8px;
+  background: #f3e6c4;
+  color: #3a2028;
+  font-weight: 700;
+  border-left: 5px solid #b0342b;
+  box-shadow: 0 5px 16px #000a;
+  transform: translateY(-12px) rotate(-1.2deg);
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
   pointer-events: none;
-  z-index: 10;
-  border: 1px solid rgba(184, 168, 120, 0.2);
-  border-radius: 3px;
-  white-space: pre;
-  user-select: none;
+}
+#slip.on {
+  opacity: 1;
+  transform: rotate(-1.2deg);
+}
+#ledger {
+  --rule: #a9845633;
+  width: min(1040px, 100vw - 20px);
+  max-height: calc(100dvh - 20px - var(--top) - var(--bottom));
+  margin: auto;
+  padding: 14px;
+  border: 0;
+  border-radius: 12px;
+  /* Oxblood boards round the pages. */
+  background: linear-gradient(#7a2529, #571619);
+  box-shadow:
+    inset 0 0 0 2px #c08a4a55,
+    0 24px 70px #000c;
+  color: #3a2028;
+  overflow: auto;
+  overscroll-behavior: contain;
+  animation: rise 0.35s both;
+}
+#ledger::backdrop {
+  background: #13090fb8;
+}
+#ledger .spread {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+#ledger section {
+  padding: 30px 38px 24px;
+  background:
+    linear-gradient(90deg, #0000 86%, #8a5a3240),
+    radial-gradient(120% 90% at 30% 20%, #f9efd3, #eedcb4) #eedcb4;
+  border-radius: 5px 0 0 5px;
+}
+#ledger section + section {
+  background:
+    linear-gradient(270deg, #0000 86%, #8a5a3240),
+    radial-gradient(120% 90% at 70% 20%, #f9efd3, #eedcb4) #eedcb4;
+  border-radius: 0 5px 5px 0;
+}
+#ledger h2 {
+  font:
+    400 34px/1.05 'Young Serif',
+    Georgia,
+    serif;
+  color: #7a2529;
+  margin-bottom: 6px;
+}
+#ledger ul {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+}
+#ledger li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#ledger svg {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border: 1.5px dashed #9b7c5a;
+  border-radius: 50%;
+  fill: none;
+  stroke: #9b7c5a;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#ledger .done svg {
+  border: 2.5px solid #a32f2a;
+  stroke: #a32f2a;
+  rotate: -9deg;
+}
+#ledger .done:nth-child(even) svg {
+  rotate: 7deg;
+}
+#ledger .fresh svg {
+  animation: stamped 0.45s 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes stamped {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+/* In pencil, until somebody does it. */
+#ledger i {
+  color: #6f543e;
+}
+#ledger b {
+  display: block;
+  font:
+    400 18px/1.2 'Young Serif',
+    Georgia,
+    serif;
+}
+#ledger small {
+  font-size: 15px;
+  color: #6b4a3c;
+}
+#ledger .tally {
+  padding-right: 90px;
+  font-weight: 700;
+  color: #7a2529;
+}
+#ledger dl {
+  margin: 18px 0;
+}
+#ledger dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+#ledger dd {
+  font-weight: 700;
+  text-align: right;
+}
+#ledger footer {
+  font-size: 15px;
+  color: #5f4334;
+}
+#ledger .go {
+  display: inline-block;
+  min-height: 44px;
+  margin: 0 12px 8px 0;
+  padding: 9px 22px;
+  border: 0;
+  border-radius: 22px;
+  background: #7a2529;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+#ledger .card {
+  text-align: center;
+  border-radius: 5px;
+}
+#ledger img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 260px);
+  margin: 18px auto;
+  box-shadow: 0 6px 24px #5a2a1a80;
+  rotate: -0.6deg;
+}
+#ledger .quiet {
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+#ledger :focus-visible {
+  outline-color: #a32f2a;
+}
+#ledger .shut-book {
+  position: sticky;
+  float: right;
+  z-index: 1;
+  top: 0;
+  min-height: 44px;
+  margin: 8px 10px -52px 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: #7a2529;
+  color: var(--ink);
+}
+@media (max-width: 860px) {
+  #ledger {
+    padding: 8px;
+  }
+  #ledger .spread {
+    grid-template-columns: 1fr;
+  }
+  #ledger h2 {
+    padding-right: 90px;
+    font-size: 30px;
+  }
+  #ledger section,
+  #ledger section + section {
+    padding: 22px 18px 14px;
+    background: #f6e9c9;
+    border-radius: 5px 5px 0 0;
+  }
+  #ledger section + section {
+    border-radius: 0 0 5px 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #arrive,
+  #ledger,
+  #ledger .fresh svg {
+    animation: none;
+  }
+  h1,
+  #tag,
+  #say,
+  #slip,
+  #doors > *,
+  #doors img {
+    transition: none;
+  }
 }

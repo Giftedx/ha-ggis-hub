@@ -13,7 +13,7 @@ import (
 
 func sampleResults() []gate.Result {
 	return []gate.Result{
-		{Category: "rust", Name: "cargo-test", Status: gate.StatusPass, ExitCode: 0, DurationMs: 1234, Command: "cargo test"},
+		{Category: "ts", Name: "vitest-run", Status: gate.StatusPass, ExitCode: 0, DurationMs: 1234, Command: "pnpm exec vitest run"},
 		{Category: "ts", Name: "vitest", Status: gate.StatusPass, ExitCode: 0, DurationMs: 567, Command: "pnpm exec vitest run"},
 	}
 }
@@ -134,10 +134,10 @@ func TestBuildEmptyGatesIsNotPass(t *testing.T) {
 	for _, gates := range [][]gate.Result{nil, {}} {
 		r := Build("test-run", time.Date(2026, 5, 23, 12, 0, 0, 0, time.UTC), gates)
 		if r.OverallStatus == gate.StatusPass {
-			t.Errorf("OverallStatus = PASS for empty gates (len=%d); want non-PASS", len(gates))
+			t.Errorf("OverallStatus = PASS for empty gates (%#v); want non-PASS", gates)
 		}
 		if r.OverallStatus != gate.StatusError {
-			t.Errorf("OverallStatus = %s for empty gates; want ERROR (nothing assessed)", r.OverallStatus)
+			t.Errorf("OverallStatus = %s for empty gates (%#v); want ERROR (nothing assessed)", r.OverallStatus, gates)
 		}
 	}
 }

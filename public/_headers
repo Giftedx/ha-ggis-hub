@@ -12,12 +12,11 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-/fonts/*
-  Cache-Control: public, max-age=31536000, immutable
+# The games. Hashed files keep for ever; the page itself is asked for every time, so that a deploy
+# is seen. One rule a path: Pages joins the values if two rules set the same header.
+/wild/
+  Cache-Control: public, max-age=0, must-revalidate
 
-# Wild Haggis Survivors (mounted at /wild/). Its hashed chunks are immutable;
-# the SW + manifest must revalidate so deploys propagate. The /* security
-# headers above already apply to /wild/* (CSP, HSTS, etc. inherited).
 /wild/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -27,12 +26,32 @@
 /wild/manifest.webmanifest
   Cache-Control: public, max-age=0, must-revalidate
 
-# Just Five More Minutes (mounted at /just-five-more-minutes/).
+/wild-survivors/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/wild-survivors/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/wild-survivors/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/wild-survivors/manifest.webmanifest
+  Cache-Control: public, max-age=0, must-revalidate
+
+/just-five-more-minutes/
+  Cache-Control: public, max-age=0, must-revalidate
+
 /just-five-more-minutes/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-/just-five-more-minutes/*.html
+/roll/
   Cache-Control: public, max-age=0, must-revalidate
+
+/roll/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/roll/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
 
 # Build-time provenance endpoint. Revalidate because manual Pages deployments can
 # roll forward/back independently of asset filenames.

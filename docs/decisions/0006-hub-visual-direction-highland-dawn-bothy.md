@@ -1,9 +1,10 @@
 # 0006 Hub visual direction — Highland Dawn Bothy
 
-Status: accepted
+Status: accepted, for the mood and for not copying the games
+Now: [ADR-0010](0010-3d-bothy.md) replaced the drawing. The palette, type and haggis are in [DESIGN.md](../../DESIGN.md), which wins over the tables below. It is still always dawn, but for the [night](../../DESIGN.md#night) at Hogmanay and for a full book
 Date: 2026-05-23
 Supersedes: nothing (clarifies and replaces the WHS-tokens-wholesale stance previously implied by the project charter and an earlier draft of `docs/research/2026-05-23-haggis-canon-and-whs-design-language.md`)
-Related: [Project charter](../foundation/00-project-charter.md), [Haggis canon and WHS design language](../research/2026-05-23-haggis-canon-and-whs-design-language.md), [ADR-0003 WHS integration strategy](0003-whs-integration-strategy.md), [ADR-0005 Canvas2D first-room renderer](0005-canvas2d-first-room-renderer.md)
+Related: [Haggis canon](../haggis-canon.md), [ADR-0003 WHS integration strategy](0003-whs-integration-strategy.md), [ADR-0005 Canvas2D first-room renderer](0005-canvas2d-first-room-renderer.md)
 
 ## Context
 

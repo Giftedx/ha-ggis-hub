@@ -1,0 +1,6 @@
+# A release that has been tampered with is mostly found within hours, so wait two days for new ones.
+minimumReleaseAge: 2880
+# Stop if a package that was published with proof of where it came from no longer is.
+trustPolicy: no-downgrade
+# A package may not run anything while it is being installed unless it is named here. None is.
+strictDepBuilds: true
