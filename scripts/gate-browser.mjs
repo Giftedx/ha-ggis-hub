@@ -182,7 +182,7 @@ await report('browser', set, {
   },
   'a phone goes straight in too, and it is for the game to say if it wants turning': () =>
     goesTo(...DOORS[2], { hasTouch: true }),
-  async 'shown on another site, it links home, and not to a game that is not there yet'() {
+  async 'shown on another site, it links home to the games'() {
     const page = await open({ at: 'https://elsewhere.example/' });
     await page.getByRole('link', { name: 'Wild Haggis' }).click();
     await run(page, 7.5);
@@ -194,8 +194,8 @@ await report('browser', set, {
     await run(page, 3);
     await page.getByRole('link', { name: /Roll/ }).click();
     await run(page, 7.5);
-    await page.getByText('This one opens when the new bothy goes live.').waitFor();
-    assert.equal(await play.isVisible(), false);
+    await play.waitFor();
+    assert.equal(await play.getAttribute('href'), 'https://ha.ggis.xyz/roll/');
   },
   async 'it runs by itself, and music and sound stay as they were left'() {
     const page = await open({
