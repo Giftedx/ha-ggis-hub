@@ -20,6 +20,7 @@ export class Sound {
   private him: StereoPannerNode | null = null;
   private hearth: StereoPannerNode | null = null;
   private window: StereoPannerNode | null = null;
+  private dog: StereoPannerNode | null = null;
   private hiss: AudioBuffer | null = null;
   private slide: GainNode | null = null;
   private rumble: GainNode | null = null;
@@ -60,11 +61,11 @@ export class Sound {
       room.buffer = this.echo(c);
       wet.gain.value = 0.22;
       this.out.connect(room).connect(wet).connect(squash);
-      [this.him, this.hearth, this.window] = [0, 1, 2].map(() => {
+      [this.him, this.hearth, this.window, this.dog] = [0, 1, 2, 3].map(() => {
         const p = c.createStereoPanner();
         p.connect(this.out!);
         return p;
-      }) as [StereoPannerNode, StereoPannerNode, StereoPannerNode];
+      }) as [StereoPannerNode, StereoPannerNode, StereoPannerNode, StereoPannerNode];
       this.hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
       const d = this.hiss.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -216,7 +217,7 @@ export class Sound {
     stone: number,
     haggis: number,
     rug: boolean,
-    sides: { him: number; hearth: number; window: number },
+    sides: { him: number; hearth: number; window: number; dog: number },
     doors: readonly Through[]
   ): void {
     if (!this.ctx || !this._on) return;
@@ -226,6 +227,7 @@ export class Sound {
     this.him!.pan.setTargetAtTime(sides.him, t, 0.04);
     this.hearth!.pan.setTargetAtTime(sides.hearth, t, 0.1);
     this.window!.pan.setTargetAtTime(sides.window, t, 0.1);
+    this.dog!.pan.setTargetAtTime(sides.dog, t, 0.1);
     this.rolled += haggis * dt;
     if (this.rolled > 0.62) {
       this.rolled = Math.random() * 0.2;
@@ -312,6 +314,57 @@ export class Sound {
     const v = Math.min(1, force / 5);
     this.tone('sine', 96, 58, 0.5 * v, 0.34);
     this.puff(330, 3, 0.2 * v, 0.2, 0.05);
+  }
+  /** A small dog with a big opinion. */
+  wuff(): void {
+    if (!this.ctx || !this.dog || !this._on) return;
+    const c = this.ctx;
+    for (const [at, high, vol] of [
+      [0, 1, 0.3],
+      [0.17, 1.12, 0.22],
+    ] as const) {
+      const t = c.currentTime + at,
+        o = c.createOscillator(),
+        g = c.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(330 * high, t);
+      o.frequency.exponentialRampToValueAtTime(610 * high, t + 0.035);
+      o.frequency.exponentialRampToValueAtTime(250 * high, t + 0.13);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      for (const [f, q, v] of [
+        [900, 3, 1],
+        [1900, 4, 0.5],
+      ] as const) {
+        const b = c.createBiquadFilter(),
+          m = c.createGain();
+        b.type = 'bandpass';
+        b.frequency.setValueAtTime(f * 0.7, t);
+        b.frequency.linearRampToValueAtTime(f, t + 0.04);
+        b.Q.value = q;
+        m.gain.value = v;
+        o.connect(b).connect(m).connect(g);
+      }
+      g.connect(this.dog);
+      o.start(t);
+      o.stop(t + 0.17);
+      this.puff(1500, 1.2, vol * 0.4, 0.06, at, 'bandpass', this.dog);
+    }
+  }
+  /** Claws on stone, or nothing much on the rug. */
+  paw(rug: boolean): void {
+    this.puff(rug ? 260 : 3400, 2, rug ? 0.02 : 0.035, 0.018, 0, 'bandpass', this.dog);
+  }
+  /** A tail on the floor. */
+  thump(): void {
+    this.tone('sine', 120, 70, 0.09, 0.07, 0, this.dog);
+  }
+  sniff(): void {
+    for (const at of [0, 0.16, 0.3]) this.puff(2300, 1, 0.05, 0.09, at, 'bandpass', this.dog);
+  }
+  lick(): void {
+    for (const at of [0, 0.28]) this.puff(1100, 5, 0.05, 0.07, at, 'bandpass', this.dog);
   }
   neep(force: number): void {
     const v = Math.min(1, force / 5);

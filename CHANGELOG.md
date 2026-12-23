@@ -15,12 +15,14 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - The browser gates are new, and run under the content policy the site ships with. `pnpm gates` runs
   them all. Coverage stays at 100% for code that decides something; files that only draw or play
   sound are listed in `vite.config.ts` and run by the browser gates instead.
-- The page is about 283 KB in all, up from about 41 KB plus the painting. New limits are in
+- The page is about 291 KB in all, up from about 41 KB plus the painting. New limits are in
   `perf-budgets.json`.
 - **It takes well under half as many triangles to draw.** Each door is drawn only as far as its frame,
   shadows are redrawn when something moves, and lights that cannot reach a stone are not asked
   about it. The perf gate now holds the count.
 - The room is built in short steps, so the page can answer while it is.
+- Seen from across the room, each blade on the moor is one triangle. Close up they still bend.
+- Input, steering, pace and music have files of their own instead of all being in `src/main.ts`.
 - New share card, and new documents for all of the above.
 
 ### Added
@@ -52,7 +54,13 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - **Keepsakes.** The first time you come back from a game, something from it goes on the mantel: a
   snow globe, a clockwork wild haggis, a small beige computer. With all three, the coo gets a crown.
 - **Days are kept**: lights at Yule, fireworks at Hogmanay, bunting for Burns Night and St Andrew's
-  Day. `?on=burns` shows one early.
+  Day. `?on=burns` shows one early. At Yule the Chef has a red hat on and there is a tree beside him.
+- **Tattie**, a small white dog. She sleeps by the fire until something is worth getting up for, then
+  trots after him, runs down neeps, sits beside him when he stops, and waits at a door he has gone
+  through. She can be clapped.
+- A wireless on the dresser, where the music comes from. Clicking it starts and stops the tune, and
+  the coo nods along.
+- A knock can be felt, on a phone or a pad that can do that. Not with reduced motion.
 - Somebody who has been before is greeted.
 - The game is sent for while he is still rolling to its door, unless the visitor is saving data.
 - Stones are smooth instead of cut, and the edges of everything are cleaner.

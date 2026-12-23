@@ -27,7 +27,7 @@ const BARE = '#stage > :not(canvas) { display: none }';
 const CARD = `#stage > :not(canvas, header), .tools { display: none } header { inset: 0; padding: 34px 48px; align-items: start } h1 { font-size: 92px }`;
 const SHOTS = DOCS
   ? {
-      room: { view: D, to: 'docs/images/room.jpg' },
+      room: { view: D, up: true, to: 'docs/images/room.jpg' },
       phone: { view: P, to: 'docs/images/phone.jpg' },
       ...Object.fromEntries(
         Object.entries(doors([1], H)).map(([k, s]) => [
@@ -35,7 +35,7 @@ const SHOTS = DOCS
           { ...s, css: BARE, to: `docs/images/behind-${k}.jpg` },
         ])
       ),
-      card: { view: [1200, 630], css: CARD, to: 'public/og.jpg' },
+      card: { view: [1200, 630], up: true, css: CARD, to: 'public/og.jpg' },
       // Shown to anyone whose machine cannot draw the room.
       bare: { view: [1280, 800], css: BARE, to: 'public/bothy.jpg' },
     }
@@ -50,7 +50,7 @@ const SHOTS = DOCS
 
 const set = await stage();
 mkdirSync(DOCS ? 'docs/images' : where, { recursive: true });
-const take = async (name, { view, at, door, t = 1, css, to }) => {
+const take = async (name, { view, at, up, door, t = 1, css, to }) => {
   const page = await set.open({
     at: 'https://elsewhere.example/',
     search: '?still&q=2',
@@ -59,13 +59,15 @@ const take = async (name, { view, at, door, t = 1, css, to }) => {
   });
   await page.addStyleTag({ content: `* { transition: none !important } ${css ?? ''}` });
   await page.evaluate(
-    ({ at, door, steps }) => {
+    ({ at, up, door, steps }) => {
       const { bothy } = window;
       const pass = (n) => {
         for (let i = 0; i < n; i++) bothy.tick(0.05, false);
       };
       if (at) Object.assign(bothy.room, at);
-      pass(24);
+      // Tattie, sitting beside him instead of asleep.
+      if (up) bothy.dog.hear(bothy.dog.x, bothy.dog.z, 1);
+      pass(up ? 50 : 24);
       if (door) {
         bothy.enter(door);
         pass(steps);
@@ -73,7 +75,7 @@ const take = async (name, { view, at, door, t = 1, css, to }) => {
       bothy.tick(0.016);
       document.getElementById('view').getContext('webgl2').finish();
     },
-    { at, door, steps: Math.round(t * 64) }
+    { at, up, door, steps: Math.round(t * 64) }
   );
   const png = await page.screenshot({ timeout: 90000 });
   await page.context().close();

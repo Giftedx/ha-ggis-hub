@@ -22,6 +22,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import type { Occasion } from '../app/almanac.ts';
 import { DOOR, DOORS, type DoorPlan } from './plan.ts';
 import { Mesher, chunk, clamp, ease, fbm, lerp, matter, paint, rng, smooth, vary } from './kit.ts';
 import { at, grainy } from './room.ts';
@@ -67,11 +68,15 @@ export class Doors {
   pointed: string | null = null;
 
   /** Takes a breath between doors, so the page can answer while they are being built. */
-  static async hang(quality: number, breath: () => Promise<void>): Promise<Doors> {
+  static async hang(
+    quality: number,
+    day: Occasion | null,
+    breath: () => Promise<void>
+  ): Promise<Doors> {
     const all = new Doors(quality);
     for (const d of DOORS) {
       await breath();
-      all.hang(d, quality);
+      all.hang(d, quality, day);
     }
     return all;
   }
@@ -83,13 +88,13 @@ export class Doors {
     });
   }
 
-  private hang(d: DoorPlan, quality: number): void {
+  private hang(d: DoorPlan, quality: number, day: Occasion | null): void {
     const part = new Vector4(),
       hole = this.hole(part);
     const beyond: Record<DoorPlan['id'], () => Beyond> = {
       'wild-haggis-survivors': () => new Moor([3500, 8000, 15000][quality]!),
       'just-five-more-minutes': () => new Bedroom(),
-      'roll-n-haggis': () => new Summit(quality),
+      'roll-n-haggis': () => new Summit(quality, day === 'yule'),
     };
     const wood = matter({ kind: 'wood', grain: 0.55, rough: 0.7 }),
       iron = matter({ grain: 0.3, scale: 14, rough: 0.45, metal: 0.7 });

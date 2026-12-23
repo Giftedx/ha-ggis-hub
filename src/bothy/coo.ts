@@ -13,6 +13,7 @@ import { crownGeometry } from './haggis.ts';
 import { at } from './room.ts';
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+const NOSE = V(0, 0.1, 0.2);
 const HAIR = [0xb4602a, 0xa3511f, 0xc9753a, 0x8f441b, 0xd48a4c].map(paint);
 
 export class Coo {
@@ -27,7 +28,9 @@ export class Coo {
   private moo = 0;
   private yaw = 0;
   private pitch = 0;
+  private nodding = 0;
   private hat: Mesh | null = null;
+  private middle = new Vector3();
 
   constructor() {
     const r = rng(404);
@@ -266,6 +269,9 @@ export class Coo {
     this.head.add(this.hat);
     this.startle = 1;
   }
+  get face(): Vector3 {
+    return this.middle.copy(this.group.position).add(NOSE);
+  }
   greet(): void {
     this.moo = 1.5;
     this.startle = 1;
@@ -274,7 +280,8 @@ export class Coo {
     this.startle = 1;
   }
 
-  update(dt: number, t: number, look: Vector3): void {
+  /** `beat`: how far into a nod the music has her, from 0 to 1. */
+  update(dt: number, t: number, look: Vector3, beat = 0): void {
     const to = look.clone().sub(this.group.position);
     const slow = 2.2;
     this.yaw = ease(this.yaw, clamp(Math.atan2(to.x, to.z) + 0.12, -0.75, 0.62), slow, dt);
@@ -287,7 +294,12 @@ export class Coo {
     );
     this.startle = ease(this.startle, 0, 2.5, dt);
     this.moo = Math.max(0, this.moo - dt);
-    this.head.rotation.set(this.pitch, this.yaw, Math.sin(t * 0.5) * 0.03 + this.yaw * -0.12);
+    this.nodding = ease(this.nodding, beat, 14, dt);
+    this.head.rotation.set(
+      this.pitch + this.nodding * 0.07,
+      this.yaw,
+      Math.sin(t * 0.5) * 0.03 + this.yaw * -0.12
+    );
     this.head.position.set(0, 0.012 * Math.sin(t * 1.3) + this.startle * 0.05, 0);
     // Chewing goes round, not up and down.
     const chew = this.moo > 0 ? 0 : Math.max(0, Math.sin(t * 0.21) + 0.55);

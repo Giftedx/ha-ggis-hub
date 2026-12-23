@@ -11,7 +11,7 @@ _ha + ggis = haggis. Say it without the dot._
 
 </div>
 
-The hub is one 3D room at dawn. You roll a haggis about it: he is an egg on his side, so he swings round before he goes anywhere, and rocks upright when you let go. The neeps and the curling stone can be bumped, the coo in the window watches, and the fire will take a neep.
+The hub is one 3D room at dawn. You roll a haggis about it: he is an egg on his side, so he swings round before he goes anywhere, and rocks upright when you let go. The neeps and the curling stone can be bumped, the coo in the window watches, and the fire will take a neep. Tattie, the wee white dog by the fire, will be along once you start making a noise.
 
 Behind each open door is a real place from that door's game, not a picture of one. Go through and you are there, and then you are in the game.
 
@@ -36,11 +36,14 @@ Everything you can see is made in code when the page opens: no models, no textur
 
 | Where | What |
 |---|---|
-| `src/main.ts` | The page: starting up, input, camera, sound switches, and the way through a door |
+| `src/main.ts` | The page: starting up, camera, sound switches, and the way through a door |
+| `src/hands.ts`, `src/tunes.ts` | Keys, taps, pointers and pads; and the music |
 | `src/bothy/plan.ts` | The floor plan: walls, solid things and doors, made from the game registry |
 | `src/bothy/sim.ts` | The physics: one haggis, some neeps, a curling stone. No drawing, no clock, no random numbers |
+| `src/bothy/steer.ts` | Which way he is asked to go, by keys or by a tap |
+| `src/bothy/dog.ts` | What Tattie does. `tattie.ts` draws her |
 | `src/bothy/view.ts` | Where the room is seen from, for a screen of any shape |
-| `src/bothy/room.ts`, `outside.ts`, `fire.ts`, `coo.ts`, `haggis.ts` | The set and the cast |
+| `src/bothy/room.ts`, `outside.ts`, `fire.ts`, `coo.ts`, `haggis.ts`, `wireless.ts` | The set and the cast |
 | `src/bothy/props.ts` | The neeps, the curling stone, and the dark under whatever stands on a floor |
 | `src/bothy/stir.ts` | What answers when something is bumped: lanterns, plates, dust |
 | `src/bothy/keepsakes.ts`, `festive.ts` | What he brings home from each game, and what is hung up on a few days of the year |
@@ -49,7 +52,7 @@ Everything you can see is made in code when the page opens: no models, no textur
 | `src/bothy/doors.ts` | Draws the place behind each door through the doorway |
 | `src/bothy/summit.ts`, `moor.ts`, `bedroom.ts` | The three places |
 | `src/games/registry.ts` | The list of games. Change it to open, shut or add a door |
-| `src/app/` | Settings and visit history, kept in the visitor's own browser. `almanac.ts` knows which day is which |
+| `src/app/` | Settings and visit history, kept in the visitor's own browser. `almanac.ts` knows which day is which, and `pace.ts` finds how fine a picture this machine can keep up with |
 
 Drawing uses [three.js](https://threejs.org/). The reasons, and what was given up, are in [ADR-0010](docs/decisions/0010-3d-bothy.md). How it should look and sound is in [DESIGN.md](DESIGN.md).
 

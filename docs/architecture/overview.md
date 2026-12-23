@@ -10,8 +10,10 @@ Related: [ADR-0010](../decisions/0010-3d-bothy.md), [Stack decision record](../f
 flowchart LR
   registry["Game registry<br/>src/games/registry.ts"] --> plan["Floor plan<br/>src/bothy/plan.ts"]
   plan --> sim["Physics<br/>src/bothy/sim.ts"]
-  input["Keys, taps, links"] --> main["The page<br/>src/main.ts"]
+  input["Keys, taps, links<br/>src/hands.ts"] --> main["The page<br/>src/main.ts"]
   main -->|where he wants to go| sim
+  sim --> dog["The dog's mind<br/>src/bothy/dog.ts"]
+  dog --> draw
   sim -->|where everything is| main
   main --> draw["Room, cast and doors<br/>src/bothy/ with three.js"]
   main --> store["Saves and settings<br/>src/app/"]
@@ -35,8 +37,10 @@ It is a static site. There is no server, and nothing is sent anywhere.
 ```text
 src/
   main.ts          the page
+  hands.ts         keys, taps, pointers and pads
+  tunes.ts         the music
   bothy/           the room, the cast, the doors and the places behind them
-  app/             settings, visit history and what day it is
+  app/             settings, visit history, what day it is and how fast this machine is
   games/           the game registry
   engine/fnv.ts    the checksum on saved records
 scripts/           gates, pictures, build and deploy checks

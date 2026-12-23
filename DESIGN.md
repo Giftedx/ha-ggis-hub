@@ -66,6 +66,20 @@ cloth. No legs and no face. All of his character is in how he moves.
 - He hops. He is not graceful about it.
 - Left alone he gets restless about every 17 seconds, and rocks once. He does not wander off.
 
+## Tattie
+
+A small white terrier, mostly hair, with a red collar. Haggis, neeps and Tattie. She has all the face
+that he has not, so she is how the room shows it has noticed him.
+
+- She sleeps on the end of the rug. A loud enough bump wakes her, or him going past, or a clap.
+- Awake, she keeps him company: she trots after him, sits down on whichever side has space, and has a
+  sniff at him if he stays put. He does smell of dinner. Bored, she goes back to bed.
+- A neep on the move is hers. She shoves it with her nose until it is no fun any more.
+- She gets out of his way. He never has to go round her.
+- She sits by a door he has gone through, and is still there when he comes back.
+- She says little: a bark when she is clapped, when he comes back, when a neep goes past or when she
+  has to jump.
+
 ## Behind the doors
 
 Each place is a stand-in for that game's own title screen, so walking through feels like
@@ -95,7 +109,7 @@ the big beam and a line to go with it, and the light does not change. `?on=andre
 | Days | What |
 |---|---|
 | 30 November | Saltires |
-| 18 December to 5 January | A string of coloured lights that come and go slowly |
+| 18 December to 5 January | A string of coloured lights that come and go slowly. On the summit the Chef has a red hat on, and there is a tree, as in his game |
 | 31 December to 2 January | The lights, and fireworks a long way off over the glen |
 | 25 January | Saltires and tartan by turns |
 
@@ -117,6 +131,8 @@ the big beam and a line to go with it, and the light does not change. `?on=andre
 - There is a curling house painted on the flags. A stone that he sends into it gets a word, and
   the button gets a moo. Nobody is told about it.
 
+- A hard landing or a bump can be felt on a phone, or on a pad. Not with reduced motion.
+
 ## Sound
 
 - Small and close, in a small stone room: a knock, a thud, a neep, the fire. All made in code
@@ -127,6 +143,8 @@ the big beam and a line to go with it, and the light does not change. `?on=andre
   goes quiet on the rug. The clock can only be heard beside it.
 - Nothing plays before the visitor touches something. Sound is on after that, and stays off
   if turned off.
+- The music comes from the wireless on the dresser. Its dial lights when it is on, and a click on it does
+  what the Music button does. The coo nods along, but not with reduced motion.
 - Music is off until asked for, and nothing is downloaded before then. It stops while the page is
   out of sight, and carries on after.
 

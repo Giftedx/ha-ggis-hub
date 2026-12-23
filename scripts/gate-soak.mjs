@@ -34,6 +34,12 @@ const round = async () => {
 await report('soak', set, {
   async 'nothing piles up'() {
     await round(); // Everything is drawn for the first time here.
+    // Except her tongue, which is not out every time she is looked at.
+    await page.evaluate(() => {
+      window.bothy.tattie.lick();
+      window.bothy.tick(0.1, false);
+      window.bothy.tick(0.016);
+    });
     const a = await measure();
     for (let i = 0; i < ROUNDS; i++) await round();
     const b = await measure();

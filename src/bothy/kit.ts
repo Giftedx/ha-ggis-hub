@@ -117,7 +117,13 @@ export const NOISE = /* glsl */ `
 `;
 
 type Paint = Color | ((p: Vector3, n: Vector3) => Color);
-export const paint = (hex: number): Color => new Color(hex);
+export const paint = (hex: number): Color => {
+  // It is not free to work out, and some of these are asked for ten thousand times.
+  let c = mixed.get(hex);
+  if (!c) mixed.set(hex, (c = new Color(hex)));
+  return c.clone();
+};
+const mixed = new Map<number, Color>();
 /** A colour nudged a little lighter, darker, warmer or cooler. */
 export const vary = (c: Color, r: () => number, amount = 0.12): Color => {
   const k = 1 + (r() - 0.5) * 2 * amount,
@@ -175,25 +181,68 @@ const TURNED = new Set(
   ['Sphere', 'Cylinder', 'Cone', 'Lathe', 'Torus', 'Tube', 'Icosahedron'].map((s) => `${s}Geometry`)
 );
 
-/** Numbers in a row, with room to grow. */
+/** Long rows that a finished piece has no more use for. New memory is slow the first time. */
+const spare: Float32Array[] = [];
+/** Lets go of them, once everything is built. */
+export const tidy = (): void => {
+  spare.length = 0;
+};
+/** Numbers in a row, with room to grow. Everything is written three corners at a time. */
 class Row {
-  at = new Float32Array(3072);
+  at: Float32Array = spare.pop() ?? new Float32Array(9 * 4096);
   length = 0;
-  push(x: number, y: number, z: number): void {
+  corners(a: Triple, b: Triple, c: Triple): void {
     const n = this.length;
-    if (n + 3 > this.at.length) {
-      const more = new Float32Array(this.at.length * 2);
+    if (n === this.at.length) {
+      const i = spare.findIndex((s) => s.length > n),
+        more = i < 0 ? new Float32Array(Math.max(n * 2, 9 * 4096)) : spare.splice(i, 1)[0]!;
       more.set(this.at);
+      spare.push(this.at);
       this.at = more;
     }
-    this.at[n] = x;
-    this.at[n + 1] = y;
-    this.at[n + 2] = z;
-    this.length = n + 3;
+    const { at } = this;
+    at[n] = a.x;
+    at[n + 1] = a.y;
+    at[n + 2] = a.z;
+    at[n + 3] = b.x;
+    at[n + 4] = b.y;
+    at[n + 5] = b.z;
+    at[n + 6] = c.x;
+    at[n + 7] = c.y;
+    at[n + 8] = c.z;
+    this.length = n + 9;
   }
-  get cut(): Float32Array {
-    return this.at.slice(0, this.length);
+  colours(a: Color, b: Color, c: Color): void {
+    const n = this.length;
+    this.corners(tmpN, tmpN, tmpN); // Makes the room.
+    const { at } = this;
+    at[n] = a.r;
+    at[n + 1] = a.g;
+    at[n + 2] = a.b;
+    at[n + 3] = b.r;
+    at[n + 4] = b.g;
+    at[n + 5] = b.b;
+    at[n + 6] = c.r;
+    at[n + 7] = c.g;
+    at[n + 8] = c.b;
   }
+  get cut(): Float32Array<ArrayBuffer> {
+    return new Float32Array(this.at.subarray(0, this.length));
+  }
+  /** Its numbers, for good. */
+  finish(): Float32Array<ArrayBuffer> {
+    const all = this.cut;
+    spare.push(this.at);
+    this.at = NOTHING;
+    this.length = 0;
+    return all;
+  }
+}
+const NOTHING = new Float32Array(0);
+interface Triple {
+  x: number;
+  y: number;
+  z: number;
 }
 
 export class Mesher {
@@ -211,24 +260,19 @@ export class Mesher {
 
   tri(a: Vector3, b: Vector3, c: Vector3, colour: Paint): void {
     this.facet(a, b, c, colour);
-    for (const o of [a, b, c]) this.own.push(o.x, o.y, o.z);
+    this.own.corners(a, b, c);
   }
   /** Leaves the way it faces in `tmpN`. */
   private facet(a: Vector3, b: Vector3, c: Vector3, colour: Paint): void {
-    const n = tmpN.subVectors(b, a).cross(tmpE.subVectors(c, a)).normalize(),
-      { pos, col, nor } = this;
-    const k = typeof colour === 'function' ? colour(a, n) : colour;
-    pos.push(a.x, a.y, a.z);
-    col.push(k.r, k.g, k.b);
-    const l = typeof colour === 'function' ? colour(b, n) : colour;
-    pos.push(b.x, b.y, b.z);
-    col.push(l.r, l.g, l.b);
-    const m = typeof colour === 'function' ? colour(c, n) : colour;
-    pos.push(c.x, c.y, c.z);
-    col.push(m.r, m.g, m.b);
-    nor.push(n.x, n.y, n.z);
-    nor.push(n.x, n.y, n.z);
-    nor.push(n.x, n.y, n.z);
+    const n = tmpN.subVectors(b, a).cross(tmpE.subVectors(c, a)).normalize();
+    if (typeof colour === 'function') {
+      // The three may be the same one, written over: they are copied before the next is asked for.
+      tmpA.copy(colour(a, n));
+      tmpB.copy(colour(b, n));
+      this.col.colours(tmpA, tmpB, colour(c, n));
+    } else this.col.colours(colour, colour, colour);
+    this.pos.corners(a, b, c);
+    this.nor.corners(n, n, n);
   }
   quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Paint): void {
     this.tri(a, b, c, colour);
@@ -287,10 +331,7 @@ export class Mesher {
         c = there[ic]!;
       if (keep && !keep(tmpN.subVectors(b, a).cross(tmpE.subVectors(c, a)).normalize())) continue;
       this.facet(a, b, c, colour);
-      for (const k of [ia, ib, ic]) {
-        const o = own[k]!;
-        this.own.push(o.x, o.y, o.z);
-      }
+      this.own.corners(own[ia]!, own[ib]!, own[ic]!);
     }
     if (round !== false)
       this.runs.push({ from, to: this.pos.length / 3, rim: round === true ? 0.6 : round });
@@ -349,12 +390,12 @@ export class Mesher {
   build(blocks: readonly Block[] = [], floor = true): BufferGeometry {
     const g = new BufferGeometry();
     this.polish();
-    const pos = this.pos.cut,
-      col = this.col.cut,
-      nor = this.nor.cut;
+    const pos = this.pos.finish(),
+      col = this.col.finish(),
+      nor = this.nor.finish();
     g.setAttribute('position', new BufferAttribute(pos, 3));
     g.setAttribute('color', new BufferAttribute(col, 3));
-    g.setAttribute('own', new BufferAttribute(this.own.cut, 3));
+    g.setAttribute('own', new BufferAttribute(this.own.finish(), 3));
     g.setAttribute('normal', new BufferAttribute(nor, 3));
     const near = blocks.map((b) => ({ ...b, inv: new Matrix4().copy(b.m).invert() }));
     const l = new Vector3();
@@ -387,7 +428,9 @@ export class Mesher {
   }
 }
 const tmpN = new Vector3(),
-  tmpE = new Vector3();
+  tmpE = new Vector3(),
+  tmpA = new Color(),
+  tmpB = new Color();
 
 /** Old paint: thin where feet go, and none at all down the cracks. */
 const HOUSE_PAINT = /* glsl */ `

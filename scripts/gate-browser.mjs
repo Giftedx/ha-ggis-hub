@@ -10,6 +10,13 @@ const at = (page) =>
     return { x, y, z, speed };
   });
 const saved = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+/** Where something in the room is in the picture. */
+const onScreen = (page, what) =>
+  page.evaluate((what) => {
+    const { camera } = window.bothy,
+      p = window.bothy[what].face.clone().project(camera);
+    return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
+  }, what);
 const DOORS = [
   ["Roll 'n' Haggis", 'roll-n-haggis', '/roll/'],
   ['Wild Haggis', 'wild-haggis-survivors', '/wild/'],
@@ -275,6 +282,61 @@ await report('browser', set, {
     assert.ok((await five()) > before + 0.1, 'the door itself');
     await page.mouse.move(150, 530);
     assert.equal(await cursor(), '', 'but not the floor');
+  },
+  async 'Tattie sleeps until there is company, keeps him it, and waits at a door for him'() {
+    const page = await open(WIDE);
+    const dog = () =>
+      page.evaluate(() => {
+        const { dog, room } = window.bothy;
+        const by = Math.hypot(dog.x - room.x, dog.z - room.z);
+        return { asleep: dog.sleeping, sit: dog.sit, by, x: dog.x, z: dog.z };
+      });
+    await run(page, 1);
+    assert.equal((await dog()).asleep, true);
+    // A clap.
+    const face = await onScreen(page, 'tattie');
+    await page.mouse.move(...face);
+    assert.equal(await page.locator('#view').evaluate((v) => v.style.cursor), 'pointer');
+    await page.mouse.click(...face);
+    await page.getByText('Good dog, Tattie.').waitFor();
+    await page.keyboard.down('ArrowLeft');
+    await run(page, 1.4);
+    await page.keyboard.up('ArrowLeft');
+    await run(page, 8);
+    const near = await dog();
+    assert.ok(!near.asleep && near.by < 2.4, JSON.stringify(near));
+    await page.getByText('She thinks he smells delicious.').waitFor();
+    await page.evaluate(() => window.bothy.tick(0.016)); // Draw her up and about.
+    // And back from a game, she is where he left her.
+    await page.evaluate(() =>
+      sessionStorage.setItem('ggis_hub_last_door', 'just-five-more-minutes')
+    );
+    await page.reload();
+    await page.waitForFunction(() => window.bothy);
+    const back = await dog();
+    assert.ok(back.x > 2.4 && back.sit === 1 && !back.asleep, JSON.stringify(back));
+  },
+  async 'the wireless on the dresser is a switch for the music'() {
+    const page = await open({
+      ...WIDE,
+      init: () => {
+        let still = true;
+        Object.defineProperty(HTMLMediaElement.prototype, 'paused', { get: () => still });
+        for (const what of ['play', 'pause'])
+          HTMLMediaElement.prototype[what] = async function () {
+            still = what === 'pause';
+            this.dispatchEvent(new Event(what));
+          };
+      },
+    });
+    await run(page, 1);
+    const knob = await onScreen(page, 'wireless');
+    await page.mouse.click(...knob);
+    await page.waitForSelector('#music[aria-pressed=true]');
+    await run(page, 0.5);
+    await page.evaluate(() => window.bothy.tick(0.016)); // The dial, lit.
+    await page.mouse.click(...knob);
+    await page.waitForSelector('#music[aria-pressed=false]');
   },
   async 'the tune stops while the page is put away, and carries on after'() {
     const page = await open({

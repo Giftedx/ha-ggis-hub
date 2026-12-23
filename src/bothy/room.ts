@@ -804,7 +804,7 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
     for (const x of [-0.9, 0.9]) plank(0.06, 1.2, 0.26, on(x, 1.54, -0.15), PINE, 1);
     for (const y of [1.36, 1.78, 2.14]) plank(1.86, 0.05, 0.28, on(0, y, -0.15), PINE, 0);
     plank(1.8, 1.2, 0.03, on(0, 1.54, -0.27), OAK, 1);
-    // Books that have been read, a jar, and a loaf nobody will admit to.
+    // Books that have been read, and a loaf nobody will admit to.
     let x = -0.82;
     for (const c of [0x7a2f2a, 0x2f4a3b, 0xb0813c, 0x3a3f66, 0x6d3b52, 0x8a5a33]) {
       const w = lerp(0.05, 0.09, r()),
@@ -816,22 +816,9 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
       );
       x += w + 0.012;
     }
-    turn(
-      [
-        [0.001, 0],
-        [0.1, 0],
-        [0.12, 0.06],
-        [0.12, 0.2],
-        [0.08, 0.25],
-        [0.09, 0.28],
-      ],
-      on(0.02, 0.96, 0.02),
-      paint(0xa35c3a),
-      glaze
-    );
     soft.add(
       new IcosahedronGeometry(0.16, 1),
-      on(0.5, 1.05, 0.05).multiply(new Matrix4().makeScale(1.4, 0.72, 0.9)),
+      on(0.6, 1.05, 0.05).multiply(new Matrix4().makeScale(1.4, 0.72, 0.9)),
       (p) => paint(0xc78338).lerp(paint(0x7a4218), noise(p.x * 14, p.y * 14, p.z * 14))
     );
   }
@@ -1067,7 +1054,7 @@ const DAWN: Sett = [
 /** Weave a tartan: the same stripes both ways, crossed in a twill. */
 export function tartan(sett: Sett, repeat: number, aniso: number): CanvasTexture {
   const line = [...sett, ...[...sett].reverse()].flatMap(([c, n]) =>
-    Array.from({ length: n }, () => new Color(c))
+    Array.from({ length: n }, () => new Color(c).convertLinearToSRGB())
   );
   const n = line.length,
     cv = document.createElement('canvas');
@@ -1076,10 +1063,9 @@ export function tartan(sett: Sett, repeat: number, aniso: number): CanvasTexture
     img = g.createImageData(n * 2, n * 2);
   for (let y = 0; y < n * 2; y++)
     for (let x = 0; x < n * 2; x++) {
-      const c = (x + y) % 4 < 2 ? line[x >> 1]! : line[y >> 1]!;
+      const s = (x + y) % 4 < 2 ? line[x >> 1]! : line[y >> 1]!;
       const k = (0.86 + 0.2 * hash2(x, y)) * 255,
         i = (y * n * 2 + x) * 4;
-      const s = c.clone().convertLinearToSRGB();
       img.data[i] = s.r * k;
       img.data[i + 1] = s.g * k;
       img.data[i + 2] = s.b * k;

@@ -7,13 +7,11 @@ import {
   PerspectiveCamera,
   PointLight,
   Quaternion,
-  Raycaster,
   Scene,
   Vector2,
   Vector3,
   WebGLRenderer,
   NoToneMapping,
-  Plane,
 } from 'three';
 import {
   createHubProgressStore,
@@ -21,20 +19,26 @@ import {
   recordLockedChap,
   recordVisit,
 } from './app/progress.ts';
+import { Pacer, readPace, writePace, type Pace } from './app/pace.ts';
 import { createHubSettingsStore } from './app/settings.ts';
 import { OCCASIONS, greeting, occasionOn, type Occasion } from './app/almanac.ts';
+import { Hands, firstPad } from './hands.ts';
+import { Tunes } from './tunes.ts';
 import { Coo } from './bothy/coo.ts';
+import { Dog, doorOf } from './bothy/dog.ts';
 import { DOORS, type DoorPlan } from './bothy/plan.ts';
 import { Doors, SILL_Z, type Portal } from './bothy/doors.ts';
 import { bangs, hangUp } from './bothy/festive.ts';
 import { Fire, buildBeams } from './bothy/fire.ts';
 import { Haggis } from './bothy/haggis.ts';
 import { Keepsakes } from './bothy/keepsakes.ts';
-import { clamp, ease, lerp, smooth } from './bothy/kit.ts';
+import { clamp, ease, lerp, smooth, tidy } from './bothy/kit.ts';
+import { Tattie } from './bothy/tattie.ts';
+import { Wireless } from './bothy/wireless.ts';
 import { buildOutside, time } from './bothy/outside.ts';
 import { Lens } from './bothy/post.ts';
 import { at, buildRoom } from './bothy/room.ts';
-import { HAGGIS, Room, type Wish } from './bothy/sim.ts';
+import { HAGGIS, Room } from './bothy/sim.ts';
 import { Sound } from './bothy/audio.ts';
 import { Stir } from './bothy/stir.ts';
 import { viewOf } from './bothy/view.ts';
@@ -131,13 +135,19 @@ function fresh(): string | null {
   return lastDoor !== null && progress.load().doorEntries[lastDoor] === 1 ? lastDoor : null;
 }
 
-/** The first pad there is. A page inside another may not be allowed to ask. */
-function pads(): Gamepad | null {
-  try {
-    return navigator.getGamepads().find((p) => p) ?? null;
-  } catch {
-    return null;
-  }
+/** A phone, or a pad that is being held, feels a knock. */
+function feel(ms: number): void {
+  if (calm) return;
+  const it: Partial<Navigator> = navigator, // Not every browser can.
+    pad: Partial<Gamepad> | null = firstPad();
+  if (touchy) it.vibrate?.(ms);
+  void pad?.vibrationActuator
+    ?.playEffect('dual-rumble', {
+      duration: ms * 4,
+      strongMagnitude: 0.35,
+      weakMagnitude: 0.2,
+    })
+    .catch(() => undefined);
 }
 
 /** It takes a few seconds to roll through a door, which is long enough to have the game half there. */
@@ -193,16 +203,18 @@ async function start(): Promise<void> {
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = PCFShadowMap;
   gl.setClearColor(0x13090f);
-  let quality = query.has('q') ? clamp(Number(query.get('q')), 0, 2) : touchy ? 1 : 2,
-    scale = 1;
-  // What this machine could keep up with, if it has been here already since the tab was opened.
-  if (!query.has('q'))
+  let { quality, scale } = ((): Pace => {
+    if (query.has('q')) return { quality: clamp(Number(query.get('q')), 0, 2), scale: 1 };
+    // What this machine could keep up with, if it has been here already since the tab was opened.
     try {
-      const [q, s] = (sessionStorage.getItem(PACE) ?? '').split(' ').map(Number);
-      if ((q === 0 || q === 1) && s && s > 0.4 && s <= 1) [quality, scale] = [q, s];
+      const was = readPace(sessionStorage.getItem(PACE));
+      if (was) return was;
     } catch {
       /* fine */
     }
+    return { quality: touchy ? 1 : 2, scale: 1 };
+  })();
+  const pacer = new Pacer({ quality, scale }, !query.has('q'));
 
   /* ---------- the set ---------- */
   const scene = new Scene();
@@ -215,11 +227,17 @@ async function start(): Promise<void> {
   scene.add(beams);
   const fire = new Fire(quality > 1);
   scene.add(fire.group);
-  const doors = await Doors.hang(quality, breath);
+  const doors = await Doors.hang(quality, occasion, breath);
   await breath();
   scene.add(doors.group);
   const coo = new Coo();
   scene.add(coo.group);
+  await breath();
+  const tattie = new Tattie(),
+    dog = new Dog(),
+    wireless = new Wireless();
+  scene.add(tattie.group, wireless.group);
+  await breath();
 
   scene.add(new HemisphereLight(new Color(0.78, 0.62, 0.95), new Color(0.62, 0.34, 0.22), 0.62));
   const sun = new DirectionalLight(new Color(1, 0.6, 0.31), 5.2);
@@ -280,6 +298,7 @@ async function start(): Promise<void> {
     scene.add(g);
     return g;
   });
+  await breath();
   const footprint = new Footprint(),
     underfoot = new Vector3();
   const wayOut = (d: DoorPlan, by: number): Vector3 =>
@@ -296,38 +315,20 @@ async function start(): Promise<void> {
     room.roll = -4.2;
   };
   comeBack(lastDoor);
+  const back = doorOf(lastDoor);
+  if (back) {
+    dog.wait(back, true);
+    dog.welcome();
+  }
 
   /* ---------- sound ---------- */
   const sound = new Sound();
-  const tune = new Audio();
-  tune.preload = 'none';
-  tune.volume = 0.38;
-  const TUNES = [
-    ['scotland-the-brave', 'Scotland the Brave'],
-    ['flower-of-scotland', 'Flower of Scotland'],
-  ] as const;
-  /** The page was put away in the middle of a tune. */
-  let cutShort = false;
-  let playing = settings.load().music.trackIndex % TUNES.length;
-  const load = (): void => {
-    const [file, title] = TUNES[playing]!;
-    tune.src = `${import.meta.env.BASE_URL}music/${file}.mp3`;
-    if ('mediaSession' in navigator)
-      navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'ha.ggis' });
-  };
-  // One after the other, round and round.
-  tune.onended = () => {
-    playing = (playing + 1) % TUNES.length;
-    load();
-    void tune.play().catch(() => undefined);
-  };
+  const tunes = new Tunes(settings.load().music.trackIndex);
   const soundBtn = $('sound') as HTMLButtonElement,
     musicBtn = $('music') as HTMLButtonElement;
-  // It can be stopped from outside the page as well: headphones, a keyboard, a lock screen.
-  for (const what of ['play', 'pause'] as const)
-    tune.addEventListener(what, () => {
-      musicBtn.setAttribute('aria-pressed', String(what === 'play'));
-    });
+  tunes.onchange = (playing) => {
+    musicBtn.setAttribute('aria-pressed', String(playing));
+  };
   sound.on = settings.load().sfx.enabled;
   soundBtn.setAttribute('aria-pressed', String(sound.on));
   soundBtn.onclick = () => {
@@ -337,16 +338,14 @@ async function start(): Promise<void> {
     settings.save({ ...settings.load(), sfx: { enabled: sound.on } });
     if (sound.on) sound.knock();
   };
-  musicBtn.onclick = async () => {
-    if (!tune.src) load();
-    if (tune.paused)
-      await tune.play().catch(() => {
-        say('The piper’s not in.');
-      });
-    else tune.pause();
-    musicBtn.setAttribute('aria-pressed', String(!tune.paused));
-    settings.save({ ...settings.load(), music: { trackIndex: playing, enabled: !tune.paused } });
+  const strikeUp = async (): Promise<void> => {
+    if (!(await tunes.toggle())) say('The piper’s not in.');
+    settings.save({
+      ...settings.load(),
+      music: { trackIndex: tunes.track, enabled: tunes.playing },
+    });
   };
+  musicBtn.onclick = strikeUp;
   for (const k of ['pointerdown', 'keydown'] as const)
     addEventListener(
       k,
@@ -357,169 +356,49 @@ async function start(): Promise<void> {
     );
 
   /* ---------- input ---------- */
-  const keys = new Set<string>();
-  let hop = false,
-    held = false,
-    moved = false,
-    padHop = false;
-  let goal: { x: number; z: number; then?: DoorPlan; stage: number; t: number } | null = null;
-  const pointer = new Vector2(),
-    ray = new Raycaster(),
-    floor = new Plane(new Vector3(0, 1, 0), 0),
-    spot = new Vector3();
-  let downAt = 0,
-    downX = 0,
-    downY = 0,
-    heldX = 0,
-    heldY = 0;
-  const DIR: Record<string, [number, number]> = {
-    ArrowUp: [0, -1],
-    KeyW: [0, -1],
-    ArrowDown: [0, 1],
-    KeyS: [0, 1],
-    ArrowLeft: [-1, 0],
-    KeyA: [-1, 0],
-    ArrowRight: [1, 0],
-    KeyD: [1, 0],
-  };
-  addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const onButton = e.target instanceof Element && e.target.closest('button, a');
-    if (DIR[e.code]) {
-      keys.add(e.code);
-      goal = null;
-      e.preventDefault();
-    } else if (e.code === 'Space' && !onButton) {
-      hop = !e.repeat;
-      e.preventDefault();
-    } else if ((e.code === 'Enter' || e.code === 'KeyE') && !onButton && !e.repeat) {
-      const d = nearest();
-      if (d) visit(d);
-    }
-  });
-  addEventListener('keyup', (e) => keys.delete(e.code));
-  const letGo = (): void => {
-    keys.clear();
-    held = false;
-  };
-  addEventListener('blur', letGo);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      letGo();
-      sound.rest();
-      cutShort = !tune.paused;
-      tune.pause();
-    } else {
-      sound.wake(false);
-      if (cutShort) void tune.play().catch(() => undefined);
-      cutShort = false;
-    }
-  });
-  const aim = (e: PointerEvent): void => {
-    heldX = e.clientX;
-    heldY = e.clientY;
-    point();
-  };
-  const point = (): void => {
-    pointer.set((heldX / innerWidth) * 2 - 1, 1 - (heldY / innerHeight) * 2);
-    ray.setFromCamera(pointer, camera);
-  };
-  /** Where on the floor a finger means, even if it is pointing at a wall. */
-  const onFloor = (): Vector3 => {
-    if (!ray.ray.intersectPlane(floor, spot) || spot.z < -5) {
-      const k = (-3 - ray.ray.origin.z) / ray.ray.direction.z;
-      spot.copy(ray.ray.origin).addScaledVector(ray.ray.direction, k);
-    }
-    spot.set(clamp(spot.x, -7.4, 7.4), 0, clamp(spot.z, -3.4, 3.4));
-    return spot;
-  };
-  /* What the ray is on. */
-  const probe = new Vector3(),
-    hit = new Vector3(),
-    wall = new Plane();
-  const atHim = (): boolean =>
-    ray.ray.distanceToPoint(probe.set(room.x, HAGGIS.short + 0.15, room.z)) < 0.85;
-  const atCoo = (): boolean =>
-    ray.ray.distanceToPoint(probe.copy(coo.group.position).add(hit.set(0, 0.1, 0.2))) < 0.62;
-  const doorAt = (): DoorPlan | null =>
-    DOORS.find((d) => {
-      wall.setFromNormalAndCoplanarPoint(
-        probe.set(d.wall.nx, 0, d.wall.nz),
-        hit.set(d.x, 1.3, d.z)
-      );
-      return (
-        ray.ray.intersectPlane(wall, hit) &&
-        Math.abs((hit.x - d.x) * d.wall.dx + (hit.z - d.z) * d.wall.dz) < 1.1 &&
-        hit.y > -0.1 &&
-        hit.y < 3.3
-      );
-    }) ?? null;
-  canvas.addEventListener('pointerdown', (e) => {
-    if (going || !e.isPrimary) return;
-    canvas.setPointerCapture(e.pointerId);
-    aim(e);
-    downAt = performance.now();
-    downX = e.clientX;
-    downY = e.clientY;
-    held = true;
-    goal = null;
-    onFloor();
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!e.isPrimary) return;
-    if (held) {
-      aim(e);
-      onFloor();
-    } else if (e.pointerType === 'mouse' && !going) {
-      // Show what will answer before it is clicked.
-      aim(e);
-      const d = doorAt();
-      doors.pointed = d?.id ?? null;
-      canvas.style.cursor = d || atHim() || atCoo() ? 'pointer' : '';
-    }
-  });
-  canvas.addEventListener('pointerleave', () => (doors.pointed = null));
-  const up = (e: PointerEvent): void => {
-    if (!held || !e.isPrimary) return;
-    held = false;
-    if (performance.now() - downAt > 260 || Math.hypot(e.clientX - downX, e.clientY - downY) > 14)
-      return;
-    aim(e);
-    if (atHim()) {
-      hop = true;
-      return;
-    }
-    const d = doorAt();
-    if (d) {
-      visit(d);
-      return;
-    }
-    if (atCoo()) {
-      greet();
-      return;
-    }
-    goal = { x: onFloor().x, z: spot.z, stage: 1, t: 0 };
-    stir.mark(goal.x, goal.z);
-  };
-  canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', () => {
-    held = false;
-  });
-  canvas.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-  });
-
-  const nearest = (reach = 2.3): DoorPlan | null =>
-    DOORS.map((d) => ({ d, r: Math.hypot(room.x - d.x, room.z - d.z) }))
-      .filter((q) => q.r < reach)
-      .sort((a, b) => a.r - b.r)[0]?.d ?? null;
+  let moved = false;
   /** Roll over to a door and knock on it, or go in. */
   const visit = (d: DoorPlan): void => {
     if (going) return;
     fetchAhead(d);
     const p = wayOut(d, 1.9);
-    goal = { x: p.x, z: p.z, then: d, stage: 0, t: 0 };
+    hands.goal = { x: p.x, z: p.z, then: d, stage: 0, t: 0 };
   };
+  const greet = (): void => {
+    coo.greet();
+    sound.moo();
+    say('Coo.', 1.8);
+  };
+  const pat = (): void => {
+    dog.pat();
+    say('Good dog, Tattie.', 2.2);
+  };
+  const hands = new Hands({
+    canvas,
+    camera,
+    him: room,
+    busy: () => going !== null,
+    point: (d) => (doors.pointed = d?.id ?? null),
+    visit,
+    sent: (x, z) => {
+      stir.mark(x, z);
+    },
+    targets: [
+      { at: () => coo.face, reach: 0.62, use: greet },
+      { at: () => tattie.face, reach: 0.42, use: pat },
+      { at: () => wireless.face, reach: 0.34, use: () => void strikeUp() },
+    ],
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hands.letGo();
+      sound.rest();
+      tunes.rest();
+    } else {
+      sound.wake(false);
+      tunes.carryOn();
+    }
+  });
   // Once clicked, a button would keep hold of the space bar, and that is for hopping.
   $('stage').addEventListener('click', (e) => {
     if (e.detail > 0 && e.target instanceof Element)
@@ -537,69 +416,6 @@ async function start(): Promise<void> {
       e.preventDefault();
       visit(d);
     });
-  const greet = (): void => {
-    coo.greet();
-    sound.moo();
-    say('Coo.', 1.8);
-  };
-
-  const wishFor = (dt: number): Wish => {
-    const w: Wish = { x: 0, z: 0, hop };
-    hop = false;
-    for (const k of keys) {
-      const d = DIR[k];
-      if (d) {
-        w.x += d[0];
-        w.z += d[1];
-      }
-    }
-    const pad = pads();
-    if (pad) {
-      const [gx = 0, gz = 0] = pad.axes;
-      if (Math.hypot(gx, gz) > 0.18) {
-        w.x += gx;
-        w.z += gz;
-        goal = null;
-      }
-      if (pad.buttons[0]?.pressed && !padHop) w.hop = true;
-      padHop = !!pad.buttons[0]?.pressed;
-    }
-    const len = Math.hypot(w.x, w.z);
-    if (len > 1) {
-      w.x /= len;
-      w.z /= len;
-    }
-    if (held && performance.now() - downAt > 110) {
-      // The picture follows him, so a finger kept still means somewhere new all the time.
-      point();
-      onFloor();
-      const dx = spot.x - room.x,
-        dz = spot.z - room.z,
-        d = Math.hypot(dx, dz);
-      const k = clamp((d - 0.35) / 1.6);
-      if (k > 0) {
-        w.x = (dx / d) * k;
-        w.z = (dz / d) * k;
-      }
-    }
-    if (goal) {
-      goal.t += dt;
-      const dx = goal.x - room.x,
-        dz = goal.z - room.z,
-        d = Math.hypot(dx, dz);
-      if (d < (goal.then ? 0.55 : 0.3) || goal.t > 4.5) {
-        if (goal.then && goal.stage === 0)
-          goal = { x: goal.then.x, z: goal.then.z, then: goal.then, stage: 1, t: 0 };
-        else goal = null;
-      } else {
-        const k = goal.then && goal.stage === 1 ? 0.8 : clamp(d / 1.5, 0.25, 1);
-        w.x = (dx / d) * k;
-        w.z = (dz / d) * k;
-      }
-    }
-    return w;
-  };
-
   /* ---------- through the door ---------- */
   let going: { d: DoorPlan; t: number; from: Vector3; look: Vector3; done: boolean } | null = null;
   const gaze = new Vector3(0, 1.8, -2),
@@ -608,11 +424,12 @@ async function start(): Promise<void> {
   const enter = (d: DoorPlan): void => {
     if (going) return;
     going = { d, t: 0, from: eye.clone(), look: gaze.clone(), done: false };
-    goal = null;
-    held = false;
+    hands.goal = null;
+    hands.held = false;
     document.body.classList.add('passing');
     $('say').classList.remove('on');
     sound.creak();
+    dog.wait(d, false);
     fetchAhead(d);
     progress.save(recordDoorEntry(progress.load(), d.id));
   };
@@ -662,7 +479,12 @@ async function start(): Promise<void> {
     veil = 1;
     doors.pointed = null;
     canvas.focus({ preventScroll: true });
-    if (id) home(id, 0.9);
+    const d = doorOf(id);
+    if (d) {
+      dog.wait(d, true);
+      dog.welcome();
+      home(d.id, 0.9);
+    }
   };
   $('back').onclick = () => {
     const d = going?.d.id ?? null;
@@ -713,11 +535,15 @@ async function start(): Promise<void> {
           break;
         case 'land':
           sound.land(h.force);
+          dog.hear(room.x, room.z, h.force * 0.6);
+          if (h.force > 5) feel(12);
           stir.jolt(room.x, room.z, h.force, true);
           if (h.force > 5 && Math.hypot(room.x - 1.7, room.z + 3.2) < 1.8) coo.jump();
           break;
         case 'bump':
           sound.bump(h.force);
+          dog.hear(room.x, room.z, h.force);
+          if (h.force > 2.5) feel(Math.min(24, h.force * 4));
           stir.jolt(room.x, room.z, h.force, false);
           if (h.what === 'hearth') {
             stir.swing(h.force);
@@ -756,7 +582,7 @@ async function start(): Promise<void> {
           chapped.set(h.door.id, n + 1);
           say(h.door.says[n % h.door.says.length]!);
           progress.save(recordLockedChap(progress.load()));
-          goal = null;
+          hands.goal = null;
           break;
         }
         case 'enter':
@@ -790,7 +616,7 @@ async function start(): Promise<void> {
     }
     if (reveal > 0) {
       // Anyone in a hurry can be: it is over in a second once they touch something.
-      reveal = Math.max(0, reveal - dt / (moved || goal || held ? 1.1 : 3.8));
+      reveal = Math.max(0, reveal - dt / (moved || hands.goal || hands.held ? 1.1 : 3.8));
       const back = smooth(0, 1, reveal);
       shot.lerp(WINDOW.eye, back);
       aimAt.lerp(WINDOW.gaze, back);
@@ -864,18 +690,13 @@ async function start(): Promise<void> {
 
   /* ---------- run ---------- */
   let last = performance.now(),
-    slow = 0,
-    seen = 0,
-    settled = 0,
-    before = Infinity,
-    trying = !query.has('q');
-  let touched = last,
+    touched = last,
     skip = false;
   for (const k of ['pointerdown', 'pointermove', 'keydown'] as const)
     addEventListener(k, () => (touched = performance.now()), { passive: true });
   const frame = (now: number): void => {
     // Nobody has touched it for a while: every other picture will do, and the battery lasts.
-    const dozing = now - touched > 45_000 && !going && !goal && room.speed < 0.05;
+    const dozing = now - touched > 45_000 && !going && !hands.goal && room.speed < 0.05;
     if (dozing && (skip = !skip)) {
       requestAnimationFrame(frame);
       return;
@@ -884,30 +705,14 @@ async function start(): Promise<void> {
       dt = Math.min(0.05, raw);
     last = now;
     tick(dt);
-    // Step down if this machine is struggling. Never back up: flicker is worse than softness.
-    // And stop once it makes no odds: a phone saving its battery holds everything to 30.
-    if (trying && !dozing && !going && !document.hidden && raw < 0.4 && (settled += raw) > 2) {
-      slow += raw;
-      seen++;
-      if (seen === 50) {
-        const mean = slow / seen;
-        if (mean < 1 / 42) before = Infinity;
-        else if (mean > before * 0.93) trying = false;
-        else {
-          before = mean;
-          if (quality > 0) quality--;
-          else if (scale > 0.6) scale *= 0.8;
-          else trying = false;
-          fire.light.castShadow = false;
-          resize();
-          try {
-            sessionStorage.setItem(PACE, `${quality} ${scale}`);
-          } catch {
-            /* fine */
-          }
-        }
-        slow = seen = 0;
-        settled = 0.8;
+    if (!dozing && !going && !document.hidden && pacer.took(raw)) {
+      ({ quality, scale } = pacer.pace);
+      fire.light.castShadow = false;
+      resize();
+      try {
+        sessionStorage.setItem(PACE, writePace(pacer.pace));
+      } catch {
+        /* fine */
       }
     }
     requestAnimationFrame(frame);
@@ -917,7 +722,8 @@ async function start(): Promise<void> {
   /** Doors he has been told about. */
   const told = new Set<string>();
   let beat = 0,
-    drawn = false;
+    drawn = false,
+    introduced = false;
   sun.shadow.autoUpdate = fire.light.shadow.autoUpdate = false;
   const tick = (dt: number, draw = true): void => {
     const then = time.value;
@@ -925,7 +731,7 @@ async function start(): Promise<void> {
     if (occasion === 'hogmanay' && bangs(then, time.value)) sound.thud();
     if (going) frameDoor(dt);
     else {
-      const w = wishFor(dt);
+      const w = hands.wish(dt);
       if (!moved && (w.x || w.z || w.hop)) moved = true;
       room.step(dt, w);
       frameRoom(dt, false);
@@ -938,13 +744,32 @@ async function start(): Promise<void> {
       g.position.set(t.x, t.y + (t.kind === 'neep' ? t.r * 0.92 : 0), t.z);
       g.quaternion.set(...t.q);
     });
-    settle(room);
+    dog.step(dt, room);
+    tattie.update(dog, dt, time.value);
+    for (const n of dog.news) {
+      if (n === 'wuff') {
+        sound.wuff();
+        tattie.bark();
+      } else if (n === 'step') sound.paw(onRug(dog));
+      else if (n === 'thump') sound.thump();
+      else if (n === 'sniff') sound.sniff();
+      else {
+        sound.lick();
+        tattie.lick();
+        if (!introduced) say('That’s Tattie. She thinks he smells delicious.', 4.5);
+        introduced = true;
+      }
+    }
+    dog.news.length = 0;
+    settle(room, dog);
     mantel.update(dt, (force) => {
       sound.clink(force);
       if (mantel.all) coo.crown();
     });
     fire.update(dt);
-    coo.update(dt, time.value, tmp.set(room.x, room.y + 0.6, room.z));
+    const pulse = calm ? 0 : tunes.beat;
+    wireless.update(dt, tunes.playing, tunes.track, pulse);
+    coo.update(dt, time.value, tmp.set(room.x, room.y + 0.6, room.z), pulse);
     for (const { l, c, i } of lamps) {
       const f = 0.86 + 0.16 * Math.sin(time.value * 9 + i * 4) * Math.sin(time.value * 5.3 + i);
       l.intensity = 3 * f;
@@ -954,8 +779,8 @@ async function start(): Promise<void> {
       dt,
       Math.hypot(room.loose[4]!.vx, room.loose[4]!.vz),
       room.grounded ? room.speed : 0,
-      Math.abs(room.x) < 2.5 && Math.abs(room.z + 1.05) < 1.05,
-      { him: side(room.x), hearth: side(0), window: side(1.6) },
+      onRug(room),
+      { him: side(room.x), hearth: side(0), window: side(1.6), dog: side(dog.x) },
       [...doors.portals.values()].map((p) => ({
         id: p.plan.id,
         loud: p.swing * smooth(4.6, 0.9, Math.hypot(room.x - p.plan.x, room.z - p.plan.z)),
@@ -964,8 +789,8 @@ async function start(): Promise<void> {
     );
     if (!query.has('still')) wind();
     stir.update(dt, time.value);
-    const near = nearest();
-    if (near && room.open.has(near.id) && moved && !going && !goal && !told.has(near.id)) {
+    const near = hands.nearest();
+    if (near && room.open.has(near.id) && moved && !going && !hands.goal && !told.has(near.id)) {
       told.add(near.id);
       say(near.about);
     }
@@ -1003,6 +828,8 @@ async function start(): Promise<void> {
       !room.grounded ||
       Math.abs(room.yawV) > 0.01 ||
       Math.abs(room.squash - 1) > 0.002 ||
+      dog.speed > 0 ||
+      dog.y > 0 ||
       room.loose.some((t) => t.away <= 0 && Math.hypot(t.vx, t.vz) + t.y > 0.01);
     const redraw = beat++ % 6 === 0 || stirring;
     sun.shadow.needsUpdate = redraw;
@@ -1028,6 +855,7 @@ async function start(): Promise<void> {
         ? a
         : b
     );
+  tidy();
   frameRoom(0, true);
   document.body.classList.add('lit');
   const compiled = doors.ready(gl, camera);
@@ -1040,6 +868,9 @@ async function start(): Promise<void> {
     Object.assign(window, {
       bothy: {
         room,
+        dog,
+        tattie,
+        wireless,
         tick,
         visit,
         greet,
@@ -1091,6 +922,9 @@ async function start(): Promise<void> {
     reveal > 0 ? 4000 : 1300
   );
 }
+
+const onRug = (o: { x: number; z: number }): boolean =>
+  Math.abs(o.x) < 2.5 && Math.abs(o.z + 1.05) < 1.05;
 
 /** From the button out. */
 const HOUSE_SAYS = [

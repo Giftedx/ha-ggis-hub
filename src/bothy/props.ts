@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { Mesher, clamp, contacts, lerp, matter, noise, paint, rng, smooth, vary } from './kit.ts';
 import { SOLIDS } from './plan.ts';
+import type { Dog } from './dog.ts';
 import { HAGGIS, type Room } from './sim.ts';
 import { at } from './room.ts';
 
@@ -234,7 +235,7 @@ export function stone(): Group {
 }
 
 /** Tell the floor where everything is standing. */
-export function settle(room: Room): void {
+export function settle(room: Room, dog: Dog): void {
   const { balls, egg, eggAt, boxes, boxWay } = contacts;
   room.loose.forEach((t, i) => {
     const tall = t.kind === 'stone' ? 0.15 : t.r;
@@ -244,6 +245,8 @@ export function settle(room: Room): void {
     s = Math.sin(room.yaw);
   egg.value.set(c, s, HAGGIS.short / HAGGIS.long, HAGGIS.short * 0.98);
   eggAt.value.set(room.x, room.y + HAGGIS.short * room.squash, room.z, 0);
+  boxes.value[SOLIDS.length]!.set(dog.x, dog.z, 0.02, 0.2);
+  boxWay.value[SOLIDS.length]!.set(Math.cos(dog.yaw), Math.sin(dog.yaw), 0.1, 0);
   SOLIDS.forEach((o, i) => {
     if (o.kind === 'round') {
       boxes.value[i]!.set(o.x, o.z, 0, 0);

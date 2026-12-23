@@ -41,6 +41,8 @@ import { grid, time } from './outside.ts';
 import type { Beyond } from './beyond.ts';
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+/** To a tuft of grass. */
+const blades = 6;
 const HILL = { x: 4.3, z: -14, r: 8.6, h: 3.1 };
 
 export const moorHeight = (x: number, z: number): number => {
@@ -245,7 +247,8 @@ export class Moor implements Beyond {
   private grass(count: number, patch: (x: number, z: number) => number): InstancedMesh {
     const r = rng(9001),
       pos: number[] = [],
-      blades = 6;
+      /** The same blades, each cut from one triangle. */
+      plain: number[] = [];
     for (let i = 0; i < blades; i++) {
       const a = (i / blades) * 6.28 + r(),
         l = 0.1 + r() * 0.24,
@@ -257,6 +260,7 @@ export class Moor implements Beyond {
         h = 0.65 + r() * 0.35;
       const m = [x + Math.cos(a) * l * 0.35, h * 0.55, z + Math.sin(a) * l * 0.35],
         t = [x + Math.cos(a) * l, h, z + Math.sin(a) * l];
+      plain.push(x - sx * 1.3, 0, z - sz * 1.3, x + sx * 1.3, 0, z + sz * 1.3, t[0]!, t[1]!, t[2]!);
       pos.push(x - sx, 0, z - sz, x + sx, 0, z + sz, m[0]! + sx * 0.8, m[1]!, m[2]! + sz * 0.8);
       pos.push(
         x - sx,
@@ -282,7 +286,7 @@ export class Moor implements Beyond {
       );
     }
     const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    g.setAttribute('position', new Float32BufferAttribute([...pos, ...plain], 3));
     const tint = new Float32Array(count * 3);
     const mesh = new InstancedMesh(
       g,
@@ -334,6 +338,10 @@ export class Moor implements Beyond {
     const part = clamp(share * 1.5 - 0.05, 0.36, 1);
     this.tufts.count = Math.round(this.all * part);
     this.bushy.value = part ** -0.22;
+    // From across the room nobody can see that a blade bends.
+    const bent = blades * 9;
+    if (share < 0.38) this.tufts.geometry.setDrawRange(bent, blades * 3);
+    else this.tufts.geometry.setDrawRange(0, bent);
     const t = time.value;
     this.glow.intensity = 80 * (0.8 + 0.4 * noise(t * 6, 2));
     this.flame.rotation.y = Math.atan2(
