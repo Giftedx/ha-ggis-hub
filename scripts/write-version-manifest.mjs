@@ -95,7 +95,7 @@ async function readGitState(repoPath, displayPath) {
       branch: null,
       dirty: null,
       dirtyFiles: [],
-      error: error.message,
+      error: error.message.replaceAll(repoPath, displayPath),
     };
   }
 }
@@ -136,7 +136,8 @@ async function readMountedBuild(mountDist, displayPath) {
       assetCount: 0,
       fingerprint: null,
       indexSha256: null,
-      error: error.message,
+      // Everyone can read this file, so it does not say where on this machine it was built.
+      error: error.message.replaceAll(mountDist, displayPath),
     };
   }
 }
