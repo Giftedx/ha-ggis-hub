@@ -372,3 +372,82 @@ test('sent to a door from beside the stool, he goes round it', () => {
       assert.ok(r.passing && secs < 5, `${d.id} from ${x}, ${z}: ${secs} s`);
     }
 });
+
+/** How far something is into a wall, or into something solid. */
+const sunk = (t: Loose): number =>
+  Math.max(
+    ...BOUNDS.map((w) => t.r - (t.x - w.ax) * w.nx - (t.z - w.az) * w.nz),
+    ...SOLIDS.map((s) => push(s, t.x, t.z, t.r)?.by ?? 0)
+  );
+
+test('he can lean on a thing all he likes, and it does not go into the wall', () => {
+  for (const kind of ['neep', 'stone'] as const)
+    for (const w of BOUNDS)
+      for (let u = 0.9; u < w.len - 0.9; u += 0.3) {
+        const r = new Room(),
+          t = r.loose.find((q) => q.kind === kind)!,
+          at = (out: number) => ({
+            x: w.ax + w.dx * u + w.nx * out,
+            z: w.az + w.dz * u + w.nz * out,
+          });
+        r.loose = [t];
+        Object.assign(t, at(t.r + 0.01));
+        // Not where something else is, and an open door is not a wall.
+        if (sunk(t) > 0 || t.z < HEARTH.front + t.r || Room.doorAt(t.x, t.z, 2)) continue;
+        Object.assign(r, at(t.r * 2 + HAGGIS.hit + 0.3));
+        let most = 0;
+        for (let i = 0; i < 180; i++) {
+          r.step(1 / 60, { x: -w.nx, z: -w.nz, hop: false });
+          if (!Room.doorAt(t.x, t.z, 2)) most = Math.max(most, sunk(t));
+        }
+        assert.ok(most < 0.02, `a ${kind} at ${t.x.toFixed(1)}, ${t.z.toFixed(1)}: ${most} m`);
+        assert.ok(Math.hypot(r.x - t.x, r.z - t.z) > HAGGIS.hit + t.r - 0.02, 'nor into him');
+      }
+});
+
+test('a stone before an open door does not keep him in', () => {
+  for (const d of DOORS)
+    for (const aside of [0, 0.1, 0.3]) {
+      const r = new Room(),
+        stone = r.loose.find((t) => t.kind === 'stone')!,
+        at = (out: number, by = 0) => ({
+          x: d.x + d.wall.nx * out + d.wall.dx * by,
+          z: d.z + d.wall.nz * out + d.wall.dz * by,
+        });
+      r.loose = [stone];
+      Object.assign(stone, at(0.7, aside));
+      Object.assign(r, at(2.4), { yaw: d.yaw });
+      go(r, -d.wall.nx, -d.wall.nz, 4);
+      assert.equal(r.passing, true, `${d.id}, the stone ${aside} to one side`);
+    }
+});
+
+test('he may land on a stone in a corner, and slips off it', () => {
+  const r = new Room(),
+    stone = r.loose.find((t) => t.kind === 'stone')!;
+  r.loose = [stone];
+  Object.assign(stone, { x: 7.85, z: 3.68 });
+  Object.assign(r, { x: 7.7, z: 3.5, y: 0.7, grounded: false });
+  go(r, 0.7, 0.7, 1);
+  assert.ok(sunk(stone) < 0.02, 'the stone is in the wall');
+  assert.ok(Math.hypot(r.x - stone.x, r.z - stone.z) > HAGGIS.hit + stone.r - 0.02, 'he is in it');
+  inside(r);
+});
+
+test('a kick takes from him only what it gives the neep', () => {
+  for (let way = 0; way < 6.28; way += 0.1) {
+    const r = new Room(),
+      neep = r.loose.find((t) => t.kind === 'neep')!,
+      [x, z] = [Math.cos(way), Math.sin(way)];
+    r.loose = [neep];
+    Object.assign(neep, { x: x * 0.9, z: 1 + z * 0.9 });
+    Object.assign(r, { x: -x * 0.4, z: 1 - z * 0.4 });
+    let was = 0;
+    while (neep.vx === 0 && neep.vz === 0) {
+      was = r.speed;
+      r.step(1 / 60, { x, z, hop: false });
+    }
+    const now = r.vx * x + r.vz * z + neep.mass * (neep.vx * x + neep.vz * z);
+    assert.ok(now > was * 0.95, `going ${way.toFixed(1)}: ${was} before, ${now} after`);
+  }
+});

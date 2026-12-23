@@ -557,6 +557,16 @@ await report('browser', set, {
     // Stopped from somewhere else: headphones, or a lock screen.
     await page.evaluate(() => window.tune.dispatchEvent(new Event('pause')));
     await page.waitForSelector('#music[aria-pressed=false]');
+    // Started and stopped there while the page was away: the last word was to stop.
+    await turn(true);
+    await page.evaluate(() => {
+      for (const what of ['play', 'pause']) {
+        void window.tune[what]();
+        window.tune.dispatchEvent(new Event(what));
+      }
+    });
+    await turn(false);
+    assert.equal((await page.evaluate(() => window.heard)).at(-1), 'pause');
   },
   async 'music that would not load can be asked for again'() {
     const page = await open(WIDE);

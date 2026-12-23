@@ -27,6 +27,10 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - A click on the moor door did nothing if he was in the corner between the stool and the back wall. He pushed at
   the stool until he gave up. Now he goes round what is in his way.
 - The curling stone could slide in behind the stool by the fire, where he could not reach it.
+- Music that somebody stopped on a lock screen started again when they came back to the page.
+- The key of the wind-up haggis on the shelf was inside the computer beside it.
+- He could push the curling stone or a neep up to 72 cm into a wall by leaning on it. Now neither goes in, and nor
+  does he.
 - Sent home and stopped by the stone, he could rock back in at the door he had come out of.
 - Tattie ran on the spot, or up and down, for as long as he sat where she could not get beside him. She
   now gives up until he moves, and lies down where she is if he is on her bed.

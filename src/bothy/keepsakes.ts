@@ -209,15 +209,21 @@ export class Keepsakes {
       paint(p.y > 0.05 ? 0x5e7a38 : 0x8f2f28)
     );
     m.add(new SphereGeometry(0.06, 10, 6), at(0, 0.05, 0), paint(0x4b6330));
-    // The key, for winding him up.
-    const brass = paint(0xc0913f);
+    // The key, for winding him up. Turned to the front, clear of the computer.
+    const brass = paint(0xc0913f),
+      turn = 0.75,
+      out = (far: number, y: number): [number, number, number] => [
+        Math.cos(turn) * far,
+        y,
+        Math.sin(turn) * far,
+      ];
     m.add(
       new CylinderGeometry(0.009, 0.009, 0.09, 6),
-      at(0.2, 0.035, 0.02, 0, 0, Math.PI / 2),
+      at(...out(0.2, 0.035), -turn, 0, Math.PI / 2),
       brass
     );
     for (const s of [-1, 1])
-      m.add(new SphereGeometry(0.026, 8, 6), at(0.255, 0.035 + s * 0.024, 0.02), brass);
+      m.add(new SphereGeometry(0.026, 8, 6), at(...out(0.255, 0.035 + s * 0.024)), brass);
     g.add(new Mesh(m.build(), tin));
     const him = new Mesh(wildOne(), tin);
     him.scale.setScalar(0.2);
