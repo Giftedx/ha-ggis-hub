@@ -29,7 +29,6 @@ Allowed with a written plan and matching verification:
 - quality-gate design and new gate subcommands in `tools/haggis-eval`
 - changes to the page and the room, against `DESIGN.md`
 - opening, shutting or adding a door in `src/games/registry.ts`
-- Rust core and WASM boundary changes
 - dependency additions that satisfy the dependency policy and are documented
 
 Not allowed without a specific plan/ADR where appropriate:

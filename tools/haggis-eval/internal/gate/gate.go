@@ -25,8 +25,8 @@ const (
 
 // Result is the structured outcome of one gate.
 type Result struct {
-	Category   string `json:"category"` // e.g. "rust", "ts", "differential"
-	Name       string `json:"name"`     // e.g. "cargo-fmt", "vitest", "wat-rng"
+	Category   string `json:"category"` // e.g. "ts", "browser"
+	Name       string `json:"name"`     // e.g. "vitest-run", "play-the-page"
 	Status     Status `json:"status"`
 	ExitCode   int    `json:"exit_code"`
 	DurationMs int64  `json:"duration_ms"`
@@ -40,8 +40,8 @@ type Result struct {
 const stdoutTailBytes = 8 * 1024
 
 // DefaultTimeout is the per-gate wall-clock budget when callers do not
-// pick one explicitly. Big enough for rust workspace tests + ts vitest
-// + a vite build, small enough that a hung browser smoke or a stalled
+// pick one explicitly. Big enough for any gate here on a slow
+// machine, small enough that a hung browser smoke or a stalled
 // preview server gets killed instead of consuming the whole CI runner.
 const DefaultTimeout = 10 * time.Minute
 
@@ -56,9 +56,8 @@ func Run(category, name, bin string, args ...string) Result {
 	return runImpl(DefaultTimeout, nil, category, name, bin, args...)
 }
 
-// RunWithTimeout is Run with an explicit budget. Use for categories
-// known to legitimately take longer than DefaultTimeout — e.g. the
-// differential proptest fuzz at --include-ignored.
+// RunWithTimeout is Run with an explicit budget. Use for a gate that
+// rightly takes longer than DefaultTimeout.
 func RunWithTimeout(timeout time.Duration, category, name, bin string, args ...string) Result {
 	return runImpl(timeout, nil, category, name, bin, args...)
 }

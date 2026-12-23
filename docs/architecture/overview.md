@@ -42,6 +42,5 @@ src/
 scripts/           gates, pictures, build and deploy checks
 tests/golden/      what the bothy should look like
 public/            headers, routes, icons, music
-crates/ asm/ c/    the first hub's Rust core and its C and WAT companions: tested, not shipped
 tools/haggis-eval/ one command that runs every check
 ```

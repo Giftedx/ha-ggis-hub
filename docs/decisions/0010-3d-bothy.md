@@ -2,7 +2,7 @@
 
 Status: accepted
 Date: 2026-12-23
-Supersedes: [ADR-0005](0005-canvas2d-first-room-renderer.md). Also ends the part of [ADR-0001](0001-rust-wasm-core-typescript-host.md) that runs the room in Rust.
+Supersedes: [ADR-0001](0001-rust-wasm-core-typescript-host.md), [ADR-0005](0005-canvas2d-first-room-renderer.md), and the C and WebAssembly Text commitments made under [ADR-0004](0004-language-and-craft-philosophy.md)
 Related: [ADR-0003](0003-whs-integration-strategy.md), [ADR-0006](0006-hub-visual-direction-highland-dawn-bothy.md), [ADR-0008](0008-hub-progress-save.md), [DESIGN.md](../../DESIGN.md)
 
 ## Context
@@ -24,8 +24,8 @@ ADR-0006, still this repository, domain, hosting set-up and visitor saves. The h
 rolls. Behind each open door is a place from that door's game, and going through the
 door goes there.
 
-The painting, the sprite, the Canvas2D renderer and the TypeScript that drove the
-Rust simulation are removed. Git keeps them.
+The painting, the sprite, the Canvas2D renderer and the Rust simulation are removed.
+Git keeps them.
 
 ### Dependencies
 
@@ -44,8 +44,10 @@ no clock, no random numbers and no drawing. The old Rust simulation was a point 
 over a flat map; keeping it would have meant rewriting it as a rolling body and paying
 for a second language's build on every visit, for a few hundred lines of arithmetic.
 
-`crates/` stays in the repository, tested and gated, but the page no longer ships it.
-Whether to keep it is an open question for the owner.
+With nothing using it, the owner chose to remove the Rust code. The C hash and the
+WebAssembly Text generator went too: they existed to be checked against the Rust ones.
+Their gates (`rust`, `rust-cov`, `differential`, `cargo deny`, `cargo machete`) had
+nothing left to check.
 
 ### What the 100% coverage rule covers now
 

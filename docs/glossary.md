@@ -34,13 +34,9 @@ A coherent, end-to-end change that advances the project by one verifiable step �
 
 The TypeScript/Vite browser shell responsible for DOM, routing, input capture, rendering orchestration, audio unlock, and deployment integration.
 
-## Core
+## Rules
 
-The Rust crate (`hub-core`) that ran the first hub: movement, door proximity, state hashing and replay. Still tested, no longer part of the page ([ADR-0010](decisions/0010-3d-bothy.md)).
-
-## WASM wrapper
-
-The thin WebAssembly boundary (`hub-wasm`) that exposed the Rust core to the first hub. Still tested, no longer part of the page.
+`src/bothy/sim.ts` (the physics) and `src/bothy/plan.ts` (the floor plan). They decide where everything is, and draw nothing. The first hub kept its rules in a Rust "core".
 
 ## Renderer
 
@@ -52,7 +48,7 @@ The data-driven catalogue of hub games — id, title, route, status, and launch 
 
 ## Door
 
-The in-world visual representation of a hub game in the playable scene. A door corresponds 1:1 with a registry entry. Door interaction (the prompt and the launch) is implemented in the Rust core (proximity) plus the TypeScript host (the actual navigation).
+The in-world visual representation of a hub game in the playable scene. A door corresponds 1:1 with a registry entry. Door interaction (the prompt and the launch) is decided in `src/bothy/sim.ts` and carried out in `src/main.ts`.
 
 ## Game module
 
@@ -92,16 +88,8 @@ Architecture Decision Record. A short document recording a significant decision:
 
 ## Craft commitments
 
-The catalogue of primitives this project hand-rolls and the artifacts it writes in non-default languages (C, WebAssembly Text, Go). Source of truth: [docs/foundation/12-craft-commitments.md](foundation/12-craft-commitments.md). Where the quality manifesto says "we hand-roll central primitives," that doc names which ones.
-
-## WAT
-
-WebAssembly Text Format — the human-readable textual representation of a WebAssembly module. This project commits to one hand-written WAT artifact, a `xoshiro128**` PRNG kernel, as a deliberate portfolio showcase per [ADR-0004](decisions/0004-language-and-craft-philosophy.md) and [Craft commitments](foundation/12-craft-commitments.md).
+The catalogue of primitives this project hand-rolls and the artifacts it writes in non-default languages (Go). Source of truth: [docs/foundation/12-craft-commitments.md](foundation/12-craft-commitments.md). Where the quality manifesto says "we hand-roll central primitives," that doc names which ones.
 
 ## FNV-1a
 
-The Fowler–Noll–Vo non-cryptographic hash function, 64-bit variant. This project commits to a hand-rolled C implementation, used for save-file integrity and stable registry-entry hashes. See [Craft commitments](foundation/12-craft-commitments.md).
-
-## xoshiro128\*\*
-
-A small, fast, statistically reasonable PRNG by Blackman and Vigna. 16 bytes of state, public reference vectors. This project uses it as the canonical deterministic RNG, in two implementations: Rust (default runtime backend) and hand-written WAT (showcase + differential test). See [Craft commitments](foundation/12-craft-commitments.md).
+The Fowler–Noll–Vo non-cryptographic hash function, 64-bit variant. Hand-rolled twice here: in `src/engine/fnv.ts` to notice damaged saves, and in `tools/haggis-eval` to notice edited reports.

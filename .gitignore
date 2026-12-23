@@ -17,7 +17,7 @@ coverage/
 playwright-report/
 test-results/
 
-# Rust build output
+# haggis-eval reports
 target/
 
 # Environment / secrets

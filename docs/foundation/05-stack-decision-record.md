@@ -26,8 +26,8 @@ where the rules live. A game engine would bring all of those for one room.
 
 The first hub ran its rules in Rust, compiled to WebAssembly, to be sure they were exact and
 repeatable. The new rules are too, in `src/bothy/sim.ts`, and are tested for it. Keeping them in
-the same language as the drawing means one build and one thing to debug. The crates remain in
-`crates/`, tested and not shipped.
+the same language as the drawing means one build and one thing to debug. The Rust code was
+removed with the rest of the first hub.
 
 ## Why not WebGPU
 

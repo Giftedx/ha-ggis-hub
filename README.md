@@ -89,13 +89,9 @@ pnpm run coverage
 pnpm run production:check
 ```
 
-The last one asks the live site if it is all there. [`tools/haggis-eval`](tools/haggis-eval/README.md) runs every check, the Rust ones too, and writes an FNV-signed, tamper-evident JSON report. FNV is a checksum, not a cryptographic signature.
+The last one asks the live site if it is all there. [`tools/haggis-eval`](tools/haggis-eval/README.md) runs every check, with Firefox, WebKit and the security scans, and writes an FNV-signed, tamper-evident JSON report. FNV is a checksum, not a cryptographic signature.
 
 After changing how something looks, run `pnpm run visual:capture`, look at the pictures it made, and commit them. `pnpm run stills docs` retakes the pictures on this page and the share card.
-
-## The Rust in `crates/`
-
-The first hub ran its room in Rust and WebAssembly. The bothy does not, and the page no longer ships any of it. The crates are still here, tested, with a hand-written C hash and a WebAssembly Text random number generator that are checked against the Rust ones. [WRITEUP.md](WRITEUP.md) says more.
 
 ## Documents
 

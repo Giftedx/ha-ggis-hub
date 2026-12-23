@@ -22,7 +22,6 @@ The hub is a 3D bothy ([ADR-0010](docs/decisions/0010-3d-bothy.md)). `README.md`
 - The other files in `src/bothy/` only draw or play. No unit test covers them, so look: `node scripts/shots.mjs <folder>` takes stills, `pnpm gates` plays the page.
 - `ggis_hub_settings` and `ggis_hub_save` are in visitors' browsers. Change their shape only with a migration.
 - The games are separate repositories. Never read or write their storage.
-- `crates/`, `asm/` and `c/` are the first hub's core: tested, not shipped.
 - Reports carry a keyless FNV-1a checksum. It is not a cryptographic signature, and `docs:claims` rejects wording that suggests it is.
 
 What changed and when is in [`CHANGELOG.md`](CHANGELOG.md).

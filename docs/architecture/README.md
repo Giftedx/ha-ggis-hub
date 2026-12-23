@@ -20,7 +20,7 @@ Foundation docs (`docs/foundation/`) state policy. ADRs (`docs/decisions/`) reco
 | [testing-strategy.md](testing-strategy.md) | current | What is tested where, and what nothing tests. |
 | [evaluation-strategy.md](evaluation-strategy.md) | current | How to judge whether a change made the hub better. |
 | [autopilot-system.md](autopilot-system.md) | active | How autonomous agents plan, build, review, run gates, and improve the project over time. |
-| [security-model.md](security-model.md) | implemented | Threat model, static-app rules, WASM-boundary input handling, deployment hardening. |
+| [security-model.md](security-model.md) | implemented | Threat model, static-app rules, deployment hardening. |
 | [observability-debugging.md](observability-debugging.md) | implemented | Address-bar switches, the `window.bothy` handle, what to look at when it fails. |
 
 ## Reading order

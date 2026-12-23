@@ -11,8 +11,7 @@ Wild Haggis Survivors (`/wild/`), and Just Five More Minutes
 (`/just-five-more-minutes/`). It still has no accounts, backend, payments, or
 production user data. The dominant security concerns at this stage are:
 
-- supply chain for the Rust/WASM, TypeScript, Go, and mounted-game build inputs
-- unsafe browser/WASM boundary patterns as the hub grows
+- supply chain for the TypeScript, Go, and mounted-game build inputs
 - deployment/header drift on the Cloudflare Pages edge
 - documentation drift that would lead future implementers into an insecure pattern
 - accidental commitment of secrets into the repository

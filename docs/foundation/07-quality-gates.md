@@ -24,8 +24,7 @@ The pre-merge slice runs `docs`, `ts`, `security`, `perf`, `browser`, `determini
 
 `haggis-eval all` runs everything, and writes an FNV-signed tamper-evident JSON report. Its
 [README](../../tools/haggis-eval/README.md) lists each gate and what it runs. On top of the
-above it adds the Rust workspace, 100% coverage for Rust and TypeScript, Firefox and WebKit,
-and the supply-chain scans.
+above it adds coverage, Firefox and WebKit, the soak, and the supply-chain scans.
 
 After a deploy:
 

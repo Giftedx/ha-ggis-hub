@@ -34,11 +34,6 @@ only the checks whose names match. `window.bothy` exists for them when the addre
 
 The games are not built here. A stand-in page answers at each game's address.
 
-## Rust, C and WAT
-
-`cargo test --workspace` and the coverage gate still cover the crates. See
-[WRITEUP.md](../../WRITEUP.md).
-
 ## Not tested by anything
 
 - Frame rate on real phones and laptops. Someone has to hold one.

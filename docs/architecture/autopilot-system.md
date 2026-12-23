@@ -71,7 +71,7 @@ Toolchains exist. Agents may add tiny tested core slices.
 
 ### Level 2: Verified vertical slices
 
-Rust/WASM/TS/Playwright gates exist. Agents may build end-to-end features.
+TypeScript and Playwright gates exist. Agents may build end-to-end features.
 
 ### Level 3: Eval-guided iteration
 

@@ -13,7 +13,7 @@ import (
 
 func sampleResults() []gate.Result {
 	return []gate.Result{
-		{Category: "rust", Name: "cargo-test", Status: gate.StatusPass, ExitCode: 0, DurationMs: 1234, Command: "cargo test"},
+		{Category: "ts", Name: "vitest-run", Status: gate.StatusPass, ExitCode: 0, DurationMs: 1234, Command: "pnpm exec vitest run"},
 		{Category: "ts", Name: "vitest", Status: gate.StatusPass, ExitCode: 0, DurationMs: 567, Command: "pnpm exec vitest run"},
 	}
 }

@@ -14,7 +14,7 @@ When an ADR is required is defined in [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
 
 | ADR | Title | Status | Date | Summary |
 |-----|-------|--------|------|---------|
-| [0001](0001-rust-wasm-core-typescript-host.md) | Rust/WASM core, TypeScript host, replaceable renderer | accepted | 2026-05-22 | The foundation stack direction. ADR-0010 moved the room itself out of Rust. |
+| [0001](0001-rust-wasm-core-typescript-host.md) | Rust/WASM core, TypeScript host, replaceable renderer | superseded by ADR-0010 | 2026-05-22 | The first hub's stack. |
 | [0002](0002-renderer-evaluation-plan.md) | Renderer evaluation plan | superseded by ADR-0005 | 2026-05-22 | Defines the evidence that led to the Canvas2D first-room decision. |
 | [0003](0003-whs-integration-strategy.md) | Wild Haggis Survivors integration strategy | accepted | 2026-05-23 | Option B is now shipped: WHS is mounted by this Pages project at `/wild/`; the original Option A external URL remains historical first-release context. |
 | [0004](0004-language-and-craft-philosophy.md) | Language and craft philosophy | accepted | 2026-05-22 | Makes the systems-language taste and hand-roll-vs-library posture explicit policy. |
@@ -23,7 +23,7 @@ When an ADR is required is defined in [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
 | [0007](0007-hub-settings-persistence.md) | Hub settings persistence | accepted | 2026-06-27 | Makes `ggis_hub_settings` real for versioned, FNV-digested music preferences while leaving gameplay saves deferred. |
 | [0008](0008-hub-progress-save.md) | Hub progress save | accepted | 2026-07-10 | Ships `ggis_hub_save` (visits, chap count, door entries) on the shared versioned-record codec extracted from settings; host-side only, sim untouched. |
 | [0009](0009-chap-knock-sfx.md) | Chap knock SFX and the sound-policy split | accepted | 2026-07-10 | Hand-rolled WebAudio door knock, gesture-bound and default-on with a persisted opt-out; settings envelope bumped to schema 2 — the first real migration through the shared codec. |
-| [0010](0010-3d-bothy.md) | The hub is a 3D bothy | accepted | 2026-12-23 | Replaces the painted Canvas2D room with a real 3D one drawn by three.js, with a place from each game behind its door. The page no longer ships the Rust core. |
+| [0010](0010-3d-bothy.md) | The hub is a 3D bothy | accepted | 2026-12-23 | Replaces the painted Canvas2D room with a real 3D one drawn by three.js, with a place from each game behind its door. Removes the Rust core. |
 
 ## Statuses
 

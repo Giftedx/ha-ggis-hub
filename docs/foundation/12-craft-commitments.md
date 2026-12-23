@@ -17,26 +17,16 @@ The doc has two purposes:
 
 ## Section A: Hand-rolled primitives catalogue
 
-This was the plan for the first hub. Since [ADR-0010](../decisions/0010-3d-bothy.md) the page draws with three.js and runs its physics in `src/bothy/sim.ts`; the Rust primitives are still in `crates/`, tested, but not shipped. Still hand-rolled on the page: physics, input, every model, texture and sound effect, saves, launching, fallback and CSS.
+On the page today: physics, input, every model, texture and sound effect, saves, launching, fallback and CSS. Drawing is three.js ([ADR-0010](../decisions/0010-3d-bothy.md)).
+
+The tables below were written for the first hub and are kept where they still hold.
 
 Every primitive below refuses a specific library or class of library. The hand-rolled version is owned, tested, and small enough to be a single file or tight module.
-
-### Rust core primitives
-
-| Primitive | Refuses | Why hand-roll | API surface (sketch) | Lands in |
-|---|---|---|---|---|
-| Fixed-timestep loop with capped accumulator | game-engine loops; any "raf-loop" library | gameplay truth must be deterministic, cap-safe across slow devices, and decoupled from the renderer | `Sim::tick(input: InputSnapshot) -> RenderSnapshot`; bounded accumulator advances N ticks per frame within a hard cap | First Perfect Slice |
-| Deterministic seedable RNG — xoshiro128\*\* | `rand` crate, getrandom for runtime RNG | deterministic replay, agent eval, well-known algorithm with public reference vectors, fits in 16 bytes of state | `Rng::seed(u64)`, `rng.next_u32()`, `rng.next_bounded(max: u32)` | First Perfect Slice |
-| AABB collision + door proximity | any 2D physics crate | only AABB is needed; anything heavier brings lifecycle gravity for nothing | `Aabb::intersects(&Aabb) -> bool`; `proximity(player, door, radius) -> ProximityState` | First Perfect Slice |
-| Input buffer (rolling window) | any input-handling crate or DOM helper | one place owning debounce, key remap, hold detection, and tick-aligned sampling | `InputBuffer::sample(raw: RawInput, tick: u32) -> InputSnapshot` | First Perfect Slice |
-| Game registry validator | a schema-validation crate (serde-valid, validator, garde) | 5–10 invariants are clearer as explicit code than as derived schema constraints | `validate(&Registry) -> Result<(), ValidationErrors>` | First Perfect Slice |
-| Save schema + versioned migration framework | a serde-migration helper crate | few schema versions; explicit `match` over `SaveVersion` is clearer than implicit migration chains | `SaveV1::migrate(prev: SaveAny) -> Result<SaveV1, MigrationError>`; golden fixtures per version | Save-introduction slice (after First Perfect Slice) |
 
 ### TypeScript host primitives
 
 | Primitive | Refuses | Why hand-roll | API surface (sketch) | Lands in |
 |---|---|---|---|---|
-| WASM boundary loader | a generated wrapper as the public API | own the lifecycle, the panic-hook installation, the error pathway, the failure-fallback UI handoff | `loadHubCore(): Promise<HubCore>`; throws structured errors that the fallback UI consumes | First Perfect Slice |
 | Tiny route + history primitive | `react-router`, `wouter`, `tinyrouter`, any router library | ~50–100 LOC for the routes the hub actually needs; full control over deep-link/refresh semantics | `createRouter(routes: RouteMap): Router`; `router.go(path)`; `router.subscribe(cb)` | First Perfect Slice |
 | Direct-play launcher + reduced-motion gate | any UI helper kit | ~10 LOC of HTML and a `matchMedia` call; load-bearing UX feature, not worth a dep | factory that returns the button DOM and wires the click handler | First Perfect Slice |
 | Error boundary + clean-failure fallback UI | a framework-coupled error boundary | must work without React/Vue/Svelte; must keep the direct-play link reachable even when WASM/renderer dies | window-level `error`/`unhandledrejection` handler + fallback DOM template | First Perfect Slice |
@@ -58,28 +48,12 @@ Each primitive's owner is either *human*, *agent*, or *either*. The default is *
 
 Each non-default language gets at least one **committed artifact** that has to land for the project to be considered done. Each commitment satisfies [ADR-0004](../decisions/0004-language-and-craft-philosophy.md)'s guardrail: it must improve quality, correctness, control, performance, or professional signal — not just exist.
 
-### C — FNV-1a 64-bit hash
-
-- **Artifact**: `c/fnv1a.c` plus a Rust FFI shim. Compiled with `clang` to a WebAssembly object (or, if profiling shows it's simpler, linked natively from the Rust crate during host builds).
-- **Used for**: (a) save-file integrity check — every persisted hub save carries an FNV-1a digest, and load rejects mismatched digests; (b) stable hashes of registry entries for deterministic ordering and cache keys.
-- **Size**: ~40 LOC of C.
-- **Earns its keep by**: avoiding a Rust hash dependency for a primitive whose properties (non-cryptographic, fast, well-known reference vectors) match exactly what we need, and by demonstrating a small clean C primitive callable from the WASM core.
-- **Tests**: assert FNV-1a 64-bit output against published reference vectors (`"" → 0xcbf29ce484222325`, `"foobar" → 0x85944171f73967e8`, etc.); fuzz target for differential testing against a Rust reference implementation.
-- **Lands in**: the save-introduction slice. Not required for First Perfect Slice.
-
-### Assembly (WebAssembly Text Format) — xoshiro128\*\* kernel
-
-- **Artifact**: `asm/xoshiro128_starstar.wat`, hand-authored.
-- **Role**: an alternate backend for the deterministic RNG. The Rust implementation is the runtime default. The WAT implementation is exercised through an opt-in test gate that asserts **byte-identical output** to the Rust version across a published seed and a long stream.
-- **Size**: ~80–120 lines of `.wat`.
-- **Earns its keep by**: being a deliberate measured portfolio showcase per [ADR-0004](../decisions/0004-language-and-craft-philosophy.md), and by providing a property-strength differential test that increases confidence in the RNG itself. A reader can compare a few dozen lines of clean WAT against a few dozen lines of clean Rust and see the same algorithm twice.
-- **Tests**: differential test (same seed → identical stream); included in the release gate; not on the PR gate (kept opt-in so a broken WAT does not block routine work).
-- **Lands in**: after First Perfect Slice ships, before public launch. Public launch is blocked on the differential test passing.
+The first hub also had a C hash and a WebAssembly Text random number generator, each checked against a Rust version. They were removed with the Rust core ([ADR-0010](../decisions/0010-3d-bothy.md)); nothing on the page used them.
 
 ### Go — `haggis-eval` CLI
 
 - **Artifact**: `tools/haggis-eval/`, a single Go binary.
-- **Role**: orchestrate the full eval set into one FNV-signed tamper-evident report. Runs Rust workspace tests + clippy + fmt, docs/report claim drift (`scripts/check-doc-claims.mjs`), Playwright browser smokes, the determinism + visual + security gates, the hand-rolled perf gate (per-asset bundle budgets via `scripts/perf-budgets.mjs` + W3C Paint Timing API medians via `scripts/run-paint-gate.mjs` — no `size-limit` or Lighthouse npm deps), the hand-rolled a11y gate (29 WCAG 2.2 AA spot-checks via `scripts/run-a11y-gate.mjs` — no axe-core / pa11y dep), and the C-vs-Rust hash + WAT-vs-Rust RNG differential tests. Aggregates results, prints a human report, writes an FNV-signed JSON report (keyless FNV-1a, not cryptographic signing), provides `verify-report` to recompute the report checksum, exits non-zero on any failure.
+- **Role**: run every gate in its [README](../../tools/haggis-eval/README.md) and write one FNV-signed tamper-evident JSON report (keyless FNV-1a, not cryptographic signing). `verify-report` recomputes the checksum. It exits non-zero on any failure.
 - **Size**: ~500–1500 LOC.
 - **Earns its keep by**: replacing what would otherwise be a tangled shell pipeline or a Python harness whose dependencies are themselves a maintenance burden. Go's strength — small typed binaries that orchestrate processes — fits exactly. Gives agents a single command that answers "is this slice good?".
 - **Tests**: Go unit tests for the orchestration logic; the binary is itself exercised by the release gate.
@@ -120,13 +94,13 @@ A hard-language entry is "decided" only when **all** of:
 - the required tests and benchmarks exist and pass;
 - the artifact is referenced from the implementation sequence and the relevant ADR if one is needed.
 
-All three current hard-language entries (C, Assembly, Go) are decided. Future candidates start as "proposed" rows in Section B and are promoted (or rejected) by amending this doc.
+The one current entry, Go, is decided. Future candidates start as "proposed" rows in Section B and are promoted (or rejected) by amending this doc.
 
 ## Section D: Cross-doc updates required when this doc changes
 
 When you add, remove, or change an entry above, update each of these that applies:
 
-- [Dependency policy](#dependency-policy) — if a refused dependency moves classes, or if a new toolchain (e.g. `clang`, Go) needs to be sanctioned.
+- [Dependency policy](#dependency-policy) — if a refused dependency moves classes, or if a new toolchain (e.g. Go) needs to be sanctioned.
 - [Implementation sequence](../plans/2026-05-22-implementation-sequence.md) — if the change shifts what lands in which slice.
 - [Architecture overview](../architecture/overview.md) — if the new primitive needs a place in the top-level layout.
 - [ADR-0004](../decisions/0004-language-and-craft-philosophy.md) — if a new hard-language commitment is added, or if a hard-language entry is removed.
@@ -149,16 +123,11 @@ Dependencies add bundle size, supply-chain risk, license obligations, maintenanc
 
 These are accepted as part of the planned foundation, subject to normal version/license/security checks:
 
-- Rust toolchain and Cargo workspace
-- wasm-bindgen / wasm-pack for WASM boundary
 - TypeScript
 - Vite
 - pnpm
 - Vitest
 - Playwright
-- proptest for Rust property tests
-- cargo-audit / cargo-deny / cargo-nextest / cargo-llvm-cov for quality gates
-- `clang` toolchain — for compiling the C primitives committed in [Craft commitments](#section-b-hard-language-commitments) (currently the FNV-1a hash) to WebAssembly
 - Go toolchain — for building the `haggis-eval` CLI committed in [Craft commitments](#section-b-hard-language-commitments)
 
 #### Requires ADR or dependency rationale
@@ -200,7 +169,6 @@ Use `docs/decisions/` for architectural dependencies and the relevant implementa
 Lockfiles are mandatory:
 
 - frontend: `pnpm-lock.yaml`
-- Rust: `Cargo.lock` should be committed for this application repo
 
 CI must use frozen/locked installs.
 

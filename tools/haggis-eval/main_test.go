@@ -21,7 +21,7 @@ func TestPrintAndExitEmptyResultsIsFailure(t *testing.T) {
 func TestPrintAndExitAllPassIsZero(t *testing.T) {
 	results := []gate.Result{
 		{Category: "ts", Name: "vitest", Status: gate.StatusPass, ExitCode: 0},
-		{Category: "rust", Name: "cargo-test", Status: gate.StatusPass, ExitCode: 0},
+		{Category: "ts", Name: "vitest-run", Status: gate.StatusPass, ExitCode: 0},
 	}
 	if got := printAndExit("ok", results); got != 0 {
 		t.Errorf("printAndExit(all-pass) = %d; want 0", got)
@@ -32,7 +32,7 @@ func TestPrintAndExitAnyNonPassIsOne(t *testing.T) {
 	for _, bad := range []gate.Status{gate.StatusFail, gate.StatusError} {
 		results := []gate.Result{
 			{Category: "ts", Name: "vitest", Status: gate.StatusPass, ExitCode: 0},
-			{Category: "rust", Name: "cargo-test", Status: bad, ExitCode: 1},
+			{Category: "ts", Name: "vitest-run", Status: bad, ExitCode: 1},
 		}
 		if got := printAndExit("mixed", results); got != 1 {
 			t.Errorf("printAndExit with a %s gate = %d; want 1", bad, got)

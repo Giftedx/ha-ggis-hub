@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fnv1a64 } from './fnv.ts';
 
 describe('fnv1a64', () => {
-  // The published vectors that the Rust, C and Go versions are tested against too.
+  // The published vectors that the Go version in tools/haggis-eval is tested against too.
   it.each([
     ['', 0xcbf29ce484222325n],
     ['a', 0xaf63dc4c8601ec8cn],

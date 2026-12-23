@@ -11,8 +11,7 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
   [ADR-0010](docs/decisions/0010-3d-bothy.md).
 - **Behind every open door is a place from that game**: a snowy summit with the Chef, a moor at dusk,
   a bedroom in 2004. Going through a door goes there, and then into the game.
-- The room's rules moved from Rust to `src/bothy/sim.ts`. The Rust crates are still tested and no
-  longer shipped.
+- The room's rules moved from Rust to `src/bothy/sim.ts`.
 - The browser gates are new, and run under the content policy the site ships with. `pnpm gates` runs
   them all. Coverage stays at 100% for code that decides something; files that only draw or play
   sound are listed in `vite.config.ts` and run by the browser gates instead.
@@ -25,6 +24,11 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - **A third door: Roll 'n' Haggis**, at `/roll/`.
 - A game that needs a mouse and a wide screen says so on a phone before you go in.
 - `build:all` fails if a door would open on nothing.
+
+### Removed
+
+- The Rust crates, the C hash and the WebAssembly Text generator, with the gates that only checked
+  them. Nothing on the page used them.
 
 ### Kept
 

@@ -23,22 +23,12 @@ func main() {
 		fmt.Println(version)
 	case "help", "--help", "-h":
 		usage(os.Stdout)
-	case "rust":
-		os.Exit(printAndExit("rust", cmd.Rust()))
-	case "rust-cov":
-		os.Exit(printAndExit("rust-cov", cmd.RustCov()))
 	case "docs":
 		os.Exit(printAndExit("docs", cmd.Docs()))
 	case "ts":
 		os.Exit(printAndExit("ts", cmd.Ts()))
 	case "coverage":
 		os.Exit(printAndExit("coverage", cmd.Coverage()))
-	case "differential":
-		if len(os.Args) < 3 {
-			fmt.Fprintln(os.Stderr, "differential requires a target: rng | hash")
-			os.Exit(2)
-		}
-		os.Exit(printAndExit("differential", cmd.Differential(os.Args[2])))
 	case "browser":
 		os.Exit(printAndExit("browser", cmd.Browser()))
 	case "multi-browser":
@@ -113,24 +103,20 @@ func usage(w *os.File) {
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Usage: haggis-eval <subcommand>")
 	fmt.Fprintln(w, "")
-	fmt.Fprintln(w, "Subcommands wired in plan 4:")
-	fmt.Fprintln(w, "  rust                       Cargo fmt + clippy + test")
-	fmt.Fprintln(w, "  rust-cov                   cargo llvm-cov (lines=100%, fns=100%; requires llvm-tools-preview + cargo-llvm-cov)")
+	fmt.Fprintln(w, "Subcommands:")
 	fmt.Fprintln(w, "  docs                       Documentation claim-drift scanner")
 	fmt.Fprintln(w, "  ts                         pnpm tsc + vitest + build")
 	fmt.Fprintln(w, "  coverage                   vitest --coverage (v8; thresholds: lines=100% stmts=100% fns=100% branches=100%)")
 	fmt.Fprintln(w, "  security                   Deploy-config gate (public/_headers + _redirects)")
-	fmt.Fprintln(w, "  perf                       Bundle-size budgets + paint-timing (scripts/perf-budgets.mjs + scripts/run-paint-gate.mjs)")
-	fmt.Fprintln(w, "  browser                    Playwright smokes on chromium (door-launch + door-tap + pointer-drive + music-toggle + a11y)")
-	fmt.Fprintln(w, "  multi-browser              Core smokes (no a11y) on firefox + webkit")
-	fmt.Fprintln(w, "  determinism                Same seed + same input hash equality; browser .haggislog replay hash")
-	fmt.Fprintln(w, "  differential rng           WAT vs Rust xoshiro128**, 1M draws")
-	fmt.Fprintln(w, "  differential hash          C vs Rust FNV-1a, vectors + 100k fuzz")
-	fmt.Fprintln(w, "  visual [verify|capture]    Perceptual aHash diff vs tests/golden/ (default verify)")
+	fmt.Fprintln(w, "  perf                       Weight, time to words and time to first picture")
+	fmt.Fprintln(w, "  browser                    Plays the built page in chromium")
+	fmt.Fprintln(w, "  multi-browser              Plays it in firefox and webkit")
+	fmt.Fprintln(w, "  determinism                The same pushes always leave the room the same way")
+	fmt.Fprintln(w, "  visual [verify|capture]    Pictures of the page against tests/golden/ (default verify)")
 	fmt.Fprintln(w, "  a11y                       Hand-rolled WCAG 2.2 AA spot-checks (lang, contrast, focus, names)")
-	fmt.Fprintln(w, "  soak                       Memory-growth soak (15s RAF loop; GC before/after; heap budget 5 MB)")
-	fmt.Fprintln(w, "  supply-chain               cargo deny + cargo machete + gitleaks (secret scan) + osv-scanner (cross-ecosystem CVE scan)")
-	fmt.Fprintln(w, "  production                 Opt-in live probe for ha.ggis.xyz, apex redirect, headers/assets, /wild/, /just-five-more-minutes/, and /__version")
+	fmt.Fprintln(w, "  soak                       Through every door again and again; nothing may pile up")
+	fmt.Fprintln(w, "  supply-chain               gitleaks (secret scan) + osv-scanner (known vulnerabilities)")
+	fmt.Fprintln(w, "  production                 Opt-in live probe for ha.ggis.xyz, apex redirect, headers/assets, /wild/, /just-five-more-minutes/, /roll/, and /__version")
 	fmt.Fprintln(w, "  verify-report <path>       Recompute an FNV report signature and fail on tamper/mismatch")
 	fmt.Fprintln(w, "  slice [name|list]          Run a named gate-set bundle from tools/haggis-eval/slices.json")
 	fmt.Fprintln(w, "  all                        Every release/CI gate except production; FNV-signed JSON report")

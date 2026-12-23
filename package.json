@@ -10,7 +10,6 @@
     "pnpm": ">=10 <11"
   },
   "scripts": {
-    "build:wasm": "wasm-pack build crates/hub-wasm --target web --out-dir ../../src/generated/hub-wasm --release",
     "build": "vite build && node scripts/write-version-manifest.mjs",
     "build:verified": "node scripts/run-pnpm-sequence.mjs build && node scripts/verify-dist.mjs",
     "build:whs": "npm --prefix ../wild-haggis-survivors run build",

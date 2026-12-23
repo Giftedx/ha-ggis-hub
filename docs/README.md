@@ -14,7 +14,7 @@ This is the canonical index for ha.ggis Hub documentation.
 
 ## Current documentation status
 
-The hub is a 3D bothy ([ADR-0010](decisions/0010-3d-bothy.md)). `src/main.ts` runs the page; `src/bothy/` holds the room, the haggis and the place behind each door; `src/app/` holds the saves and settings; `src/games/registry.ts` lists the games. The games are mounted at `/wild/`, `/just-five-more-minutes/` and `/roll/`. The Rust crates are still tested and are no longer part of the page. `pnpm verify` is the fast check and `haggis-eval all` is the full one, which emits an FNV-signed tamper-evident JSON report (keyless FNV-1a, not cryptographic signing).
+The hub is a 3D bothy ([ADR-0010](decisions/0010-3d-bothy.md)). `src/main.ts` runs the page; `src/bothy/` holds the room, the haggis and the place behind each door; `src/app/` holds the saves and settings; `src/games/registry.ts` lists the games. The games are mounted at `/wild/`, `/just-five-more-minutes/` and `/roll/`. `pnpm verify` is the fast check and `haggis-eval all` is the full one, which emits an FNV-signed tamper-evident JSON report (keyless FNV-1a, not cryptographic signing).
 
 ## Recommended reading order
 
@@ -62,7 +62,7 @@ Decisions and plans:
 The foundation set was pruned on 2026-05-23 from 13 numbered docs to 5 canonical ones. Distilled content from the absorbed docs lives inside the keepers; the originals are preserved under `docs/archive/` for provenance.
 
 - [00 Project charter](foundation/00-project-charter.md) — identity, non-negotiables, WHS boundary, and product vision (absorbs former `03-product-vision`)
-- [05 Stack decision record](foundation/05-stack-decision-record.md) — 3D room in TypeScript, Rust core kept beside it (former `04-architecture-options` moved to [`docs/research/`](research/2026-05-23-architecture-options-evaluation.md))
+- [05 Stack decision record](foundation/05-stack-decision-record.md) — what the hub is built with and why (former `04-architecture-options` moved to [`docs/research/`](research/2026-05-23-architecture-options-evaluation.md))
 - [07 Quality gates](foundation/07-quality-gates.md) — technical bar, gate tiers, initial budgets, release blockers, first-release requirements, preview-vs-production, rollback posture (absorbs former `02-technical-bar` and `09-release-definition`; `10-first-perfect-slice` archived — acceptance criteria live here)
 - [11 Quality manifesto](foundation/11-quality-manifesto.md) — uncompromising bar, language taste, hand-rolled craft, autopilot philosophy, the 10 engineering principles, and the autopilot rules (absorbs former `01-engineering-principles` and `08-agent-operating-mode`)
 - [12 Craft commitments](foundation/12-craft-commitments.md) — hand-rolled primitives catalogue, hard-language commitments, and the dependency policy (absorbs former `06-dependency-policy`)
@@ -93,7 +93,7 @@ Archived foundation docs (provenance only — content distilled into the keepers
 
 - [ADR index with statuses](decisions/README.md)
 - [ADR template](decisions/adr-template.md)
-- [ADR-0001: Rust/WASM core, TypeScript host, replaceable renderer](decisions/0001-rust-wasm-core-typescript-host.md) — accepted
+- [ADR-0001: Rust/WASM core, TypeScript host, replaceable renderer](decisions/0001-rust-wasm-core-typescript-host.md) — superseded by ADR-0010
 - [ADR-0002: Renderer evaluation plan](decisions/0002-renderer-evaluation-plan.md) — superseded by ADR-0005
 - [ADR-0003: WHS integration strategy](decisions/0003-whs-integration-strategy.md) — accepted (Option B: `/wild/` mount shipped; Option A external URL preserved as first-release history)
 - [ADR-0004: Language and craft philosophy](decisions/0004-language-and-craft-philosophy.md) — accepted

@@ -25,18 +25,13 @@ This is a static browser app, so primary risks are:
 - External origins must be explicit.
 - Asset licenses must be documented before public release.
 
-## WASM-specific rules
+## WebAssembly
 
-The hub page itself no longer runs WebAssembly. A mounted game does, so the policy still allows it, and these rules hold for `crates/hub-wasm`.
-
-- WASM boundary inputs are untrusted.
-- Invalid input should return controlled errors, not panic.
-- Debug panic hooks are development-only.
-- Do not assume Rust eliminates browser security concerns.
+The hub does not use it. Roll 'n' Haggis does, and shares the hub's content policy, so the policy allows `'wasm-unsafe-eval'`. It does not allow `'unsafe-eval'`.
 
 ## Dependency rules
 
-Use `cargo deny`, `cargo machete`, `gitleaks`, `osv-scanner`, frontend audit tooling, and lockfiles. See [Dependency policy](../foundation/12-craft-commitments.md#dependency-policy).
+Use `gitleaks`, `osv-scanner`, frontend audit tooling, and lockfiles. See [Dependency policy](../foundation/12-craft-commitments.md#dependency-policy).
 
 ## Deployment rules
 

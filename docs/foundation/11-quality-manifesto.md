@@ -37,11 +37,9 @@ A large slice is not acceptable if it hides weak foundations.
 
 Preferred languages and targets:
 
-- Rust
-- WebAssembly
-- C where a low-level systems component truly earns it
+- TypeScript for everything on the page
 - Go where service/CLI/orchestration simplicity is the premium choice
-- Assembly only for deliberate showcase kernels, learning artifacts, or measured micro-optimizations
+- Rust, WebAssembly or C where measurement shows that a part of the page needs them
 
 The project should use systems-level tools where they create correctness, speed, control, or technical signal. It should not use hard technology as vanity.
 
@@ -126,7 +124,7 @@ Core state transitions should be testable without a browser when reasonable. Ren
 
 ### 5. Use systems languages where they earn their keep
 
-Rust/WASM is preferred for deterministic simulation, validation, replay, save schema, and future agent-evaluable logic. Browser orchestration remains TypeScript because the DOM, CSS, input, audio unlock, and deployment toolchain are native browser concerns.
+The first hub ran its rules in Rust. The bothy does not need to: its rules are a few hundred lines of TypeScript that run in a fraction of a frame and are tested for giving the same answer every time ([ADR-0010](../decisions/0010-3d-bothy.md)). Bring a systems language back when something measured calls for it, not before.
 
 ### 6. Hand-roll central primitives when that improves quality
 
@@ -174,7 +172,7 @@ Before changing files, an agent must inspect:
 
 ### Implementation rules
 
-- Use TDD for Rust core behavior and pure TypeScript logic.
+- Use TDD for the physics, the floor plan and other pure logic.
 - Keep browser rendering separate from simulation truth.
 - Add tests in the same slice as the behavior.
 - Do not add dependencies without following the [Dependency policy](12-craft-commitments.md#dependency-policy).
@@ -187,7 +185,6 @@ Run the narrowest relevant verification first, then the broader gate appropriate
 
 Examples:
 
-- Rust core change: run Rust tests and clippy for the affected workspace.
 - TypeScript pure logic change: run Vitest and typecheck.
 - Browser behavior change: run Playwright smoke and check console errors.
 - Docs-only change: run link/audit checks and cross-check claims against actual files.

@@ -55,19 +55,11 @@ a version, the content and an FNV-1a checksum. A damaged record falls back to de
 the exact bytes that older versions wrote. This hub shares almost no code with the first one, and reads
 its records unchanged.
 
-## What is left of the first hub
+## One command for all of it
 
-The first hub was a painted room on a 2D canvas, run by a small Rust simulation compiled to WebAssembly.
-The page no longer uses it, but the crates are here and tested:
-
-- `hub-core`: a deterministic simulation with replay logs, property-tested
-- `c/fnv1a.c`: the same FNV-1a in C, behind the one place in the workspace where `unsafe` is allowed
-- `asm/xoshiro128_starstar.wat`: a random number generator written by hand in WebAssembly Text
-- `tools/haggis-eval`: a Go program, standard library only, that runs every check and writes one
-  FNV-signed, tamper-evident report. It is a checksum, not a cryptographic signature
-
-The Rust, C and Go hashes are tested against each other or the same published vectors, and so is the
-TypeScript one that guards the saves. The generator is compared with the Rust one over 100,000 cases.
+`tools/haggis-eval` is a small Go program, standard library only, that runs every check and writes one
+FNV-signed, tamper-evident report. It is a checksum, not a cryptographic signature. It uses its own FNV-1a,
+tested against the same published values as the TypeScript one that guards the saves.
 
 ## Licence
 

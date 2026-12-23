@@ -1,6 +1,6 @@
 # ADR-0004: Language and Craft Philosophy
 
-Status: accepted
+Status: accepted; the C and WebAssembly Text commitments ended with [ADR-0010](0010-3d-bothy.md)
 Date: 2026-05-22
 Related: [Quality manifesto](../foundation/11-quality-manifesto.md), [Stack decision record](../foundation/05-stack-decision-record.md), [Dependency policy](../foundation/12-craft-commitments.md#dependency-policy), [Craft commitments](../foundation/12-craft-commitments.md)
 
