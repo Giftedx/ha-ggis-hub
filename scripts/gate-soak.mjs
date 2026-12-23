@@ -34,9 +34,11 @@ const round = async () => {
 await report('soak', set, {
   async 'nothing piles up'() {
     await round(); // Everything is drawn for the first time here.
-    // Except her tongue, which is not out every time she is looked at.
+    // Except the dog's tongue and her shut eyes: she licks and blinks when she likes, so without
+    // this the first blink to be drawn could come in a later round, and look like a leak.
     await page.evaluate(() => {
       window.bothy.tattie.lick();
+      window.bothy.tattie.blink = 0.12;
       window.bothy.tick(0.1, false);
       window.bothy.tick(0.016);
     });
