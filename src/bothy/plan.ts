@@ -32,13 +32,17 @@ export interface DoorPlan {
   route: string | null;
   /** Not playable on a phone. */
   needsDesk: boolean;
+  /** What the game is, in a line. Said once, on the way up to the door. */
+  about: string;
   /** What the room says when a shut door is chapped, in order. */
   says: readonly string[];
 }
 
-export type Solid =
+export type Shape =
   | { kind: 'round'; x: number; z: number; r: number }
   | { kind: 'box'; x: number; z: number; hx: number; hz: number; yaw: number };
+/** Something in the way, and what it is, so that it can answer when bumped. */
+export type Solid = Shape & { is: 'hearth' | 'logs' | 'dresser' | 'kist' | 'barrel' | 'stool' };
 
 const wall = (ax: number, az: number, bx: number, bz: number): Wall => {
   const len = Math.hypot(bx - ax, bz - az);
@@ -68,6 +72,7 @@ interface DoorSpec {
   short: string;
   wall: Wall;
   u: number;
+  about: string;
   says: readonly string[];
 }
 
@@ -75,7 +80,7 @@ export const planDoors = (
   games: readonly HubGameDefinition[],
   specs: readonly DoorSpec[] = SPECS
 ): readonly DoorPlan[] =>
-  specs.map(({ id, short, wall: w, u, says }) => {
+  specs.map(({ id, short, wall: w, u, about, says }) => {
     const game = getGameById(games, id);
     if (game === undefined) throw new Error(`No game behind the door "${id}"`);
     return {
@@ -83,6 +88,7 @@ export const planDoors = (
       short,
       wall: w,
       u,
+      about,
       says,
       title: game.title,
       needsDesk: game.needsDesk === true,
@@ -99,6 +105,7 @@ const SPECS: readonly DoorSpec[] = [
     short: "Roll 'n' Haggis",
     wall: left,
     u: 1.45,
+    about: 'A runaway haggis, an endless mountain, and a Chef close behind.',
     says: [
       'Frozen shut. There’s a whole mountain leaning on the other side.',
       'Something big in a chef’s hat just said “Naebody here.”',
@@ -110,6 +117,7 @@ const SPECS: readonly DoorSpec[] = [
     short: 'Wild Haggis',
     wall: left,
     u: 3.98,
+    about: 'One wild haggis against everything on the moor. How long can you last?',
     says: [
       'Shut. Something out there is running in circles.',
       'You can hear bagpipes, and somebody regretting them.',
@@ -120,6 +128,7 @@ const SPECS: readonly DoorSpec[] = [
     short: 'Five More Minutes',
     wall: right,
     u: 1.62,
+    about: 'Save Mudwick, tidy your room, disappoint Mum. You have five minutes.',
     says: [
       '“FIVE more minutes!” says a voice that has said it before.',
       'You hear typing. Then nothing. Then faster typing.',
@@ -134,18 +143,21 @@ export const HEARTH = { half: 1.62, front: -2.98, mouth: 0.86, mouthTop: 1.02 };
 
 export const SOLIDS: readonly Solid[] = [
   // Hearth cheeks, either side of the fire. The gap between is for neeps, not for haggis.
-  { kind: 'box', x: -1.24, z: -3.5, hx: 0.38, hz: 0.52, yaw: 0 },
-  { kind: 'box', x: 1.24, z: -3.5, hx: 0.38, hz: 0.52, yaw: 0 },
+  { is: 'hearth', kind: 'box', x: -1.24, z: -3.5, hx: 0.38, hz: 0.52, yaw: 0 },
+  { is: 'hearth', kind: 'box', x: 1.24, z: -3.5, hx: 0.38, hz: 0.52, yaw: 0 },
   // Log store and peat basket, left of the fire.
-  { kind: 'box', x: -2.5, z: -3.42, hx: 0.52, hz: 0.4, yaw: 0 },
+  { is: 'logs', kind: 'box', x: -2.5, z: -3.42, hx: 0.52, hz: 0.4, yaw: 0 },
   // Dresser on the right-hand wall.
-  { kind: 'box', x: 6.05, z: -1.72, hx: 0.98, hz: 0.3, yaw: -Math.atan2(2.9, 4.55) },
+  { is: 'dresser', kind: 'box', x: 6.05, z: -1.72, hx: 0.98, hz: 0.3, yaw: -Math.atan2(2.9, 4.55) },
   // Kist with cushions, front right, and the barrel, front left.
-  { kind: 'box', x: 7.35, z: 1.75, hx: 0.42, hz: 0.95, yaw: 0.14 },
-  { kind: 'round', x: -7.35, z: 0.55, r: 0.5 },
+  { is: 'kist', kind: 'box', x: 7.35, z: 1.75, hx: 0.42, hz: 0.95, yaw: 0.14 },
+  { is: 'barrel', kind: 'round', x: -7.35, z: 0.55, r: 0.5 },
   // Creepie stool by the fire.
-  { kind: 'round', x: 2.3, z: -3.05, r: 0.34 },
+  { is: 'stool', kind: 'round', x: 2.3, z: -3.05, r: 0.34 },
 ];
+
+/** A curling house painted on the flags. Rings from the button out; the last is the edge. */
+export const HOUSE = { x: 3.1, z: 2.35, rings: [0.17, 0.44, 0.8, 1.14] } as const;
 
 /** Height of the underside of the roof at x. */
 export const roofY = (x: number): number => 6.75 - 0.44 * Math.abs(x);

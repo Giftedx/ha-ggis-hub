@@ -12,10 +12,10 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
-import { Mesher, NOISE, clamp, fbm, lerp, noise, paint, rng, smooth, vary } from './kit.ts';
+import { Mesher, NOISE, clamp, fbm, grit, lerp, noise, paint, rng, smooth, vary } from './kit.ts';
 import { at } from './room.ts';
 
-const SUN = new Vector3(-7, 13, -185);
+export const SUN = new Vector3(-7, 13, -185);
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 export const time = { value: 0 };
 
@@ -24,7 +24,7 @@ export function buildOutside(): Group {
   const sky = new Mesh(
     new PlaneGeometry(620, 260),
     new ShaderMaterial({
-      uniforms: { t: time, sun: { value: SUN } },
+      uniforms: { t: time, grit, sun: { value: SUN } },
       depthWrite: false,
       fog: false,
       vertexShader:
@@ -42,7 +42,7 @@ export function buildOutside(): Group {
         // Two decks of cloud, each lit from underneath by the sun.
         for (int i = 0; i < 2; i++) {
           float k = float(i), s = mix(.020, .034, k);
-          vec3 q = vec3(p.x * s + t * mix(.010, .018, k), p.y * s * mix(3.1, 4.2, k) - k * 9., 3. + k * 7. + t * .006);
+          vec3 q = vec3(p.x * s + t * mix(.010, .018, k), p.y * s * mix(3.1, 4.2, k) - k * 9., 23. + k * 7. + t * .006);
           float n = fbm(q), under = fbm(q - vec3(0., .34, 0.));
           float cover = smoothstep(.50, .66, n + .07 * sin(p.y * .09 + k * 2.)) * smoothstep(.03, .16, h);
           float lit = clamp((n - under) * 3.4 + .42, 0., 1.);
@@ -189,7 +189,7 @@ export function buildOutside(): Group {
   const loch = new Mesh(
     new PlaneGeometry(240, 150),
     new ShaderMaterial({
-      uniforms: { t: time, sun: { value: SUN } },
+      uniforms: { t: time, grit, sun: { value: SUN } },
       vertexShader:
         'varying vec3 p; void main() { p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
       fragmentShader: /* glsl */ `
@@ -217,7 +217,7 @@ export function buildOutside(): Group {
     const mist = new Mesh(
       new PlaneGeometry(130, 7),
       new ShaderMaterial({
-        uniforms: { t: time, k: { value: k } },
+        uniforms: { t: time, grit, k: { value: k } },
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending,

@@ -18,6 +18,7 @@ import {
   TorusGeometry,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -47,6 +48,8 @@ export interface Portal {
   side: 1 | -1;
   swing: number;
   spill: PointLight;
+  /** Which part of the shared picture is this door's: offset, then scale, from screen pixels. */
+  part: Vector4;
 }
 
 export class Doors {
@@ -54,9 +57,12 @@ export class Doors {
   portals = new Map<string, Portal>();
   private target: WebGLRenderTarget;
   private eye = new PerspectiveCamera();
-  private size = { value: new Vector2(1, 1) };
+  private size = new Vector2(1, 1);
+  private sharp = 1;
   private shudder = new Map<string, number>();
   private him = new Vector3();
+  /** How many doors are still being held shut, counting from the last one hung. */
+  held = 0;
 
   /** Takes a breath between doors, so the page can answer while they are being built. */
   static async hang(quality: number, breath: () => Promise<void>): Promise<Doors> {
@@ -76,7 +82,8 @@ export class Doors {
   }
 
   private hang(d: DoorPlan, quality: number): void {
-    const hole = this.hole();
+    const part = new Vector4(),
+      hole = this.hole(part);
     const beyond: Record<DoorPlan['id'], () => Beyond> = {
       'wild-haggis-survivors': () => new Moor([3500, 8000, 15000][quality]!),
       'just-five-more-minutes': () => new Bedroom(),
@@ -121,10 +128,11 @@ export class Doors {
       side,
       swing: d.route === null ? 0 : 0.42,
       spill,
+      part,
     });
   }
 
-  private hole(): { geometry: ShapeGeometry; material: ShaderMaterial } {
+  private hole(part: Vector4): { geometry: ShapeGeometry; material: ShaderMaterial } {
     const s = new Shape(),
       R = DOOR.half + 0.1;
     s.moveTo(-R, -0.05);
@@ -134,19 +142,27 @@ export class Doors {
     return {
       geometry: new ShapeGeometry(s, 24),
       material: new ShaderMaterial({
-        uniforms: { seen: { value: this.target.texture }, size: this.size },
+        uniforms: { seen: { value: this.target.texture }, part: { value: part } },
         side: DoubleSide,
         vertexShader:
           'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader:
-          'uniform sampler2D seen; uniform vec2 size; void main() { gl_FragColor = vec4(texture2D(seen, gl_FragCoord.xy / size).rgb, 1.); }',
+          'uniform sampler2D seen; uniform vec4 part; void main() { gl_FragColor = vec4(texture2D(seen, gl_FragCoord.xy * part.zw + part.xy).rgb, 1.); }',
       }),
     };
   }
 
   resize(w: number, h: number, scale: number): void {
-    this.target.setSize(Math.max(2, Math.round(w * scale)), Math.max(2, Math.round(h * scale)));
-    this.size.value.set(w, h);
+    // Three doors take up little of the picture. When he is nearly through one it takes up all of
+    // it, and for that half second it can be a shade softer.
+    this.target.setSize(Math.ceil(w * 0.7 * scale), Math.ceil(h * 0.8 * scale));
+    this.size.set(w, h);
+    this.sharp = scale;
+  }
+  /** Shut, for now, so that they can be seen to open. */
+  close(): void {
+    this.held = this.portals.size;
+    for (const p of this.portals.values()) p.swing = 0;
   }
   chap(id: string): void {
     this.shudder.set(id, 1);
@@ -165,15 +181,12 @@ export class Doors {
   }
 
   update(dt: number, near: Vector3, entering: string | null): void {
+    let n = this.portals.size;
     for (const p of this.portals.values()) {
       const d = p.plan,
+        shut = d.route === null || n-- <= this.held,
         far = Math.hypot(near.x - d.x, near.z - d.z);
-      p.swing = ease(
-        p.swing,
-        d.route === null ? 0 : entering === d.id || far < 3.4 ? 1 : 0.6,
-        3.2,
-        dt
-      );
+      p.swing = ease(p.swing, shut ? 0 : entering === d.id || far < 3.4 ? 1 : 0.6, 3.2, dt);
       p.hinge.rotation.y = p.side * p.swing * 1.95;
       p.spill.intensity = lerp(p.beyond.spill.low, p.beyond.spill.high, p.swing);
       p.beyond.world.rotation.x = -p.tip;
@@ -196,61 +209,92 @@ export class Doors {
   }
 
   /** Move things on one far side, seen from `eye` in that place's space. */
-  stir(p: Portal, eye: Vector3, near: Vector3, dt: number): void {
-    p.beyond.update(eye, p.frame.worldToLocal(this.him.copy(near)), dt);
+  stir(p: Portal, eye: Vector3, near: Vector3, dt: number, share = 1): void {
+    p.beyond.update(eye, p.frame.worldToLocal(this.him.copy(near)), dt, share);
   }
 
-  /** Draw what can be seen through each door, and no more of it than that. */
-  render(gl: WebGLRenderer, camera: PerspectiveCamera, near: Vector3, dt: number): void {
-    const v = new Vector3(),
-      T = this.target;
-    for (const p of this.portals.values()) {
-      if (p.swing < 0.01) continue;
-      let x0 = 1,
-        x1 = -1,
-        y0 = 1,
-        y1 = -1,
-        behind = 0;
-      p.frame.updateWorldMatrix(true, false);
-      for (const x of [-1, 1])
-        for (const y of [0, 1]) {
-          v.set(
-            x * (DOOR.half + 0.1),
-            y ? DOOR.spring + DOOR.half + 0.1 : -0.05,
-            SILL_Z
-          ).applyMatrix4(p.frame.matrixWorld);
-          if (v.clone().applyMatrix4(camera.matrixWorldInverse).z > -0.1) behind++;
-          v.project(camera);
-          x0 = Math.min(x0, v.x);
-          x1 = Math.max(x1, v.x);
-          y0 = Math.min(y0, v.y);
-          y1 = Math.max(y1, v.y);
-        }
-      if (behind === 4) continue;
-      if (behind) {
-        x0 = y0 = -1;
-        x1 = y1 = 1;
+  /** The part of the screen a door takes up, in whole pixels, or null if it is out of sight. */
+  private frameOf(
+    p: Portal,
+    camera: PerspectiveCamera
+  ): [x: number, y: number, w: number, h: number] | null {
+    const v = this.v,
+      { x: W, y: H } = this.size;
+    let x0 = 1,
+      x1 = -1,
+      y0 = 1,
+      y1 = -1,
+      behind = 0;
+    p.frame.updateWorldMatrix(true, false);
+    for (const x of [-1, 1])
+      for (const y of [-0.05, DOOR.spring + DOOR.half + 0.1]) {
+        v.set(x * (DOOR.half + 0.1), y, SILL_Z).applyMatrix4(p.frame.matrixWorld);
+        v.applyMatrix4(camera.matrixWorldInverse);
+        if (v.z > -0.1) behind++;
+        v.applyMatrix4(camera.projectionMatrix);
+        x0 = Math.min(x0, v.x);
+        x1 = Math.max(x1, v.x);
+        y0 = Math.min(y0, v.y);
+        y1 = Math.max(y1, v.y);
       }
-      x0 = clamp(x0, -1, 1);
-      x1 = clamp(x1, -1, 1);
-      y0 = clamp(y0, -1, 1);
-      y1 = clamp(y1, -1, 1);
-      if (x1 - x0 < 0.002 || y1 - y0 < 0.002) continue;
+    if (behind === 4) return null;
+    if (behind) {
+      x0 = y0 = -1;
+      x1 = y1 = 1;
+    }
+    const px = (a: number, of: number, by: number): number =>
+      Math.round(clamp(((a + 1) / 2) * of + by, 0, of));
+    const l = px(x0, W, -1.5),
+      b = px(y0, H, -1.5),
+      w = px(x1, W, 1.5) - l,
+      h = px(y1, H, 1.5) - b;
+    return w < 3 || h < 3 ? null : [l, b, w, h];
+  }
+
+  /**
+   * Draw what can be seen through each door, and no more of it than that. They go side by side in
+   * one picture, and each is drawn through a lens that takes in the doorway and nothing round it,
+   * so whatever is out of sight past the door frame is never drawn at all.
+   */
+  render(gl: WebGLRenderer, camera: PerspectiveCamera, near: Vector3, dt: number): void {
+    const T = this.target,
+      { x: W, y: H } = this.size;
+    const seen = [...this.portals.values()].flatMap((p) => {
+      const r = p.swing < 0.01 ? null : this.frameOf(p, camera);
+      return r ? [{ p, r }] : [];
+    });
+    const wide = seen.reduce((s, { r }) => s + r[2] + 2, 0),
+      tall = Math.max(1, ...seen.map(({ r }) => r[3])),
+      k = Math.min(this.sharp, T.width / wide, T.height / tall);
+    let left = 0;
+    T.scissorTest = true;
+    for (const { p, r } of seen) {
+      const [x, y, w, h] = r,
+        tw = Math.max(1, Math.floor(w * k)),
+        th = Math.max(1, Math.floor(h * k));
       this.through(p, camera, this.eye);
-      T.scissorTest = true;
-      T.scissor.set(
-        Math.floor(((x0 + 1) / 2) * T.width) - 1,
-        Math.floor(((y0 + 1) / 2) * T.height) - 1,
-        Math.ceil(((x1 - x0) / 2) * T.width) + 3,
-        Math.ceil(((y1 - y0) / 2) * T.height) + 3
-      );
-      this.stir(p, v.setFromMatrixPosition(this.eye.matrixWorld), near, dt);
+      const e = this.eye.projectionMatrix.elements,
+        cx = (2 * x + w) / W - 1,
+        cy = (2 * y + h) / H - 1;
+      for (let c = 0; c < 16; c += 4) {
+        e[c] = ((e[c]! - cx * e[c + 3]!) * W) / w;
+        e[c + 1] = ((e[c + 1]! - cy * e[c + 3]!) * H) / h;
+      }
+      this.eye.projectionMatrixInverse.copy(this.eye.projectionMatrix).invert();
+      T.viewport.set(left, 0, tw, th);
+      T.scissor.set(left, 0, tw, th);
+      const sx = tw / w / T.width,
+        sy = th / h / T.height;
+      p.part.set(left / T.width - x * sx, -y * sy, sx, sy);
+      left += tw + 2;
+      this.stir(p, this.v.setFromMatrixPosition(this.eye.matrixWorld), near, dt, h / H);
       gl.setRenderTarget(T);
       gl.clear();
       gl.render(p.beyond.scene, this.eye);
     }
     gl.setRenderTarget(null);
   }
+  private v = new Vector3();
 }
 
 /* ------------------------------------------------------------------ */

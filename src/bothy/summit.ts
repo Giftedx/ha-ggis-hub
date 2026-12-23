@@ -33,6 +33,7 @@ import {
   clamp,
   ease,
   fbm,
+  grit,
   lerp,
   noise,
   paint,
@@ -91,6 +92,7 @@ export class Summit implements Beyond {
   private barrel = new Group();
   private flakes: Points;
   private stare = 0;
+  private share = { value: 1 };
 
   constructor(quality: number) {
     this.scene.add(this.world);
@@ -100,7 +102,7 @@ export class Summit implements Beyond {
         new ShaderMaterial({
           side: BackSide,
           depthWrite: false,
-          uniforms: { t: time },
+          uniforms: { t: time, grit },
           vertexShader:
             'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
           fragmentShader: /* glsl */ `uniform float t; varying vec3 d; ${NOISE}
@@ -214,9 +216,9 @@ export class Summit implements Beyond {
       new ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { t: time },
-        vertexShader: `uniform float t; varying float a; void main() { vec3 p = position; p.y = mod(p.y - t * (.5 + fract(p.x * 7.) * .5), 7.) - .4; p.x += sin(t * .7 + p.z * 3.) * .3 - .4 * fract(t * .05);
-        vec4 e = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * e; a = smoothstep(.4, 1.6, -e.z); gl_PointSize = clamp(projectionMatrix[1][1] * 24. / max(.4, -e.z), 1.5, 15.); }`,
+        uniforms: { t: time, share: this.share },
+        vertexShader: `uniform float t, share; varying float a; void main() { vec3 p = position; p.y = mod(p.y - t * (.5 + fract(p.x * 7.) * .5), 7.) - .4; p.x += sin(t * .7 + p.z * 3.) * .3 - .4 * fract(t * .05);
+        vec4 e = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * e; a = smoothstep(.4, 1.6, -e.z); gl_PointSize = clamp(share * projectionMatrix[1][1] * 24. / max(.4, -e.z), 1.5, 15.); }`,
         fragmentShader:
           'varying float a; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(1.25), a * .85 * smoothstep(.5, .2, d)); }',
       })
@@ -394,7 +396,8 @@ export class Summit implements Beyond {
     this.chef.position.set(CHEF.x, summitHeight(CHEF.x, CHEF.z), CHEF.z);
   }
 
-  update(_eye: Vector3, him: Vector3, dt: number): void {
+  update(_eye: Vector3, him: Vector3, dt: number, share: number): void {
+    this.share.value = share;
     const t = time.value;
     // Forever just about to go: the barrel rocks and he treads to stay on it.
     const sway = Math.sin(t * 1.15);

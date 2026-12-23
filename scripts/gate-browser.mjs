@@ -122,6 +122,71 @@ await report('browser', set, {
     assert.equal(kept.sfx.enabled, false);
     assert.ok(asked.length > 0);
   },
+  async 'the first visit opens on the window, and draws back as the doors open'() {
+    const look = (page) =>
+      page.evaluate(() => ({ z: window.bothy.camera.position.z, ajar: window.bothy.state().ajar }));
+    const page = await open({ ...WIDE, search: '?still=opening&q=0' });
+    await run(page, 0.1);
+    const first = await look(page);
+    assert.ok(first.z < 2, `starts close to the window: ${first.z}`);
+    assert.ok(Math.max(...first.ajar) < 0.1, `with the doors shut: ${first.ajar}`);
+    await run(page, 6);
+    const then = await look(page);
+    assert.ok(then.z > 5, `ends well back: ${then.z}`);
+    assert.ok(Math.min(...then.ajar) > 0.55, `with the doors open: ${then.ajar}`);
+    // In a hurry: a door asked for during the opening is gone through all the same.
+    const quick = await open({ ...WIDE, search: '?still=opening&q=0' });
+    await quick.getByRole('link', { name: 'Wild Haggis' }).click();
+    await run(quick, 8).catch(() => {});
+    await quick.waitForURL('**/wild/', { timeout: 20000 });
+    const calm = await open({ ...WIDE, search: '?still=opening&q=0', reducedMotion: 'reduce' });
+    await run(calm, 0.1);
+    assert.ok((await look(calm)).z > 5, 'not shown to anyone who asks for less motion');
+  },
+  async 'things answer when they are bumped, and a good stone is noticed'() {
+    const page = await open();
+    await page.evaluate(() => {
+      const { room } = window.bothy;
+      Object.assign(room, { x: 5.2, z: 0.4, vx: 1.5, vz: -5 });
+      room.happenings.push({ kind: 'land', force: 6 });
+    });
+    await run(page, 1.5);
+    await page.evaluate(() => {
+      window.bothy.room.happenings.push({ kind: 'house', ring: 0 });
+    });
+    const heard = await page.evaluate(() => {
+      window.bothy.tick(0.016); // Dust, plates, lanterns and all.
+      return document.getElementById('say').textContent;
+    });
+    assert.match(heard, /On the button/);
+  },
+  async 'it says what a game is on the way up to its door'() {
+    const page = await open();
+    await page.evaluate(() => Object.assign(window.bothy.room, { x: 4.2, z: -1.5 }));
+    await page.keyboard.down('ArrowUp');
+    await run(page, 0.1);
+    assert.match(await page.locator('#say').textContent(), /Mudwick/);
+  },
+  async 'the picture comes back if the card is taken away'() {
+    const page = await open();
+    const lost = await page.evaluate(async () => {
+      const view = document.getElementById('view'),
+        card = view.getContext('webgl2').getExtension('WEBGL_lose_context'),
+        next = (what) => new Promise((go) => view.addEventListener(what, go, { once: true }));
+      window.bothy.tick(0.016);
+      const gone = next('webglcontextlost');
+      card.loseContext();
+      await gone;
+      window.bothy.tick(0.016);
+      await new Promise((go) => setTimeout(go, 50));
+      const back = next('webglcontextrestored');
+      card.restoreContext();
+      await back;
+      window.bothy.tick(0.016);
+      return view.getContext('webgl2').isContextLost();
+    });
+    assert.equal(lost, false);
+  },
   async 'less motion: the camera stays put on the way through a door'() {
     const page = await open({ ...WIDE, reducedMotion: 'reduce' });
     await run(page, 1);

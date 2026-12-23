@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { BOUNDS, DOORS, SOLIDS } from './plan.ts';
-import { HAGGIS, Room, push } from './sim.ts';
+import { BOUNDS, DOORS, HOUSE, SOLIDS } from './plan.ts';
+import { HAGGIS, Room, push, type Loose } from './sim.ts';
 
 const still = { x: 0, z: 0, hop: false };
 const go = (r: Room, x: number, z: number, secs: number): void => {
@@ -178,4 +178,66 @@ test('whatever ends up inside furniture leaves by the nearest side', () => {
   assert.deepEqual([thin.nx, thin.by], [1, 0.7]);
   const barrel = push({ kind: 'round', x: 0, z: 0, r: 0.5 }, 0, 0, 0.2)!;
   assert.ok(barrel.by > 0.69);
+});
+
+test('a bump says what was hit', () => {
+  const bumped = (x: number, z: number, wx: number, wz: number): string[] => {
+    const r = new Room();
+    r.loose = [];
+    Object.assign(r, { x, z });
+    go(r, wx, wz, 1);
+    return r.happenings.flatMap((h) => (h.kind === 'bump' ? [h.what] : []));
+  };
+  assert.ok(bumped(-5, 0.55, -1, 0).includes('barrel'));
+  assert.ok(bumped(5.2, 0.4, 0.4, -1).includes('dresser'));
+  assert.ok(bumped(0, 2, 0, 1).includes('wall'));
+});
+
+test('a stone he sends into the house is scored once, when it stops', () => {
+  const send = (off: number): number[] => {
+    const r = new Room(),
+      stone = r.loose.find((t) => t.kind === 'stone')!;
+    r.loose = [stone];
+    // He knocks it, and it is put where it would have run to.
+    Object.assign(r, { x: -4, z: 2.5 });
+    Object.assign(stone, { x: -2.4, z: 2.5 });
+    for (let i = 0; i < 300 && stone.vx === 0; i++) r.step(1 / 60, { x: 1, z: 0, hop: false });
+    assert.ok(stone.vx > 0, 'he hit it');
+    Object.assign(r, { x: -4, vx: 0, vz: 0 });
+    Object.assign(stone, { x: HOUSE.x + off, z: HOUSE.z, vx: 0, vz: 0 });
+    go(r, 0, 0, 2);
+    return r.happenings.flatMap((h) => (h.kind === 'house' ? [h.ring] : []));
+  };
+  assert.deepEqual(send(0.05), [0]);
+  assert.deepEqual(send(0.3), [1]);
+  assert.deepEqual(send(0.6), [2]);
+  assert.deepEqual(send(1), [3]);
+  assert.deepEqual(send(1.3), [3], 'touching the edge');
+  assert.deepEqual(send(1.6), []);
+});
+
+test('a gentle enough push does reach the house', () => {
+  const reached = [0.1, 0.2, 0.25, 0.3, 0.4].some((secs) => {
+    const r = new Room();
+    Object.assign(r, { x: -3.8, z: 2.5 });
+    go(r, 1, 0, secs);
+    go(r, 0, 0, 14);
+    return r.happenings.some((h) => h.kind === 'house');
+  });
+  assert.ok(reached);
+});
+
+test('loose things knock when they meet hard, and not when they barely touch', () => {
+  const met = (v: number): boolean => {
+    const r = new Room(),
+      [a, b] = r.loose as [Loose, Loose];
+    r.loose = [a, b];
+    r.x = -5;
+    Object.assign(a, { x: 0, z: 2, vx: v, vz: 0 });
+    Object.assign(b, { x: a.r + b.r - 0.01, z: 2, vx: 0, vz: 0 });
+    r.step(1 / 60, { x: 0, z: 0, hop: false });
+    return r.happenings.some((h) => h.kind === 'knock' && h.what === 'both');
+  };
+  assert.equal(met(2), true);
+  assert.equal(met(0.3), false);
 });

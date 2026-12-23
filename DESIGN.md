@@ -69,14 +69,23 @@ enough to be gone into, and it must not be a picture on a card.
 
 ## Movement
 
+- The first time in, the picture starts on the sunrise and draws back over four seconds while the
+  doors open one after another. Touching anything hurries it. It is not shown with reduced motion,
+  or to someone coming back from a game.
 - The camera follows him a little. It goes through a door in about three seconds.
 - With reduced motion set, the camera stays where it is and a door fades to the place behind it.
 - Things that are bumped move. Things that move settle.
+- What is fixed still answers: the plates rattle, the lanterns swing and their light swings with
+  them, and dust gets up where he lands hard.
+- There is a curling house painted on the flags. A stone that he sends into it gets a word, and
+  the button gets a moo. Nobody is told about it.
 
 ## Sound
 
 - Small, dry and close: a knock, a thud, a neep, the fire. All made in code
   ([ADR-0009](docs/decisions/0009-chap-knock-sfx.md)).
+- Each place can be heard through its open door, louder close up and from the side it is on: wind
+  on the summit, wind and small feet on the moor, typing in the bedroom.
 - Nothing plays before the visitor touches something. Sound is on after that, and stays off
   if turned off.
 - Music is off until asked for, and nothing is downloaded before then.
@@ -87,9 +96,12 @@ Plain and short, with a light Scots accent: "bothy", "neep", "coo", "wee". Say w
 A warning says what is needed ("It needs a mouse, a keyboard and a wide screen.") and leaves
 the choice to the visitor.
 
+Going up to an open door says what the game is, once, in one line. The lines are in
+`src/bothy/plan.ts`.
+
 ## Limits
 
 - Everything that can be done in the room can be done from the links.
 - Controls are at least 44 px high. Words meet WCAG AA contrast against what is behind them.
 - No downloaded pictures or models in the room.
-- Weights are in `perf-budgets.json`.
+- Weights, and the most that one picture may take to draw, are in `perf-budgets.json`.

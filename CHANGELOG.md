@@ -17,11 +17,23 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
   sound are listed in `vite.config.ts` and run by the browser gates instead.
 - The page is about 270 KB in all, up from about 41 KB plus the painting. New limits are in
   `perf-budgets.json`.
+- **It takes well under half as many triangles to draw.** Each door is drawn only as far as its frame,
+  shadows are redrawn when something moves, and lights that cannot reach a stone are not asked
+  about it. The perf gate now holds the count.
 - New share card, and new documents for all of the above.
 
 ### Added
 
 - **A third door: Roll 'n' Haggis**, at `/roll/`.
+- The first visit opens on the sunrise and draws back into the room while the doors open. It hurries
+  for anyone who touches something, and is left out for anyone who asks for less motion or has just
+  come back from a game.
+- The room answers: plates rattle, lanterns swing with their light, a hard landing raises dust, and
+  the barrel is not empty.
+- A curling house on the floor. Send the stone into it and it is noticed.
+- Each place can be heard through its door, from the side it is on.
+- Going up to a door says in a line what the game is.
+- After 45 seconds with nobody touching it, the room draws half as often.
 - A game that needs a mouse and a wide screen says so on a phone before you go in.
 - `build:all` fails if a door would open on nothing.
 

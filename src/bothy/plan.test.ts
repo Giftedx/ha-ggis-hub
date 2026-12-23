@@ -4,8 +4,8 @@ import {
   validateRoomRegistryCoherence,
   type HubGameDefinition,
 } from '../games/registry.ts';
-import { DOOR, DOORS, SOLIDS, planDoors, roofY } from './plan.ts';
-import { push } from './sim.ts';
+import { DOOR, DOORS, HOUSE, SOLIDS, planDoors, roofY } from './plan.ts';
+import { Room, push } from './sim.ts';
 
 describe('the floor plan', () => {
   it('has a door for every game that can be played, and no others open', () => {
@@ -40,6 +40,18 @@ describe('the floor plan', () => {
         if (o !== d && o.wall === d.wall)
           expect(Math.abs(o.u - d.u)).toBeGreaterThan(DOOR.half * 2 + 0.4);
     }
+  });
+
+  it('says what every game is', () => {
+    for (const d of DOORS) expect(d.about.length).toBeGreaterThan(20);
+  });
+
+  it('paints the curling house on clear floor', () => {
+    const edge = HOUSE.rings[3];
+    expect([...HOUSE.rings]).toEqual([...HOUSE.rings].sort((a, b) => a - b));
+    for (const s of SOLIDS) expect(push(s, HOUSE.x, HOUSE.z, edge), s.is).toBeNull();
+    for (const t of new Room().loose)
+      expect(Math.hypot(t.homeX - HOUSE.x, t.homeZ - HOUSE.z), t.kind).toBeGreaterThan(edge + t.r);
   });
 
   it('puts the roof over the doors', () => {

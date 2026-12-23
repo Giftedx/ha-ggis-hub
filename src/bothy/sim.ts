@@ -3,7 +3,17 @@
 // The haggis is an egg lying on its side. It can only roll about its long axis, so to go
 // somewhere it first has to swing round until that axis lies across the way it wants to go.
 // It is bottom-heavy: left alone it rocks back and forth and comes to rest right way up.
-import { BOUNDS, DOOR, DOORS, HEARTH, SOLIDS, type DoorPlan, type Solid } from './plan.ts';
+import {
+  BOUNDS,
+  DOOR,
+  DOORS,
+  HEARTH,
+  HOUSE,
+  SOLIDS,
+  type DoorPlan,
+  type Shape,
+  type Solid,
+} from './plan.ts';
 
 export const HAGGIS = { long: 0.74, short: 0.5, hit: 0.56 };
 const GRAVITY = 17;
@@ -36,9 +46,11 @@ export interface Loose {
 export type Happening =
   | { kind: 'hop' }
   | { kind: 'land'; force: number }
-  | { kind: 'bump'; force: number }
+  | { kind: 'bump'; force: number; what: Solid['is'] | 'wall' }
   | { kind: 'chap'; door: DoorPlan }
   | { kind: 'knock'; what: Loose['kind'] | 'both'; force: number }
+  /** A stone he sent has come to rest in the house: 0 is the button, 3 is the edge. */
+  | { kind: 'house'; ring: number }
   | { kind: 'burn' }
   | { kind: 'hot' }
   | { kind: 'enter'; door: DoorPlan };
@@ -70,6 +82,7 @@ export class Room {
   /** On his way through a door: walls and furniture no longer apply. */
   passing = false;
   private quiet = 0;
+  private thrown = false;
 
   constructor() {
     const neep = (x: number, z: number): Loose => ({
@@ -207,11 +220,11 @@ export class Room {
     return null;
   }
 
-  private bump(force: number): void {
+  private bump(force: number, what: Solid['is'] | 'wall'): void {
     if (force < 1.2 || this.quiet > 0) return;
     this.quiet = 0.3;
     this.squashV += force * 0.55;
-    this.happenings.push({ kind: 'bump', force });
+    this.happenings.push({ kind: 'bump', force, what });
   }
 
   private walls(wish: Wish | null): void {
@@ -239,7 +252,7 @@ export class Room {
       if (into < 0) {
         this.vx -= w.nx * into * 1.35;
         this.vz -= w.nz * into * 1.35;
-        this.bump(-into);
+        this.bump(-into, 'wall');
       }
     }
   }
@@ -254,7 +267,7 @@ export class Room {
       if (into < 0) {
         this.vx -= hit.nx * into * 1.35;
         this.vz -= hit.nz * into * 1.35;
-        this.bump(-into);
+        this.bump(-into, s.is);
       }
     }
     // The fire itself. No.
@@ -282,12 +295,19 @@ export class Room {
         }
         continue;
       }
-      const slide = t.kind === 'stone' ? 0.42 : 1.05;
+      const slide = t.kind === 'stone' ? 0.55 : 1.05;
       const v = Math.hypot(t.vx, t.vz);
       if (t.y <= 0.001 && v > 0) {
         const left = Math.max(0, v - slide * (t.kind === 'stone' ? 1 : 0.55 + v * 0.4) * dt) / v;
         t.vx *= left;
         t.vz *= left;
+      } else if (t.kind === 'stone' && this.thrown) {
+        this.thrown = false;
+        const off = Math.hypot(t.x - HOUSE.x, t.z - HOUSE.z),
+          ring = HOUSE.rings.findIndex((r) => off < r);
+        // As in the real thing, touching the edge counts.
+        if (off < HOUSE.rings[3] + t.r)
+          this.happenings.push({ kind: 'house', ring: ring < 0 ? 3 : ring });
       }
       t.vy -= GRAVITY * dt;
       t.x += t.vx * dt;
@@ -335,6 +355,7 @@ export class Room {
           this.vx -= nx * j;
           this.vz -= nz * j;
           if (t.kind === 'neep' && rel > 1.5) t.vy = Math.min(3.8, rel * 0.6);
+          if (t.kind === 'stone' && rel > 0.7) this.thrown = true;
           if (rel > 0.7) this.happenings.push({ kind: 'knock', what: t.kind, force: rel });
         }
       }
@@ -383,7 +404,7 @@ function towards(dx: number, dz: number): [nx: number, nz: number, far: number] 
 
 /** Push a circle out of something solid. */
 export function push(
-  s: Solid,
+  s: Shape,
   x: number,
   z: number,
   r: number

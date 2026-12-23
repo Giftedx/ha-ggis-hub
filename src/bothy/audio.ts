@@ -1,5 +1,18 @@
-// Everything you hear is made here: crackle, thumps, a curling stone, one coo.
+// Everything you hear is made here: crackle, thumps, a curling stone, one coo, and what comes
+// through the doors.
 // Nothing plays until you touch something, and nothing hums.
+/** How loud the place behind a door is from here, and to which side. */
+export interface Through {
+  id: string;
+  loud: number;
+  side: number;
+}
+/** The wind on the other side: how high it is, how narrow, and how much of it. None in a bedroom. */
+const WIND: Record<string, readonly [freq: number, q: number, vol: number]> = {
+  'roll-n-haggis': [620, 1.1, 0.085],
+  'wild-haggis-survivors': [300, 0.7, 0.075],
+};
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
@@ -7,6 +20,10 @@ export class Sound {
   private slide: GainNode | null = null;
   private rumble: GainNode | null = null;
   private next = 0;
+  private places = new Map<
+    string,
+    { pan: StereoPannerNode; wind: GainNode | null; loud: number; next: number }
+  >();
   private _on = true;
 
   get on(): boolean {
@@ -43,7 +60,7 @@ export class Sound {
     void this.ctx?.suspend().catch(() => undefined);
   }
 
-  private bed(freq: number, q: number): GainNode {
+  private bed(freq: number, q: number, to: AudioNode = this.out!): GainNode {
     const c = this.ctx!,
       s = c.createBufferSource(),
       f = c.createBiquadFilter(),
@@ -54,8 +71,8 @@ export class Sound {
     f.frequency.value = freq;
     f.Q.value = q;
     g.gain.value = 0;
-    s.connect(f).connect(g).connect(this.out!);
-    s.start();
+    s.connect(f).connect(g).connect(to);
+    s.start(0, Math.random());
     return g;
   }
   private puff(
@@ -64,9 +81,10 @@ export class Sound {
     vol: number,
     len: number,
     at = 0,
-    type: BiquadFilterType = 'bandpass'
+    type: BiquadFilterType = 'bandpass',
+    to: AudioNode | null = this.out
   ): void {
-    if (!this.ctx || !this.out || !this._on) return;
+    if (!this.ctx || !to || !this._on) return;
     const c = this.ctx,
       t = c.currentTime + at,
       s = c.createBufferSource(),
@@ -78,7 +96,7 @@ export class Sound {
     f.Q.value = q;
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    s.connect(f).connect(g).connect(this.out);
+    s.connect(f).connect(g).connect(to);
     s.start(t, Math.random() * 1.5, len + 0.02);
   }
   private tone(
@@ -87,9 +105,10 @@ export class Sound {
     f1: number,
     vol: number,
     len: number,
-    at = 0
+    at = 0,
+    to: AudioNode | null = this.out
   ): void {
-    if (!this.ctx || !this.out || !this._on) return;
+    if (!this.ctx || !to || !this._on) return;
     const c = this.ctx,
       t = c.currentTime + at,
       o = c.createOscillator(),
@@ -100,16 +119,63 @@ export class Sound {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g).connect(this.out);
+    o.connect(g).connect(to);
     o.start(t);
     o.stop(t + len + 0.02);
   }
 
-  update(dt: number, stone: number, haggis: number): void {
+  /** What comes through one door: wind and snow, small feet in the heather, somebody typing. */
+  private listen({ id, loud, side }: Through, dt: number, t: number): void {
+    let p = this.places.get(id);
+    if (!p) {
+      if (loud < 0.02) return;
+      const pan = this.ctx!.createStereoPanner(),
+        w = WIND[id];
+      pan.connect(this.out!);
+      p = { pan, wind: w ? this.bed(w[0], w[1], pan) : null, loud: 0, next: 0.4 };
+      this.places.set(id, p);
+    }
+    p.loud = loud;
+    p.pan.pan.setTargetAtTime(side, t, 0.1);
+    const gust = 0.62 + 0.38 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
+    p.wind?.gain.setTargetAtTime((WIND[id]?.[2] ?? 0) * loud * gust, t, 0.15);
+    p.next -= dt;
+    if (p.next > 0 || loud < 0.12) return;
+    if (id === 'just-five-more-minutes') {
+      // Keys, in bursts, and now and then the game has something to say about it.
+      p.next = Math.random() < 0.16 ? 0.7 + Math.random() * 1.3 : 0.07 + Math.random() * 0.11;
+      this.puff(2600 + Math.random() * 900, 3, 0.16 * loud, 0.022, 0, 'bandpass', p.pan);
+      this.tone('triangle', 420, 260, 0.03 * loud, 0.02, 0, p.pan);
+      if (p.next > 0.9)
+        [660, 880, 990].forEach((f, i) => {
+          this.tone('square', f, f, 0.012 * loud, 0.07, 0.25 + i * 0.09, p.pan);
+        });
+    } else if (id === 'wild-haggis-survivors') {
+      // Round he goes: a patter of short legs, two of them shorter.
+      p.next = 1.6 + Math.random() * 2.4;
+      for (let i = 0; i < 9; i++)
+        this.puff(
+          i % 2 ? 900 : 1300,
+          2,
+          0.1 * loud * Math.sin(((i + 0.5) / 9) * Math.PI),
+          0.04,
+          i * 0.085 + (i % 2) * 0.02,
+          'bandpass',
+          p.pan
+        );
+    } else {
+      // Snow, sliding off something.
+      p.next = 3 + Math.random() * 5;
+      this.puff(1900, 0.6, 0.05 * loud, 0.7, 0, 'highpass', p.pan);
+    }
+  }
+
+  update(dt: number, stone: number, haggis: number, doors: readonly Through[]): void {
     if (!this.ctx || !this._on) return;
     const t = this.ctx.currentTime;
     this.slide!.gain.setTargetAtTime(Math.min(0.05, stone * 0.016), t, 0.05);
     this.rumble!.gain.setTargetAtTime(Math.min(0.13, haggis * 0.024), t, 0.05);
+    for (const d of doors) this.listen(d, dt, t);
     this.next -= dt;
     if (this.next < 0) {
       // the fire
@@ -135,6 +201,25 @@ export class Sound {
     const v = Math.min(1, force / 6);
     this.tone('sine', 170, 70, 0.34 * v, 0.13);
     this.puff(700, 1, 0.12 * v, 0.06);
+  }
+  /** The good plates. */
+  plates(force: number): void {
+    const v = Math.min(1, force / 5);
+    for (let i = 0; i < 9; i++)
+      this.tone(
+        'sine',
+        2100 + Math.random() * 1900,
+        2000 + Math.random() * 1700,
+        0.05 * v * (1 - i / 10),
+        0.09,
+        i * 0.045 + Math.random() * 0.03
+      );
+  }
+  /** Hollow, and not empty. */
+  barrel(force: number): void {
+    const v = Math.min(1, force / 5);
+    this.tone('sine', 96, 58, 0.5 * v, 0.34);
+    this.puff(330, 3, 0.2 * v, 0.2, 0.05);
   }
   neep(force: number): void {
     const v = Math.min(1, force / 5);

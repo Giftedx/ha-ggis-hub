@@ -22,7 +22,20 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
 } from 'three';
-import { Mesher, NOISE, chunk, clamp, fbm, lerp, noise, paint, rng, smooth, vary } from './kit.ts';
+import {
+  Mesher,
+  NOISE,
+  chunk,
+  clamp,
+  fbm,
+  grit,
+  lerp,
+  noise,
+  paint,
+  rng,
+  smooth,
+  vary,
+} from './kit.ts';
 import { at } from './room.ts';
 import { grid, time } from './outside.ts';
 import type { Beyond } from './beyond.ts';
@@ -67,6 +80,9 @@ export class Moor implements Beyond {
     fov: 46,
   } as const;
   ground = moorHeight;
+  private tufts: InstancedMesh;
+  private all: number;
+  private bushy = { value: 1 };
   private wild = new Group();
   private flame: Mesh;
   private glow: PointLight;
@@ -79,7 +95,7 @@ export class Moor implements Beyond {
       new ShaderMaterial({
         side: DoubleSide,
         depthWrite: false,
-        uniforms: { t: time },
+        uniforms: { t: time, grit },
         vertexShader:
           'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `uniform float t; varying vec3 d; ${NOISE} ${skyGlsl}
@@ -132,7 +148,9 @@ export class Moor implements Beyond {
         new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
       )
     );
-    this.world.add(this.grass(grassCount, patch));
+    this.all = grassCount;
+    this.tufts = this.grass(grassCount, patch);
+    this.world.add(this.tufts);
 
     /* ---------- cairn ---------- */
     const top = moorHeight(HILL.x, HILL.z),
@@ -161,7 +179,7 @@ export class Moor implements Beyond {
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
-        uniforms: { t: time },
+        uniforms: { t: time, grit },
         vertexShader:
           'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `uniform float t; varying vec2 u; ${NOISE}
@@ -295,10 +313,10 @@ export class Moor implements Beyond {
       g,
       new ShaderMaterial({
         side: DoubleSide,
-        uniforms: { t: time },
-        vertexShader: /* glsl */ `attribute vec3 tint; uniform float t; varying vec3 c; ${NOISE}
+        uniforms: { t: time, grit, bushy: this.bushy },
+        vertexShader: /* glsl */ `attribute vec3 tint; uniform float t, bushy; varying vec3 c; ${NOISE}
         void main() {
-          vec4 w = instanceMatrix * vec4(position, 1.);
+          vec4 w = instanceMatrix * vec4(position * vec3(bushy, 1., bushy), 1.);
           float up = position.y, gust = vnoise(vec3(w.x * .35 - t * .9, w.z * .35, t * .25));
           w.x += (gust - .35) * up * up * .34; w.z += (gust - .5) * up * up * .12;
           c = tint * mix(.22, 1.12, up * up) + vec3(1.1, .40, .14) * up * up * (.09 + .22 * gust);
@@ -332,7 +350,11 @@ export class Moor implements Beyond {
     return mesh;
   }
 
-  update(eye: Vector3): void {
+  update(eye: Vector3, _him: Vector3, _dt: number, share: number): void {
+    // Far off, a few thousand bushier tufts look the same as all of them.
+    const part = clamp(share * 1.5 - 0.05, 0.36, 1);
+    this.tufts.count = Math.round(this.all * part);
+    this.bushy.value = part ** -0.22;
     const t = time.value;
     this.glow.intensity = 80 * (0.8 + 0.4 * noise(t * 6, 2));
     this.flame.rotation.y = Math.atan2(

@@ -21,16 +21,17 @@ Files that only draw, play sound or listen to the page are left out of the figur
 
 These open the built page, under the content policy it ships with.
 
-| Script | Checks |
-|---|---|
-| `scripts/gate-browser.mjs` | Every door, keys, taps, the phone warning, coming back, music and sound, less motion, no WebGL, and no errors in the console |
-| `scripts/gate-a11y.mjs` | The WCAG 2.2 AA criteria this page could fail |
-| `scripts/gate-visual.mjs` | The room, the room on a phone and each place, against `tests/golden/` |
-| `scripts/gate-soak.mjs` | Nothing is left in memory or on the graphics card after many trips |
-| `scripts/gate-perf.mjs` | Weight, time to words, time to first picture |
+| Script                     | Checks                                                                                                                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/gate-browser.mjs` | Every door, keys, taps, the opening, the phone warning, coming back, music and sound, less motion, no WebGL, the graphics card being taken away, and no errors in the console |
+| `scripts/gate-a11y.mjs`    | The WCAG 2.2 AA criteria this page could fail                                                                                                                                 |
+| `scripts/gate-visual.mjs`  | The room, the room on a phone and each place, against `tests/golden/`                                                                                                         |
+| `scripts/gate-soak.mjs`    | Nothing is left in memory or on the graphics card after many trips                                                                                                            |
+| `scripts/gate-perf.mjs`    | Weight, triangles and draw calls in one picture, time to words, time to first picture                                                                                         |
 
 They draw in software, so they give the same answer on any machine. `HAGGIS_ONLY=<words>` runs
-only the checks whose names match. `window.bothy` exists for them when the address has `?still`.
+only the checks whose names match. `window.bothy` exists for them when the address has `?still`,
+and `?still=opening` keeps the opening shot that `?still` leaves out.
 
 The games are not built here. A stand-in page answers at each game's address.
 

@@ -40,6 +40,7 @@ import { Lens } from './bothy/post.ts';
 import { at, buildRoom } from './bothy/room.ts';
 import { HAGGIS, Room, type Wish } from './bothy/sim.ts';
 import { Sound } from './bothy/audio.ts';
+import { Stir } from './bothy/stir.ts';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const query = new URLSearchParams(location.search);
@@ -182,12 +183,14 @@ async function start(): Promise<void> {
   const soft = new DirectionalLight(new Color(1, 0.76, 0.8), 1.0);
   soft.position.set(3, 4, 12);
   scene.add(sun, sun.target, soft);
-  const lamps = built.candles.map((c, i) => {
+  const lamps = built.lanterns.map(({ hang, flame: c }, i) => {
     const l = new PointLight(new Color(1, 0.56, 0.22), 7, 6.5, 1.7);
-    l.position.copy(c.position).add(new Vector3(0, 0.05, 0.2));
-    scene.add(l);
+    l.position.copy(Stir.GLOW);
+    hang.add(l);
     return { l, c, i };
   });
+  const stir = new Stir(built.lanterns, built.plates);
+  scene.add(stir.dust);
 
   /* ---------- the cast ---------- */
   const room = new Room(),
@@ -518,7 +521,7 @@ async function start(): Promise<void> {
     document.body.classList.remove('passing');
     Object.assign(room, { passing: false, y: 0, vy: 0, vx: 0, vz: 0, grounded: true });
     for (const p of doors.portals.values()) p.tip = p.beyond.tip;
-    lens.look(scene, camera);
+    lens.look(scene, camera, true);
     comeBack(id);
     eye.set(room.x * 0.3, 3.1, 12.4);
     gaze.set(room.x * 0.2, 1.8, -2);
@@ -545,7 +548,7 @@ async function start(): Promise<void> {
     H = Math.max(1, innerHeight);
     gl.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][quality]!) * scale);
     gl.setSize(W, H, false);
-    lens.resize(W, H);
+    lens.resize();
     const b = gl.getDrawingBufferSize(new Vector2());
     doors.resize(b.x, b.y, quality > 1 ? 1 : 0.75);
     camera.aspect = W / H;
@@ -563,10 +566,23 @@ async function start(): Promise<void> {
           break;
         case 'land':
           sound.land(h.force);
+          stir.jolt(room.x, room.z, h.force, true);
           if (h.force > 5 && Math.hypot(room.x - 1.7, room.z + 3.2) < 1.8) coo.jump();
           break;
         case 'bump':
           sound.bump(h.force);
+          stir.jolt(room.x, room.z, h.force, false);
+          if (h.what === 'dresser') {
+            stir.clatter(h.force);
+            sound.plates(h.force);
+          } else if (h.what === 'barrel') sound.barrel(h.force);
+          break;
+        case 'house':
+          say(HOUSE_SAYS[h.ring]!, 3.5);
+          if (h.ring === 0) {
+            coo.greet();
+            sound.moo();
+          }
           break;
         case 'knock':
           if (h.what === 'neep') sound.neep(h.force);
@@ -600,6 +616,13 @@ async function start(): Promise<void> {
     room.happenings.length = 0;
   };
 
+  /**
+   * The first time in, the picture starts at the window with the sun in it and the doors shut,
+   * and draws back. Not for anyone who has just come out of a door or would rather things kept still.
+   */
+  let reveal = calm || lastDoor !== null || (query.get('still') ?? 'opening') !== 'opening' ? 0 : 1;
+  if (reveal > 0) doors.close();
+  const WINDOW = { eye: new Vector3(-0.35, 3.55, 0.6), gaze: new Vector3(-1.05, 3.7, -14) };
   const shot = new Vector3(),
     aimAt = new Vector3(),
     tmp = new Vector3(),
@@ -627,6 +650,15 @@ async function start(): Promise<void> {
     if (!calm) {
       shot.x += Math.sin(time.value * 0.23) * 0.07;
       shot.y += Math.sin(time.value * 0.31) * 0.035;
+    }
+    if (reveal > 0) {
+      // Anyone in a hurry can be: it is over in a second once they touch something.
+      reveal = Math.max(0, reveal - dt / (moved || goal || held ? 1.1 : 3.8));
+      const back = smooth(0, 1, reveal);
+      shot.lerp(WINDOW.eye, back);
+      aimAt.lerp(WINDOW.gaze, back);
+      doors.held = Math.max(0, Math.ceil((reveal - 0.3) / 0.13));
+      snap = true;
     }
     const k = snap ? 1 : 1 - Math.exp(-3.2 * dt);
     eye.lerp(shot, k);
@@ -703,14 +735,24 @@ async function start(): Promise<void> {
     settled = 0,
     before = Infinity,
     trying = !query.has('q');
+  let touched = last,
+    skip = false;
+  for (const k of ['pointerdown', 'pointermove', 'keydown'] as const)
+    addEventListener(k, () => (touched = performance.now()), { passive: true });
   const frame = (now: number): void => {
+    // Nobody has touched it for a while: every other picture will do, and the battery lasts.
+    const dozing = now - touched > 45_000 && !going && !goal && room.speed < 0.05;
+    if (dozing && (skip = !skip)) {
+      requestAnimationFrame(frame);
+      return;
+    }
     const raw = (now - last) / 1000,
       dt = Math.min(0.05, raw);
     last = now;
     tick(dt);
     // Step down if this machine is struggling. Never back up: flicker is worse than softness.
     // And stop once it makes no odds: a phone saving its battery holds everything to 30.
-    if (trying && !going && !document.hidden && raw < 0.4 && (settled += raw) > 2) {
+    if (trying && !dozing && !going && !document.hidden && raw < 0.4 && (settled += raw) > 2) {
       slow += raw;
       seen++;
       if (seen === 50) {
@@ -731,6 +773,8 @@ async function start(): Promise<void> {
     }
     requestAnimationFrame(frame);
   };
+  /** Doors he has been told about. */
+  const told = new Set<string>();
   let beat = 0,
     drawn = false;
   sun.shadow.autoUpdate = fire.light.shadow.autoUpdate = false;
@@ -761,9 +805,19 @@ async function start(): Promise<void> {
     sound.update(
       dt,
       Math.hypot(room.loose[4]!.vx, room.loose[4]!.vz),
-      room.grounded ? room.speed : 0
+      room.grounded ? room.speed : 0,
+      [...doors.portals.values()].map((p) => ({
+        id: p.plan.id,
+        loud: p.swing * smooth(4.6, 0.9, Math.hypot(room.x - p.plan.x, room.z - p.plan.z)),
+        side: clamp((p.plan.x - room.x) / 3, -0.7, 0.7),
+      }))
     );
+    stir.update(dt, time.value);
     const near = nearest();
+    if (near && room.open.has(near.id) && moved && !going && !goal && !told.has(near.id)) {
+      told.add(near.id);
+      say(near.about);
+    }
     for (const [id, c] of chips) c.classList.toggle('near', near?.id === id);
 
     // His double on the far side, so there is no seam as he crosses.
@@ -790,17 +844,17 @@ async function start(): Promise<void> {
       Math.abs(room.yawV) > 0.01 ||
       Math.abs(room.squash - 1) > 0.002 ||
       room.loose.some((t) => t.away <= 0 && Math.hypot(t.vx, t.vz) + t.y > 0.01);
-    const redraw = stirring || beat++ % 6 === 0;
+    const redraw = beat++ % 6 === 0 || stirring;
     sun.shadow.needsUpdate = redraw;
-    fire.light.shadow.needsUpdate = redraw && fire.light.castShadow;
+    fire.light.shadow.needsUpdate = redraw && beat % 2 === 1 && fire.light.castShadow;
     if (going && across.z < SILL_Z + 0.12) {
       doors.stir(way, across, haggis.root.position, dt);
-      lens.look(way.beyond.scene, farCam);
+      lens.look(way.beyond.scene, farCam, false);
     } else {
       doors.render(gl, camera, haggis.root.position, dt);
-      lens.look(scene, camera);
+      lens.look(scene, camera, true);
     }
-    lens.render(dt);
+    lens.render();
     if (!drawn) {
       drawn = true;
       performance.mark('hubFirstFrame');
@@ -815,7 +869,10 @@ async function start(): Promise<void> {
         : b
     );
   frameRoom(0, true);
-  void doors.ready(gl, camera);
+  const compiled = doors.ready(gl, camera);
+  gl.setRenderTarget(lens.target);
+  const roomReady = gl.compileAsync(scene, camera);
+  gl.setRenderTarget(null);
   const ready = Math.round(performance.now() - began);
   if (query.has('still')) {
     gl.info.autoReset = false;
@@ -834,6 +891,7 @@ async function start(): Promise<void> {
         },
         state: () => ({
           going: going !== null,
+          ajar: [...doors.portals.values()].map((p) => p.swing),
           quality,
           tris: gl.info.render.triangles,
           calls: gl.info.render.calls,
@@ -843,21 +901,39 @@ async function start(): Promise<void> {
         camera,
       },
     });
-  } else
+  } else {
+    // The card gets its programs ready while the page can still answer.
+    // If it never says that it has, start anyway.
+    await Promise.race([
+      Promise.allSettled([compiled, roomReady]),
+      new Promise((go) => window.setTimeout(go, 4000)),
+    ]);
     requestAnimationFrame((t) => {
-      last = t;
+      last = touched = t;
       frame(t);
     });
-  window.setTimeout(() => {
-    if (!moved && !going)
-      say(
-        touchy
-          ? 'Drag to roll him about. Tap him to hop.'
-          : 'Arrow keys or WASD to roll. Space to hop.',
-        7
-      );
-  }, 1300);
+  }
+  window.setTimeout(
+    () => {
+      if (!moved && !going)
+        say(
+          touchy
+            ? 'Drag to roll him about. Tap him to hop.'
+            : 'Arrow keys or WASD to roll. Space to hop.',
+          7
+        );
+    },
+    reveal > 0 ? 4000 : 1300
+  );
 }
+
+/** From the button out. */
+const HOUSE_SAYS = [
+  'On the button! The coo’s impressed.',
+  'In the red. Bonny stone.',
+  'In the white. No bad.',
+  'Biting the blue. That counts.',
+];
 
 function bez(a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: number, out: Vector3): void {
   const s = 1 - t;

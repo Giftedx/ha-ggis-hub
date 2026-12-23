@@ -17,5 +17,6 @@ export interface Beyond {
   shots: { from: readonly [Spot, Spot, Spot]; to: readonly [Spot, Spot, Spot]; fov: number };
   ground: (x: number, z: number) => number;
   /** `him` is where the haggis is, in this place's space. */
-  update(eye: Vector3, him: Vector3, dt: number): void;
+  /** `share` is how much of the height of the picture the door fills, up to 1. */
+  update(eye: Vector3, him: Vector3, dt: number, share: number): void;
 }

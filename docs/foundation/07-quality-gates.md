@@ -52,6 +52,7 @@ It is not part of the others, because the live site can be behind the branch und
 `perf-budgets.json` holds the numbers, enforced by `scripts/gate-perf.mjs`:
 
 - sent for the first visit: 295 KB in all, of which script 215 KB (gzipped)
+- one picture at the best quality: 580,000 triangles in 300 calls
 - words readable within 1 second, on a machine with no graphics card
 
 The second hub is heavier than the first, whose limit was 180 KB of script.

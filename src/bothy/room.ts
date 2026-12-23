@@ -11,6 +11,8 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  OctahedronGeometry,
+  PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
   RepeatWrapping,
@@ -22,7 +24,18 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { BACK_Z, DOOR, DOORS, HEARTH, OPENING, SOLIDS, WALLS, roofY, type Wall } from './plan.ts';
+import {
+  BACK_Z,
+  DOOR,
+  DOORS,
+  HEARTH,
+  HOUSE,
+  OPENING,
+  SOLIDS,
+  WALLS,
+  roofY,
+  type Wall,
+} from './plan.ts';
 import {
   Mesher,
   chunk,
@@ -63,16 +76,21 @@ const pick = <T>(a: readonly T[], r: () => number): T => a[Math.floor(r() * a.le
 
 export interface RoomParts {
   group: Group;
-  candles: Mesh[];
-  blocks: Block[];
+  lanterns: Lantern[];
+  /** The good plates, on the dresser. */
+  plates: Mesh[];
 }
 
 export function buildRoom(maxAnisotropy: number): RoomParts {
   const r = rng(1807);
   const group = new Group();
   const stone = new Mesher(),
+    floor = new Mesher(),
+    hearth = new Mesher(),
+    roof = new Mesher(),
     wood = new Mesher(),
     soft = new Mesher(),
+    green = new Mesher(),
     metal = new Mesher(),
     glaze = new Mesher();
   const blocks: Block[] = [];
@@ -94,6 +112,8 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   const lay = (w: Wall, doorsAt: number[], opening: boolean, seed: number): void => {
     const q = rng(seed),
       M = wallMatrix(w);
+    /** Nobody sees the backs of the stones, and the mortar stops the sun. */
+    const inward = (n: Vector3): boolean => n.x * w.nx + n.z * w.nz > -0.7;
     const skip = (v: number, v2: number): [number, number][] => {
       const out: [number, number][] = [];
       for (const u of doorsAt) {
@@ -134,7 +154,8 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
             M.clone().multiply(
               at(mid, v + h / 2, -0.17 + q() * 0.07, (q() - 0.5) * 0.05, 0, (q() - 0.5) * 0.035)
             ),
-            mossy(base, opening || v > 2.4 ? 1 : 0.5)
+            mossy(base, opening || v > 2.4 ? 1 : 0.5),
+            inward
           );
         }
         u += len;
@@ -279,12 +300,12 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
       const h = Math.min(1.26 - y, lerp(0.26, 0.38, r()));
       const split = i % 2 ? 0.46 : 0.3,
         whole = 0.76;
-      stone.add(
+      hearth.add(
         chunk(split - 0.03, h - 0.03, 1.1, 0.06, 0.05, r() * 90),
         at(s * (HEARTH.mouth + split / 2), y + h / 2, -3.5),
         vary(pick(STONE, r), r, 0.12)
       );
-      stone.add(
+      hearth.add(
         chunk(whole - split - 0.03, h - 0.03, 1.06, 0.06, 0.05, r() * 90),
         at(s * (HEARTH.mouth + split + (whole - split) / 2), y + h / 2, -3.5),
         vary(pick(STONE, r), r, 0.12)
@@ -295,7 +316,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   // Flat arch over the fire.
   for (let i = 0; i < 7; i++) {
     const a = (i - 3) / 3;
-    stone.add(
+    hearth.add(
       chunk(0.27, 0.34, 1.04, 0.05, 0.03, r() * 90),
       at(a * 0.79, 1.11 - a * a * 0.07, -3.5, 0, 0, -a * 0.2),
       vary(ARCH, r, 0.1)
@@ -304,7 +325,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   // Firebox, sooty.
   const soot = (p: Vector3): Color => paint(0x3c2a24).lerp(paint(0x120d0e), clamp(p.y * 0.9));
   const fb = (a: Vector3, b: Vector3, c: Vector3, d: Vector3): void => {
-    stone.quad(a, b, c, d, soot);
+    hearth.quad(a, b, c, d, soot);
   };
   const m = HEARTH.mouth,
     bz = -4.45;
@@ -312,7 +333,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   fb(V(-m, 0, -3), V(-m, 0, bz), V(-m, 1.3, bz), V(-m, 1.3, -3));
   fb(V(m, 0, bz), V(m, 0, -3), V(m, 1.3, -3), V(m, 1.3, bz));
   fb(V(-m, 1.28, bz), V(m, 1.28, bz), V(m, 1.28, -3), V(-m, 1.28, -3));
-  stone.add(
+  hearth.add(
     chunk(2.0, 0.07, 0.62, 0.03, 0.03, 3, 6, 1, 2),
     at(0, 0.02, -2.86),
     vary(ARCH, r, 0.05)
@@ -322,7 +343,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   block(at(0, 0.65, -3.5), 1.62, 0.65, 0.5);
 
   /* ---------- floor ---------- */
-  flagstones(stone, r);
+  flagstones(floor, r);
 
   /* ---------- roof ---------- */
   for (const s of [-1, 1]) {
@@ -332,7 +353,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
       const x = 0.1 + i * width * Math.cos(tilt);
       if (x > 9) break;
       const y = roofY(x) + 0.2;
-      wood.add(
+      roof.add(
         chunk(width + 0.03, 0.05, 6.6, 0.02, 0.02, i * 7, 1, 1, 9),
         at(s * x, y + (i % 2) * 0.02, -1.45, 0, 0, -s * tilt),
         grainy(vary(OLD_OAK, r, 0.22), 2)
@@ -342,14 +363,14 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
       const z = -4.05 + k * 1.42,
         len = 10.2;
       const cx = (len / 2) * Math.cos(tilt);
-      wood.add(
+      roof.add(
         chunk(len, 0.24, 0.2, 0.04, 0.07, k * 3 + s, 16, 2, 2),
         at(s * cx, roofY(cx) + 0.02, z, 0, 0, -s * tilt),
         grainy(vary(OAK, r, 0.1), 0)
       );
     }
     for (const x of [2.5, 5.1])
-      wood.add(
+      roof.add(
         chunk(0.17, 0.17, 6.4, 0.035, 0.05, x, 2, 2, 12),
         at(s * x, roofY(x) + 0.13, -1.4, 0, 0, -s * tilt),
         grainy(OAK, 2)
@@ -357,17 +378,17 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   }
   for (const s of [-1, 1]) {
     const e = (x: number, z: number): Vector3 => V(s * x, roofY(x) + 0.27, z);
-    wood.quad(e(0, 1.8), e(9.5, 1.8), e(9.5, -4.7), e(0, -4.7), paint(0x140a0a));
-    wood.quad(e(0, -4.7), e(9.5, -4.7), e(9.5, 1.8), e(0, 1.8), paint(0x140a0a));
+    roof.quad(e(0, 1.8), e(9.5, 1.8), e(9.5, -4.7), e(0, -4.7), paint(0x140a0a));
+    roof.quad(e(0, -4.7), e(9.5, -4.7), e(9.5, 1.8), e(0, 1.8), paint(0x140a0a));
   }
-  wood.add(chunk(0.26, 0.3, 6.6, 0.05, 0.06, 2, 2, 2, 14), at(0, 6.62, -1.4), grainy(OAK, 2));
-  wood.add(
+  roof.add(chunk(0.26, 0.3, 6.6, 0.05, 0.06, 2, 2, 2, 14), at(0, 6.62, -1.4), grainy(OAK, 2));
+  roof.add(
     chunk(7.4, 0.32, 0.34, 0.06, 0.1, 8, 22, 2, 2),
     at(0, 4.72, BACK_Z + 0.32),
     grainy(OAK, 0)
   );
   for (const s of [-1, 1])
-    wood.add(
+    roof.add(
       chunk(1.7, 0.2, 0.2, 0.04, 0.05, 4 + s, 6, 2, 2),
       at(s * 3.05, 4.05, BACK_Z + 0.34, 0, 0, -s * 0.95),
       grainy(OAK, 0)
@@ -390,7 +411,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
     const side = new Mesh(new PlaneGeometry(9, 12), cut.material);
     side.position.set(s * 13.2, 2, 4.4);
     group.add(cut, side);
-    wood.add(
+    roof.add(
       chunk(11, 0.3, 0.09, 0.03, 0.05, s, 16, 2, 1),
       at(s * 5.0, roofY(5) + 0.14, 1.9, 0, 0, -s * Math.atan(0.44)),
       grainy(OAK, 0)
@@ -398,29 +419,49 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   }
 
   /* ---------- furniture ---------- */
-  furnish({ wood, soft, metal, glaze, stone, r, block });
+  furnish({ wood, soft, green, metal, glaze, r, block });
 
   for (const s of SOLIDS) {
     if (s.kind === 'round') block(at(s.x, 0.4, s.z), s.r * 0.75, 0.4, s.r * 0.75);
     else block(at(s.x, 0.4, s.z, s.yaw), s.hx * 0.95, 0.4, s.hz * 0.95);
   }
 
-  const put = (mesher: Mesher, mat: MeshStandardMaterial): Mesh => {
+  /** What throws a shadow: from the sun and the fire, from the sun alone, or from neither. */
+  type Throws = 'both' | 'sun' | 'none';
+  const put = (mesher: Mesher, mat: MeshStandardMaterial, throws: Throws): void => {
     const o = new Mesh(mesher.build(blocks), mat);
-    o.castShadow = o.receiveShadow = true;
+    o.castShadow = throws !== 'none';
+    o.receiveShadow = true;
+    if (throws === 'sun') {
+      // The fire looks six ways, and from it the walls and roof have nothing behind them.
+      o.onBeforeShadow = (_gl, _o, _c, from) => {
+        if (from instanceof PerspectiveCamera) o.geometry.setDrawRange(0, 0);
+      };
+      o.onAfterShadow = () => {
+        o.geometry.setDrawRange(0, Infinity);
+      };
+    }
     group.add(o);
-    return o;
   };
   const stoneMat = matter({ grain: 0.42, scale: 5 });
   stoneMat.side = DoubleSide;
-  put(stone, stoneMat);
-  put(wood, matter({ grain: 0.4, scale: 3.4, rough: 0.8 }));
-  put(soft, matter({ grain: 0.3, scale: 16, rough: 1 }));
-  put(metal, matter({ grain: 0.25, scale: 12, rough: 0.42, metal: 0.75 }));
-  put(glaze, matter({ grain: 0.12, scale: 6, rough: 0.28 }));
+  const oak = matter({ grain: 0.4, scale: 3.4, rough: 0.8 });
+  put(floor, matter({ grain: 0.42, scale: 5, house: HOUSE }), 'none');
+  put(stone, stoneMat, 'sun');
+  put(hearth, stoneMat, 'both');
+  put(roof, oak, 'sun');
+  put(wood, oak, 'both');
+  const cloth = matter({ grain: 0.3, scale: 16, rough: 1 });
+  put(soft, cloth, 'both');
+  put(green, cloth, 'sun');
+  put(metal, matter({ grain: 0.25, scale: 12, rough: 0.42, metal: 0.75 }), 'both');
+  const glazed = matter({ grain: 0.12, scale: 6, rough: 0.28 });
+  put(glaze, glazed, 'both');
+  const plates = crockery(glazed);
+  group.add(...plates);
 
   group.add(rug(maxAnisotropy), plaid(maxAnisotropy));
-  return { group, candles: lanterns(group), blocks };
+  return { group, lanterns: lanterns(group), plates };
 }
 const MOSS = paint(0x6d7a34),
   ARCH = paint(0xa39182);
@@ -515,14 +556,14 @@ function flagstones(out: Mesher, r: () => number): void {
 interface Shop {
   wood: Mesher;
   soft: Mesher;
+  green: Mesher;
   metal: Mesher;
   glaze: Mesher;
-  stone: Mesher;
   r: () => number;
   block: (m: Matrix4, hx: number, hy: number, hz: number) => void;
 }
 
-function furnish({ wood, soft, metal, glaze, r }: Shop): void {
+function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
   const plank = (
     w: number,
     h: number,
@@ -617,7 +658,7 @@ function furnish({ wood, soft, metal, glaze, r }: Shop): void {
       vary(paint(0x9a8a62), r),
       glaze
     );
-    heather(soft, x - 0.18, 1.4, z + 0.04, r, 60);
+    heather(green, x - 0.18, 1.4, z + 0.04, r, 60);
     turn(
       [
         [0.001, 0],
@@ -717,22 +758,6 @@ function furnish({ wood, soft, metal, glaze, r }: Shop): void {
     for (const x of [-0.9, 0.9]) plank(0.06, 1.2, 0.26, on(x, 1.54, -0.15), PINE, 1);
     for (const y of [1.36, 1.78, 2.14]) plank(1.86, 0.05, 0.28, on(0, y, -0.15), PINE, 0);
     plank(1.8, 1.2, 0.03, on(0, 1.54, -0.27), OAK, 1);
-    for (const [y, n, rad] of [
-      [1.39, 4, 0.17],
-      [1.81, 5, 0.14],
-    ] as const)
-      for (let i = 0; i < n; i++) {
-        const x = -0.72 + (i * 1.44) / (n - 1);
-        const P = on(x, y + rad, -0.17, 0, Math.PI / 2 - 0.2);
-        const inv = P.clone().invert(),
-          q = new Vector3();
-        glaze.add(new CylinderGeometry(rad, rad * 0.7, 0.025, 18, 1), P, (p) => {
-          q.copy(p).applyMatrix4(inv);
-          return Math.hypot(q.x, q.z) < rad * 0.05 || i % 2
-            ? paint(0x33578f).lerp(paint(0xf2ead8), 0.15 + 0.5 * (i % 2))
-            : paint(0xf2ead8);
-        });
-      }
     // Books that have been read, a jar, and a loaf nobody will admit to.
     let x = -0.82;
     for (const c of [0x7a2f2a, 0x2f4a3b, 0xb0813c, 0x3a3f66, 0x6d3b52, 0x8a5a33]) {
@@ -887,7 +912,7 @@ function furnish({ wood, soft, metal, glaze, r }: Shop): void {
       M.clone().multiply(at(0, 0, 0.12)),
       grainy(OAK, 0)
     );
-    fern(soft, M.clone().multiply(at(-0.22, 0.2, 0.12)), r);
+    fern(green, M.clone().multiply(at(-0.22, 0.2, 0.12)), r);
     turn(
       [
         [0.001, 0],
@@ -919,7 +944,7 @@ function furnish({ wood, soft, metal, glaze, r }: Shop): void {
     [-1.95, 50],
     [2.42, 90],
   ] as const)
-    heather(soft, x, OPENING.sill + 0.2, BACK_Z - 0.28, r, n);
+    heather(green, x, OPENING.sill + 0.2, BACK_Z - 0.28, r, n);
 }
 
 export function heather(
@@ -951,7 +976,7 @@ export function heather(
     }
   }
 }
-const OCTA = new IcosahedronGeometry(1, 0);
+const OCTA = new OctahedronGeometry(1, 0);
 
 function fern(out: Mesher, m: Matrix4, r: () => number): void {
   for (let i = 0; i < 13; i++) {
@@ -1123,52 +1148,104 @@ function plaid(aniso: number): Mesh {
   return m;
 }
 
-function lanterns(group: Group): Mesh[] {
-  const iron = new Mesher(),
+/** Blue and white, stood on edge along the dresser. Each is its own thing, so it can rattle. */
+function crockery(mat: MeshStandardMaterial): Mesh[] {
+  const s = SOLIDS.find((q) => q.is === 'dresser')!,
+    M = at(s.x, 0, s.z, s.kind === 'box' ? s.yaw : 0),
     out: Mesh[] = [];
-  const spots: [number, number, number, number][] = [
-    [-3.0, 3.0, BACK_Z + 0.62, 0],
-    [3.0, 3.42, BACK_Z + 0.62, 0],
-  ];
-  const M = wallMatrix(WALLS.right),
-    peg = V(3.05, 2.55, 0.42).applyMatrix4(M);
-  spots.push([peg.x, peg.y, peg.z, WALLS.right.nx]);
-  for (const [x, y, z] of spots) {
-    const c = paint(0x2c2523);
-    iron.add(chunk(0.03, 0.03, 0.42, 0.008, 0), at(x, y + 0.42, z - 0.2), c);
-    iron.add(new CylinderGeometry(0.008, 0.008, 0.16, 5), at(x, y + 0.33, z), c);
-    iron.add(new CylinderGeometry(0.03, 0.13, 0.1, 6), at(x, y + 0.21, z), c);
-    iron.add(new CylinderGeometry(0.12, 0.13, 0.035, 6), at(x, y - 0.15, z), c);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      iron.add(
-        chunk(0.014, 0.32, 0.014, 0.003, 0, 0, 1, 1, 1),
-        at(x + Math.sin(a) * 0.112, y + 0.01, z + Math.cos(a) * 0.112),
-        c
+  const white = paint(0xe9dfca),
+    blue = paint(0x2c4f8c);
+  for (const [y, n, rad] of [
+    [1.39, 4, 0.17],
+    [1.81, 5, 0.14],
+  ] as const)
+    for (let i = 0; i < n; i++) {
+      const m = new Mesher(),
+        band = i % 2 ? 0.42 : 0.3;
+      m.add(
+        new LatheGeometry(
+          [
+            [0.001, 0.0],
+            [band - 0.14, 0.0],
+            [band, 0.0],
+            [0.66, 0.02],
+            [0.86, 0.1],
+            [1, 0.14],
+          ]
+            .reverse()
+            .map(([a, b]) => new Vector2(a! * rad, b! * rad)),
+          22
+        ),
+        at(0, 0, 0),
+        (p) => {
+          const k = Math.hypot(p.x, p.z) / rad;
+          return k > 0.93 || Math.abs(k - band) < 0.02 ? blue : white;
+        }
       );
+      const o = new Mesh(m.build([], false), mat);
+      M.clone()
+        .multiply(at(-0.72 + (i * 1.44) / (n - 1), y + rad, -0.18, 0, Math.PI / 2 - 0.2))
+        .decompose(o.position, o.quaternion, o.scale);
+      o.receiveShadow = true;
+      out.push(o);
     }
-    const f = new Mesh(
-      new SphereGeometry(0.045, 8, 8),
-      new MeshBasicMaterial({ color: new Color(9, 4.2, 1.2) })
+  return out;
+}
+
+/** A lantern on its hook. */
+export interface Lantern {
+  /** Turns about the hook. */
+  hang: Group;
+  flame: Mesh;
+}
+
+function lanterns(group: Group): Lantern[] {
+  const out: Lantern[] = [],
+    fixed = new Mesher(),
+    iron = matter({ rough: 0.5, metal: 0.6, grain: 0.1 }),
+    c = paint(0x2c2523),
+    HOOK = 0.41;
+  // One lantern, hung from the origin.
+  const cage = new Mesher();
+  cage.add(new CylinderGeometry(0.008, 0.008, 0.16, 5), at(0, 0.33 - HOOK, 0), c);
+  cage.add(new CylinderGeometry(0.03, 0.13, 0.1, 6), at(0, 0.21 - HOOK, 0), c);
+  cage.add(new CylinderGeometry(0.12, 0.13, 0.035, 6), at(0, -0.15 - HOOK, 0), c);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    cage.add(
+      chunk(0.014, 0.32, 0.014, 0.003, 0, 0, 1, 1, 1),
+      at(Math.sin(a) * 0.112, 0.01 - HOOK, Math.cos(a) * 0.112),
+      c
     );
-    f.scale.set(1, 1.9, 1);
-    f.position.set(x, y - 0.03, z);
-    group.add(f);
-    const pane = new Mesh(
-      new CylinderGeometry(0.1, 0.1, 0.3, 6, 1, true),
-      new MeshBasicMaterial({
-        color: new Color(1.5, 0.72, 0.24),
-        transparent: true,
-        opacity: 0.35,
-        depthWrite: false,
-      })
-    );
-    pane.position.set(x, y + 0.01, z);
-    group.add(pane);
-    out.push(f);
   }
-  const mesh = new Mesh(iron.build([], false), matter({ rough: 0.5, metal: 0.6, grain: 0.1 }));
-  mesh.castShadow = false;
-  group.add(mesh);
+  const body = cage.build([], false),
+    wick = new SphereGeometry(0.045, 8, 8),
+    glass = new CylinderGeometry(0.1, 0.1, 0.3, 6, 1, true),
+    hot = new MeshBasicMaterial({ color: new Color(9, 4.2, 1.2) }),
+    pane = new MeshBasicMaterial({
+      color: new Color(1.5, 0.72, 0.24),
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false,
+    });
+  const peg = V(3.05, 2.55, 0.42).applyMatrix4(wallMatrix(WALLS.right));
+  for (const [x, y, z] of [
+    [-3.0, 3.0, BACK_Z + 0.62],
+    [3.0, 3.42, BACK_Z + 0.62],
+    [peg.x, peg.y, peg.z],
+  ] as const) {
+    fixed.add(chunk(0.03, 0.03, 0.42, 0.008, 0), at(x, y + 0.42, z - 0.2), c);
+    const hang = new Group(),
+      flame = new Mesh(wick, hot),
+      sides = new Mesh(glass, pane);
+    hang.position.set(x, y + HOOK, z);
+    flame.position.y = -0.03 - HOOK;
+    flame.scale.y = 1.9;
+    sides.position.y = 0.01 - HOOK;
+    hang.add(new Mesh(body, iron), flame, sides);
+    group.add(hang);
+    out.push({ hang, flame });
+  }
+  group.add(new Mesh(fixed.build([], false), iron));
   return out;
 }

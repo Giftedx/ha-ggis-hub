@@ -1,5 +1,6 @@
 {
-  "_comment": "Limits for scripts/gate-perf.mjs. Weights are bytes as sent: scripts and styles gzipped, fonts as they are. Most of the script is three.js, which ADR-0010 accepts. Times are medians of three loads on a machine with no graphics card, where a frame is hundreds of times slower than on a phone, so they catch a page that got much slower to build and say nothing about frame rate. Raise a limit only for something a visitor can see.",
+  "_comment": "Limits for scripts/gate-perf.mjs. Weights are bytes as sent: scripts and styles gzipped, fonts as they are. One picture is counted at the best quality, in a 960 by 600 window with him on the move, and holds on any machine. Most of the script is three.js, which ADR-0010 accepts. Times are medians of three loads on a machine with no graphics card, where a frame is hundreds of times slower than on a phone, so they catch a page that got much slower to build and say nothing about frame rate. Raise a limit only for something a visitor can see.",
   "gzip_bytes": { "js": 215000, "css": 4000, "woff2": 80000, "total": 295000 },
+  "one_picture": { "triangles": 580000, "calls": 300 },
   "median_ms": { "words": 1000, "picture": 12000 }
 }

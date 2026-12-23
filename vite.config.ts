@@ -37,6 +37,7 @@ export default defineConfig({
           'outside',
           'post',
           'room',
+          'stir',
           'summit',
         ].map((name) => `src/bothy/${name}.ts`),
       ],

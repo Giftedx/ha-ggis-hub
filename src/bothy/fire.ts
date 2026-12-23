@@ -17,7 +17,7 @@ import {
   Points,
   ShaderMaterial,
 } from 'three';
-import { NOISE, clamp, ease, noise, rng } from './kit.ts';
+import { NOISE, clamp, ease, grit, noise, rng } from './kit.ts';
 import { at } from './room.ts';
 import { time } from './outside.ts';
 
@@ -39,7 +39,7 @@ export class Fire {
   }[] = [];
 
   constructor(shadows: boolean) {
-    const uniforms = { t: time, heat: this.heat, seed: { value: 0 } };
+    const uniforms = { t: time, heat: this.heat, grit };
     const make = (w: number, h: number, seed: number): Mesh => {
       const m = new Mesh(
         new PlaneGeometry(w, h, 1, 1),
@@ -86,6 +86,7 @@ export class Fire {
     ember.onBeforeCompile = (sh) => {
       sh.uniforms.t = time;
       sh.uniforms.heat = this.heat;
+      sh.uniforms.grit = grit;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
         .replace(
@@ -198,7 +199,7 @@ export function buildBeams(): Group {
   const g = new Group();
   const mat = (seed: number): ShaderMaterial =>
     new ShaderMaterial({
-      uniforms: { t: time, seed: { value: seed } },
+      uniforms: { t: time, grit, seed: { value: seed } },
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
