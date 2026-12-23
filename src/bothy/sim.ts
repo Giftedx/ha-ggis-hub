@@ -440,7 +440,7 @@ export class Room {
       }
       const [nx, nz, gap] = towards(t.x - this.x, t.z - this.z),
         near = HAGGIS.hit + t.r;
-      if (gap >= near || Math.abs(t.y - this.y) >= 0.6) continue;
+      if (gap > near - 0.001 || Math.abs(t.y - this.y) >= 0.6) continue;
       const into = Math.max(0, this.vx * nx + this.vz * nz);
       this.vx -= nx * into;
       this.vz -= nz * into;

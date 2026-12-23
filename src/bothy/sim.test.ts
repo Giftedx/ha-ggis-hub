@@ -433,3 +433,21 @@ test('he may land on a stone in a corner, and slips off it', () => {
   assert.ok(Math.hypot(r.x - stone.x, r.z - stone.z) > HAGGIS.hit + stone.r - 0.02, 'he is in it');
   inside(r);
 });
+
+test('a kick takes from him only what it gives the neep', () => {
+  for (let way = 0; way < 6.28; way += 0.1) {
+    const r = new Room(),
+      neep = r.loose.find((t) => t.kind === 'neep')!,
+      [x, z] = [Math.cos(way), Math.sin(way)];
+    r.loose = [neep];
+    Object.assign(neep, { x: x * 0.9, z: 1 + z * 0.9 });
+    Object.assign(r, { x: -x * 0.4, z: 1 - z * 0.4 });
+    let was = 0;
+    while (neep.vx === 0 && neep.vz === 0) {
+      was = r.speed;
+      r.step(1 / 60, { x, z, hop: false });
+    }
+    const now = r.vx * x + r.vz * z + neep.mass * (neep.vx * x + neep.vz * z);
+    assert.ok(now > was * 0.95, `going ${way.toFixed(1)}: ${was} before, ${now} after`);
+  }
+});
