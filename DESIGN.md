@@ -2,7 +2,7 @@
 
 Status: canonical design system
 Scope: how the bothy looks, moves, sounds and speaks
-Related: [ADR-0006](docs/decisions/0006-hub-visual-direction-highland-dawn-bothy.md) (the mood), [ADR-0010](docs/decisions/0010-3d-bothy.md) (how it is drawn), [Haggis canon](docs/research/2026-05-23-haggis-canon-and-whs-design-language.md)
+Related: [ADR-0006](docs/decisions/0006-hub-visual-direction-highland-dawn-bothy.md) (the mood), [ADR-0010](docs/decisions/0010-3d-bothy.md) (how it is drawn), [Haggis canon](docs/haggis-canon.md)
 
 ## The idea
 
