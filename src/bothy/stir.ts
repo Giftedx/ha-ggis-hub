@@ -41,7 +41,16 @@ export class Stir {
   private next = 0;
   private stirred = false;
 
-  constructor(lanterns: Lantern[], plates: Mesh[]) {
+  private lurch = 0;
+  private lurchV = 0;
+  private hung: number;
+
+  constructor(
+    lanterns: Lantern[],
+    plates: Mesh[],
+    private kettle: Mesh
+  ) {
+    this.hung = kettle.rotation.y;
     this.swings = lanterns.map((l) => ({ l, x: 0, z: 0, vx: 0, vz: 0 }));
     this.plates = plates.map((m, i) => ({ m, rest: m.quaternion.clone(), at: i * 1.7 }));
     const g = new BufferGeometry();
@@ -99,6 +108,10 @@ export class Stir {
     this.spot.material.uniforms.k!.value = 0;
     this.spot.visible = true;
   }
+  /** The kettle, when the hearth is knocked. */
+  swing(force: number): void {
+    this.lurchV += Math.min(4, force * 0.9);
+  }
   clatter(force: number): void {
     this.rattle = Math.min(1, this.rattle + force * 0.2);
   }
@@ -113,6 +126,13 @@ export class Stir {
       s.z += s.vz * dt;
       s.l.hang.rotation.set(s.x, 0, s.z);
     }
+    this.lurchV += (-30 * this.lurch - 1.1 * this.lurchV) * dt;
+    this.lurch += this.lurchV * dt;
+    this.kettle.rotation.set(
+      this.lurch * 0.5,
+      this.hung + Math.sin(t * 0.6) * 0.05,
+      this.lurch * 0.3 + Math.sin(t * 1.3) * 0.012
+    );
     if (this.spot.visible) {
       const k = this.spot.material.uniforms.k as { value: number };
       k.value += dt * 1.7;

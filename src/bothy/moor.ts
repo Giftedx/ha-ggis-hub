@@ -84,6 +84,7 @@ export class Moor implements Beyond {
   private tufts: InstancedMesh;
   private all: number;
   private bushy = { value: 1 };
+  private him = { value: V(0, 0, 9) };
   private wild = new Group();
   private flame: Mesh;
   private glow: PointLight;
@@ -314,12 +315,15 @@ export class Moor implements Beyond {
       g,
       new ShaderMaterial({
         side: DoubleSide,
-        uniforms: { t: time, grit, bushy: this.bushy },
-        vertexShader: /* glsl */ `attribute vec3 tint; uniform float t, bushy; varying vec3 c; ${NOISE}
+        uniforms: { t: time, grit, bushy: this.bushy, him: this.him },
+        vertexShader: /* glsl */ `attribute vec3 tint; uniform float t, bushy; uniform vec3 him; varying vec3 c; ${NOISE}
         void main() {
           vec4 w = instanceMatrix * vec4(position * vec3(bushy, 1., bushy), 1.);
           float up = position.y, gust = vnoise(vec3(w.x * .35 - t * .9, w.z * .35, t * .25));
           w.x += (gust - .35) * up * up * .34; w.z += (gust - .5) * up * up * .12;
+          // It lies down where he is, and leans away round him.
+          vec2 off = w.xz - him.xz; float by = length(off) + .001, press = smoothstep(1.15, .3, by) * up;
+          w.xz += off / by * press * .42; w.y -= press * .3;
           c = tint * mix(.22, 1.12, up * up) + vec3(1.1, .40, .14) * up * up * (.09 + .22 * gust);
           // Firelight from the cairn.
           float d = length(w.xz - vec2(${HILL.x.toFixed(1)}, ${HILL.z.toFixed(1)}));
@@ -351,7 +355,8 @@ export class Moor implements Beyond {
     return mesh;
   }
 
-  update(eye: Vector3, _him: Vector3, _dt: number, share: number): void {
+  update(eye: Vector3, him: Vector3, _dt: number, share: number): void {
+    this.world.worldToLocal(this.scene.localToWorld(this.him.value.copy(him)));
     // Far off, a few thousand bushier tufts look the same as all of them.
     const part = clamp(share * 1.5 - 0.05, 0.36, 1);
     this.tufts.count = Math.round(this.all * part);

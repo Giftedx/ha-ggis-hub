@@ -222,8 +222,10 @@ export class Mesher {
       piece = ++this.pieces,
       // No two boards from the same bit of the tree.
       shift = (hash(piece, 7, 1) * 60 + 1) | 0,
-      ny = (hash(piece, 3, 2) - 0.5) * 0.3,
-      nz = (hash(piece, 5, 3) - 0.5) * 0.3;
+      // A log has its rings round its own middle. A board is from somewhere off to one side.
+      aside = g.type === 'CylinderGeometry' ? 0 : 0.3,
+      ny = (hash(piece, 3, 2) - 0.5) * aside,
+      nz = (hash(piece, 5, 3) - 0.5) * aside;
     size.multiply(scale);
     const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
     const at = (i: number, own: Vector3): Vector3 => {
@@ -406,6 +408,20 @@ export function shaded(sh: Shader): void {
     );
 }
 
+/** Tilts the light by `high`, in metres, times `gHigh`. */
+export const RELIEF = /* glsl */ `{
+  vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition),
+    rx = cross(sy, normal), ry = cross(normal, sx);
+  float flat_ = dot(sx, rx);
+  vec3 slope = sign(flat_) * (dFdx(high) * rx + dFdy(high) * ry);
+  normal = normalize(abs(flat_) * normal + slope * gHigh);
+}`;
+/** Detail finer than a pixel only sparkles, so it goes before then. Needs `vec3 vAt`, in metres. */
+export const SEEN = /* glsl */ `
+  float dot_ = max(length(dFdx(vAt)), length(dFdy(vAt)));
+  #define seen(f) (1. - smoothstep(.22, .75, dot_ * (f)))
+`;
+
 /** What most of the room is made of: painted facets, with something to see close up. */
 export function matter(
   opts: {
@@ -456,9 +472,7 @@ export function matter(
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        // Detail finer than a pixel only sparkles, so it goes before then.
-        float dot_ = max(length(dFdx(vAt)), length(dFdy(vAt)));
-        #define seen(f) (1. - smoothstep(.22, .75, dot_ * (f)))
+        ${SEEN}
         ${CLOSE_UP[kind]}
         ${opts.house ? HOUSE_PAINT : ''}`
       )
@@ -470,14 +484,7 @@ export function matter(
     if (kind !== 'plain')
       sh.fragmentShader = sh.fragmentShader.replace(
         '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-        {
-          vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition),
-            rx = cross(sy, normal), ry = cross(normal, sx);
-          float flat_ = dot(sx, rx);
-          vec3 slope = sign(flat_) * (dFdx(high) * rx + dFdy(high) * ry);
-          normal = normalize(abs(flat_) * normal + slope * gHigh);
-        }`
+        `#include <normal_fragment_maps>\n${RELIEF}`
       );
   };
   m.customProgramCacheKey = () => `matter ${kind}${opts.house ? ', painted' : ''}`;

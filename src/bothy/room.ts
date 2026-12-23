@@ -1,6 +1,7 @@
 // The bothy: every stone, slab, plank and plate. Built once when the page opens.
 import {
   CanvasTexture,
+  CatmullRomCurve3,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -21,6 +22,7 @@ import {
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
+  TubeGeometry,
   Vector2,
   Vector3,
 } from 'three';
@@ -80,6 +82,8 @@ export interface RoomParts {
   lanterns: Lantern[];
   /** The good plates, on the dresser. */
   plates: Mesh[];
+  /** Hung over the fire. */
+  kettle: Mesh;
   /** The clock's, hours then minutes. Turn them about z. */
   hands: [Mesh, Mesh];
 }
@@ -484,7 +488,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   group.add(...plates);
 
   group.add(rug(maxAnisotropy), plaid(maxAnisotropy));
-  return { group, lanterns: lanterns(group), plates, hands: hands(group) };
+  return { group, lanterns: lanterns(group), plates, kettle: kettle(group), hands: hands(group) };
 }
 const MOSS = paint(0x6d7a34),
   ARCH = paint(0xa39182);
@@ -616,14 +620,8 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
     const g = new CylinderGeometry(radius, radius * 0.94, len, 9, 1);
     const bark = vary(paint(0x5a3b28), r, 0.2),
       cut = vary(paint(0xd29a5c), r, 0.12);
-    const inv = m.clone().invert(),
-      q = new Vector3();
-    wood.add(g, m, (p) => {
-      q.copy(p).applyMatrix4(inv);
-      return Math.abs(Math.abs(q.y) - len / 2) < 0.002 && Math.hypot(q.x, q.z) < radius * 0.9
-        ? cut
-        : bark;
-    });
+    const along = new Vector3().setFromMatrixColumn(m, 1).normalize();
+    wood.add(g, m, (_, n) => (Math.abs(n.dot(along)) > 0.9 ? cut : bark));
   };
   const turn = (
     profile: [number, number][],
@@ -759,7 +757,7 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
     );
   }
   // Kettle on a crane over the fire.
-  metal.add(chunk(0.03, 0.03, 0.5, 0.008, 0), at(-0.62, 0.98, -3.5, 0.9), paint(0x2b2524));
+  metal.add(chunk(0.03, 0.03, 0.56, 0.008, 0), at(-0.62, 0.98, -3.5, 0.9), paint(0x2b2524));
 
   // Dresser.
   {
@@ -1177,6 +1175,63 @@ function plaid(aniso: number): Mesh {
 
 /** The middle of the clock's face, on the mantel. */
 const CLOCK = at(0.848, 1.71, -3.2, -0.12);
+
+/** Black iron, on a chain. It hangs from its own origin, so that it can swing. */
+function kettle(group: Group): Mesh {
+  const m = new Mesher(),
+    iron = paint(0x2a2526),
+    worn = paint(0x4a4344);
+  for (let i = 0; i < 3; i++)
+    m.add(
+      new TorusGeometry(0.016, 0.005, 5, 9),
+      at(0, -0.02 - i * 0.026, 0, i % 2 ? Math.PI / 2 : 0),
+      worn
+    );
+  m.add(new TorusGeometry(0.115, 0.008, 6, 16, Math.PI), at(0, -0.205, 0), worn);
+  m.add(
+    new LatheGeometry(
+      [
+        [0.001, -0.4],
+        [0.105, -0.4],
+        [0.135, -0.37],
+        [0.145, -0.31],
+        [0.125, -0.25],
+        [0.08, -0.215],
+        [0.076, -0.205],
+        [0.05, -0.19],
+        [0.001, -0.185],
+      ].map(([x, y]) => new Vector2(x, y)),
+      20
+    ),
+    at(0, 0, 0),
+    iron
+  );
+  m.add(new SphereGeometry(0.016, 8, 6), at(0, -0.175, 0), worn);
+  m.add(
+    new TubeGeometry(
+      new CatmullRomCurve3([
+        V(0.12, -0.33, 0),
+        V(0.18, -0.31, 0),
+        V(0.2, -0.25, 0),
+        V(0.235, -0.215, 0),
+      ]),
+      8,
+      0.021,
+      8
+    ),
+    at(0, 0, 0),
+    iron
+  );
+  const o = new Mesh(
+    m.build([], false),
+    matter({ rough: 0.42, metal: 0.55, grain: 0.3, scale: 22 })
+  );
+  o.castShadow = o.receiveShadow = true;
+  o.position.set(-0.43, 0.965, -3.35);
+  o.rotation.y = 0.35;
+  group.add(o);
+  return o;
+}
 
 function hands(group: Group): [Mesh, Mesh] {
   const black = new MeshStandardMaterial({ color: 0x20181a, roughness: 0.5 });

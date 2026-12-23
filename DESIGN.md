@@ -52,16 +52,19 @@ area is one flat colour. Colours live beside the shapes they belong to, in `src/
 - **Young Serif** for the name and the signs over the doors.
 - **Alegreya Sans** for everything else.
 
-Both are served from this site. Text on the page is 17 px or more, and 15 px in the doors on a phone.
+Both are served from this site. Text on the page is 17 px or more, and 15 px in the doors on a phone. On a
+big screen all of it is a quarter bigger.
 
 ## The haggis
 
-He is a pudding: a brown woven egg with yellow tied ends, "Haggis." stitched on his front and
-a blue paper crown. No legs and no face. All of his character is in how he moves.
+He is a pudding: a brown egg of coarse woven patches with yellow tied ends, "Haggis." stitched in
+pale wool on his front, a seam up his back and a blue paper crown. The stitches stand up from the
+cloth. No legs and no face. All of his character is in how he moves.
 
 - He can only roll about his long side, so he turns before he goes.
 - He is heavy at the bottom. Let go and he rocks, then settles with his name facing you.
 - He hops. He is not graceful about it.
+- Left alone he gets restless about every 17 seconds, and rocks once. He does not wander off.
 
 ## Behind the doors
 
@@ -80,13 +83,15 @@ enough to be gone into, and it must not be a picture on a card.
 - The first time in, the picture starts on the sunrise and draws back over four seconds while the
   doors open one after another. Touching anything hurries it. It is not shown with reduced motion,
   or to someone coming back from a game.
-- The camera follows him a little. It goes through a door in about three seconds.
+- The camera follows him a little, and never lets him out of the picture, whatever the shape of the
+  screen (`src/bothy/view.ts`). It goes through a door in about three seconds.
 - With reduced motion set, the camera stays where it is and a door fades to the place behind it.
 - Things that are bumped move. Things that move settle.
 - What can be used shows it: a door swings wider when it, or its link, is pointed at or has focus. A
   tap on the floor leaves a ring there for half a second.
 - The clock on the mantel has the visitor's own time.
-- What is fixed still answers: the plates rattle, the lanterns swing and their light swings with
+- Grass on the moor lies down where he is. Geese go over the glen about once a minute.
+- What is fixed still answers: the plates rattle, the kettle swings, the lanterns swing and their light swings with
   them, and dust gets up where he lands hard.
 - There is a curling house painted on the flags. A stone that he sends into it gets a word, and
   the button gets a moo. Nobody is told about it.
@@ -117,5 +122,7 @@ Going up to an open door says what the game is, once, in one line. The lines are
 
 - Everything that can be done in the room can be done from the links.
 - Controls are at least 44 px high. Words meet WCAG AA contrast against what is behind them.
-- No downloaded pictures or models in the room.
+- No downloaded pictures or models in the room. The one picture on the page, `public/bothy.jpg`, is a
+  still of the room, for anyone whose browser cannot draw it. Nobody else downloads it.
+- Words never cover him. If he is standing where they go, they go to the top.
 - Weights, and the most that one picture may take to draw, are in `perf-budgets.json`.

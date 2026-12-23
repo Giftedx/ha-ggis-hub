@@ -18,7 +18,7 @@ This file is the fast path for autonomous agents entering the repository. It sum
 The hub is a 3D bothy ([ADR-0010](docs/decisions/0010-3d-bothy.md)). `README.md` has the map of the code. Things that are easy to get wrong:
 
 - `src/games/registry.ts` decides which doors are open. The floor plan, the links and the drawing follow it.
-- `src/bothy/sim.ts` and `plan.ts` hold the rules, are fully unit-tested, and must not import three.js or read a clock.
+- `src/bothy/sim.ts`, `plan.ts` and `view.ts` hold the rules, are fully unit-tested, and must not import three.js or read a clock.
 - The other files in `src/bothy/` only draw or play. No unit test covers them, so look: `node scripts/shots.mjs <folder>` takes stills, `pnpm gates` plays the page.
 - `ggis_hub_settings` and `ggis_hub_save` are in visitors' browsers. Change their shape only with a migration.
 - The games are separate repositories. Never read or write their storage.

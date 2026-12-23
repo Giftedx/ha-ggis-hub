@@ -39,6 +39,14 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - The clock on the mantel is right.
 - Sounds come from where they are, in a small stone room. He is quieter on the rug.
 - Music carries on when you come back to the page.
+- He is made of woven cloth with his name stitched on in wool, and a seam up his back. Left alone, he
+  fidgets.
+- A kettle over the fire, geese over the glen, and grass that lies down where he rolls.
+- The camera never lets him out of the picture, and words move when he is standing where they go.
+- A finger held still keeps him rolling. A button that has been clicked gives the space bar back.
+- The Music button knows when headphones or a lock screen stopped the tune.
+- Room is left for a notch and a home bar, and words are bigger on a big screen.
+- Without WebGL or JavaScript there is a picture of the room behind the ways in.
 - After 45 seconds with nobody touching it, the room draws half as often.
 - A game that needs a mouse and a wide screen says so on a phone before you go in.
 - `build:all` fails if a door would open on nothing.

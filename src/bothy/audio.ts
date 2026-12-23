@@ -281,6 +281,20 @@ export class Sound {
         i * 0.045 + Math.random() * 0.03
       );
   }
+  /** An iron lid, shoogled. */
+  kettle(force: number): void {
+    const v = Math.min(1, force / 5);
+    for (let i = 0; i < 3; i++)
+      this.tone(
+        'sine',
+        880 + i * 640,
+        860 + i * 620,
+        0.05 * v * (1 - i * 0.25),
+        0.22,
+        0.05 + i * 0.07,
+        this.hearth
+      );
+  }
   /** Hollow, and not empty. */
   barrel(force: number): void {
     const v = Math.min(1, force / 5);

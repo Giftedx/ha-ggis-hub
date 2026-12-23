@@ -14,7 +14,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
-import { Mesher, clamp, ease, lerp, paint, rng, vary } from './kit.ts';
+import { Mesher, RELIEF, SEEN, clamp, ease, lerp, paint, rng, vary } from './kit.ts';
 import { HAGGIS, type Room } from './sim.ts';
 
 // The same blocky letters as the old sprite.
@@ -27,9 +27,15 @@ const GLYPHS: Record<string, string[]> = {
   '.': ['.', '.', '.', '.', '.', '.', 'X', '.', '.'],
 };
 
+/** Patches along him and round him, and how far every other row is out of line. */
+const COLS = 34,
+  ROWS = 40,
+  SKEW = 4,
+  SIZE = 1024;
+
 function skin(): CanvasTexture {
-  const W = 1024,
-    H = 1024,
+  const W = SIZE,
+    H = SIZE,
     cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
@@ -45,14 +51,29 @@ function skin(): CanvasTexture {
     '#735026',
     '#866029',
   ];
-  const cols = 34,
-    rows = 40;
+  const cols = COLS,
+    rows = ROWS;
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < cols; i++) {
       g.fillStyle = tones[Math.floor(r() * tones.length)]!;
-      const sk = (j % 2) * 4;
+      const sk = ((ROWS - 1 - j) % 2) * SKEW;
       g.fillRect((i * W) / cols - sk, (j * H) / rows, W / cols + 5, H / rows + 1);
     }
+  // Sewn shut up the back, by somebody in a hurry.
+  g.fillStyle = '#33220f';
+  g.fillRect(0, 0, W, 5);
+  g.fillRect(0, H - 5, W, 5);
+  g.strokeStyle = '#d9c693';
+  g.lineWidth = 6;
+  for (let x = 120; x < W - 120; x += 30) {
+    const lean = (r() - 0.5) * 12;
+    for (const y of [0, H]) {
+      g.beginPath();
+      g.moveTo(x - 9 + lean, y - 20);
+      g.lineTo(x + 9 + lean, y + 20);
+      g.stroke();
+    }
+  }
   // u runs along the body, v round it. The name sits at v = 0.5.
   const text = 'Haggis.';
   let cells = -1;
@@ -83,50 +104,82 @@ function skin(): CanvasTexture {
   return t;
 }
 
+/** His own shape: stuffed by hand, so not quite even, and gathered in where he is tied. */
 function bodyGeometry(): BufferGeometry {
   const { long, short } = HAGGIS,
-    rings = 14,
-    segs = 18,
+    rings = 30,
+    segs = 40,
     pos: number[] = [],
-    uv: number[] = [];
-  const p = (i: number, j: number): [Vector3, number, number] => {
-    const t = i / rings,
-      a = (j / segs) * Math.PI * 2,
-      x = -Math.cos(t * Math.PI) * long;
-    const w = Math.sin(t * Math.PI) ** 0.86 * short * (1 + 0.012 * Math.sin(i * 5 + j * 3));
-    // a = 0 faces +Z (outwards); it winds upwards.
-    return [
-      new Vector3(x, Math.sin(a) * w, Math.cos(a) * w),
-      0.5 + x / (long * 2),
-      0.5 + (a > Math.PI ? a - Math.PI * 2 : a) / (Math.PI * 2),
-    ];
+    nor: number[] = [],
+    uv: number[] = [],
+    ix: number[] = [];
+  // `t` goes from end to end and `a` winds upwards from the front, which is +Z.
+  const p = (t: number, a: number): Vector3 => {
+    const s = Math.sin(t * Math.PI),
+      end = (1 - s) ** 3;
+    const w =
+      s ** 0.86 *
+      short *
+      (1 +
+        0.014 * Math.sin(t * 9 + a * 2) * s +
+        0.01 * Math.sin(t * 17 - a * 3) +
+        0.075 * end * Math.sin(a * 9));
+    return new Vector3(-Math.cos(t * Math.PI) * long, Math.sin(a) * w, Math.cos(a) * w);
   };
-  for (let i = 0; i < rings; i++)
-    for (let k = 0; k < segs; k++) {
-      const j = k - segs / 2;
-      const A = p(i, j),
-        B = p(i + 1, j),
-        C = p(i + 1, j + 1),
-        D = p(i, j + 1);
-      const v0 = 0.5 + j / segs,
-        v1 = 0.5 + (j + 1) / segs;
-      for (const [q, v] of [
-        [A, v0],
-        [B, v0],
-        [C, v1],
-        [A, v0],
-        [C, v1],
-        [D, v1],
-      ] as const) {
-        pos.push(q[0].x, q[0].y, q[0].z);
-        uv.push(q[1], v);
+  for (let i = 0; i <= rings; i++)
+    for (let j = 0; j <= segs; j++) {
+      const t = clamp(i / rings, 0.004, 0.996),
+        a = (j / segs - 0.5) * Math.PI * 2,
+        e = 0.003;
+      const at = p(t, a),
+        along = p(t + e, a).sub(p(t - e, a)),
+        round = p(t, a + e).sub(p(t, a - e));
+      nor.push(...along.cross(round).normalize());
+      pos.push(...at);
+      uv.push(0.5 + at.x / (long * 2), j / segs);
+      if (i < rings && j < segs) {
+        const k = i * (segs + 1) + j,
+          up = k + segs + 1;
+        ix.push(k, up, up + 1, k, up + 1, k + 1);
       }
     }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
+  g.setIndex(ix);
   return g;
+}
+
+/** Patches of coarse cloth, each woven the other way from the ones beside it, with his name sewn on. */
+function cloth(map: CanvasTexture): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ map, roughness: 0.93 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.gHigh = { value: 1 };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform float gHigh;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        ${SEEN}
+        vec2 cell = vMapUv * vec2(${COLS}., ${ROWS}.);
+        cell.x += mod(floor(cell.y), 2.) * ${((SKEW * COLS) / SIZE).toFixed(3)};
+        vec2 in_ = fract(cell), way = mod(floor(cell.x) + floor(cell.y), 2.) < .5 ? in_ : in_.yx;
+        // Five threads to a patch, over the ones either side and under them at the ends.
+        float thread = mix(.6, abs(sin(way.y * 15.708)), seen(150.)), over = sin(way.x * 3.1416);
+        float weave = (.45 + .55 * thread) * (.5 + .5 * over);
+        // Whatever is pale is wool: his name, and the seam up his back.
+        float wool = smoothstep(.36, .62, diffuseColor.r);
+        float strand = mix(.6, abs(sin((vMapUv.x * 1.48 + vMapUv.y * 3.14) * 330.)), seen(105.));
+        float high = mix(weave * .0042, .006 + strand * .0025, wool);
+        diffuseColor.rgb *= mix(.76 + .56 * weave, .8 + .26 * strand, wool);`
+      )
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`);
+  };
+  return m;
 }
 
 function knots(): BufferGeometry {
@@ -227,7 +280,7 @@ export class Haggis {
 
   constructor() {
     const s = shared();
-    const body = new Mesh(s.body, new MeshStandardMaterial({ map: s.skin, roughness: 0.62 }));
+    const body = new Mesh(s.body, cloth(s.skin));
     const tied = new Mesh(
       s.knots,
       new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: DoubleSide })
@@ -236,7 +289,7 @@ export class Haggis {
       s.crown,
       new MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.55,
+        roughness: 1, // Any shine on paper this thin is a line of sparks along its edge.
         emissive: 0x0a2a80,
         emissiveIntensity: 0.12,
       })

@@ -69,6 +69,18 @@ test('left alone it comes to rest right way up, facing out', () => {
   }
 });
 
+test('left alone for long he fidgets, and does not wander off', () => {
+  const r = new Room();
+  go(r, 0, 0, 16);
+  const { x, z } = r;
+  assert.ok(r.speed < 0.02);
+  go(r, 0, 0, 1.3);
+  assert.ok(Math.abs(Math.sin(r.roll)) > 0.05, `rolled to ${r.roll}`);
+  go(r, 0, 0, 180);
+  assert.ok(Math.hypot(r.x - x, r.z - z) < 0.5, `ended at ${r.x}, ${r.z}`);
+  inside(r);
+});
+
 test('an open door lets you in once; a shut one gets chapped', () => {
   for (const d of DOORS)
     for (const shut of [false, true]) {

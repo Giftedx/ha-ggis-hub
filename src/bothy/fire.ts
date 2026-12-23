@@ -6,6 +6,7 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  Euler,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
@@ -17,7 +18,7 @@ import {
   Points,
   ShaderMaterial,
 } from 'three';
-import { NOISE, clamp, ease, grit, noise, rng } from './kit.ts';
+import { Mesher, NOISE, clamp, ease, grit, noise, rng } from './kit.ts';
 import { at } from './room.ts';
 import { time } from './outside.ts';
 
@@ -107,22 +108,51 @@ export class Fire {
         );
     };
     const r = rng(9);
-    for (let i = 0; i < 6; i++) {
-      const m = new Mesh(new CylinderGeometry(0.07, 0.085, 0.95 - i * 0.05, 7), ember);
-      m.position.set(((i % 3) - 1) * 0.14, 0.13 + Math.floor(i / 3) * 0.13, -3.62 + (i % 2) * 0.12);
-      m.rotation.set(
-        0.1 * (i % 2),
-        (i % 2 ? 0.5 : -0.45) + i * 0.13,
-        Math.PI / 2 + (i % 2 ? 0.12 : -0.12)
+    const pile = new Mesher(),
+      black = new Color(1, 1, 1);
+    for (let i = 0; i < 6; i++)
+      pile.add(
+        new CylinderGeometry(0.07, 0.085, 0.95 - i * 0.05, 9),
+        at(((i % 3) - 1) * 0.14, 0.13 + Math.floor(i / 3) * 0.13, -3.62 + (i % 2) * 0.12).multiply(
+          new Matrix4().makeRotationFromEuler(
+            new Euler(
+              0.1 * (i % 2),
+              (i % 2 ? 0.5 : -0.45) + i * 0.13,
+              Math.PI / 2 + (i % 2 ? 0.12 : -0.12)
+            )
+          )
+        ),
+        black
       );
-      this.group.add(m);
-    }
-    for (let i = 0; i < 26; i++) {
-      const m = new Mesh(new IcosahedronGeometry(0.04 + r() * 0.06, 0), ember);
-      m.position.set((r() - 0.5) * 1.15, 0.05, -3.62 + (r() - 0.5) * 0.55);
-      m.rotation.set(r() * 6, r() * 6, 0);
-      this.group.add(m);
-    }
+    for (let i = 0; i < 26; i++)
+      pile.add(
+        new IcosahedronGeometry(0.04 + r() * 0.06, 0),
+        at((r() - 0.5) * 1.15, 0.05, -3.62 + (r() - 0.5) * 0.55, r() * 6, r() * 6),
+        black,
+        { round: false }
+      );
+    this.group.add(new Mesh(pile.build([], false), ember));
+    // What comes off the kettle.
+    const steam = new Mesh(
+      new PlaneGeometry(0.34, 0.5).translate(0.05, 0.25, 0),
+      new ShaderMaterial({
+        uniforms,
+        transparent: true,
+        depthWrite: false,
+        vertexShader:
+          'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: /* glsl */ `uniform float t; varying vec2 u; ${NOISE}
+          void main() {
+            float n = fbm(vec3(u.x * 4., u.y * 3. - t * .8, t * .3));
+            float x = u.x - .3 - u.y * .16 + (n - .5) * u.y * .8;
+            float a = smoothstep(.05 + u.y * .26, 0., abs(x)) * smoothstep(0., .08, u.y) * smoothstep(1., .25, u.y) * smoothstep(.25, .7, n);
+            gl_FragColor = vec4(1., .74, .52, a * .5);
+          }`,
+      })
+    );
+    steam.position.set(-0.23, 0.74, -3.27);
+    steam.renderOrder = 3;
+    this.group.add(steam);
     this.sparks = new InstancedMesh(
       new IcosahedronGeometry(0.013, 0),
       new ShaderMaterial({

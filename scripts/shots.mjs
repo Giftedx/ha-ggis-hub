@@ -1,6 +1,6 @@
 // Pictures of the bothy, for people to look at.
 //
-//   node scripts/shots.mjs docs              the ones in docs/images/, and the share card public/og.jpg
+//   node scripts/shots.mjs docs [name]       the ones in docs/images/, and the two in public/
 //   node scripts/shots.mjs <folder> [name]   working stills, all of them or by name
 import { mkdirSync } from 'node:fs';
 import sharp from 'sharp';
@@ -36,6 +36,8 @@ const SHOTS = DOCS
         ])
       ),
       card: { view: [1200, 630], css: CARD, to: 'public/og.jpg' },
+      // Shown to anyone whose machine cannot draw the room.
+      bare: { view: [1280, 800], css: BARE, to: 'public/bothy.jpg' },
     }
   : {
       wide: { view: D },

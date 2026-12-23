@@ -40,6 +40,10 @@ if (errors.length === 0) {
     'dist/favicon.png missing — tab icon broken in production'
   );
   must(existsSync(join(dist, 'og.jpg')), 'dist/og.jpg missing — social share card broken');
+  must(
+    existsSync(join(dist, 'bothy.jpg')),
+    'dist/bothy.jpg missing — nothing behind the words where the room cannot be drawn'
+  );
   must(existsSync(join(dist, 'manifest.webmanifest')), 'dist/manifest.webmanifest missing');
   must(existsSync(join(dist, 'assets')), 'dist/assets/ missing');
 

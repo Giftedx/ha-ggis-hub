@@ -50,6 +50,52 @@ await report('browser', set, {
     const p = await at(page);
     assert.ok(p.x > 0.8 && p.x < 3 && p.z > 2, JSON.stringify(p));
   },
+  async 'a finger kept still keeps him going, as the picture follows him'() {
+    const page = await open();
+    await run(page, 0.1);
+    await page.mouse.move(385, 420);
+    const once = await at(page);
+    await page.mouse.down();
+    await page.waitForTimeout(200);
+    await run(page, 1.2);
+    const near = await at(page);
+    assert.ok(near.x > once.x + 1.5, `got to ${near.x}`);
+    await run(page, 2.5);
+    const far = await at(page);
+    assert.ok(far.x > near.x + 1.2, `from ${near.x} only to ${far.x}`);
+    await page.mouse.up();
+  },
+  async 'a button lets go of the space bar once it is clicked, but not once it is pressed'() {
+    const page = await open(WIDE);
+    const sound = page.locator('#sound');
+    await run(page, 0.5);
+    await sound.click();
+    assert.equal(await sound.getAttribute('aria-pressed'), 'false');
+    await page.keyboard.press('Space');
+    await run(page, 0.15);
+    assert.ok((await at(page)).y > 0.3, 'it hops');
+    assert.equal(await sound.getAttribute('aria-pressed'), 'false', 'and leaves the sound alone');
+    await sound.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await sound.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'sound');
+  },
+  async 'words go up out of the way when he is standing where they would be'() {
+    const page = await open(WIDE);
+    const say = page.locator('#say');
+    const chap = async (x, z) => {
+      await page.evaluate(
+        ([x, z]) => Object.assign(window.bothy.room, { x, z, vx: 0, vz: 0 }),
+        [x, z]
+      );
+      await run(page, 1);
+      await page.evaluate(() => window.bothy.room.happenings.push({ kind: 'house', ring: 0 }));
+      await run(page, 0.1);
+      return say.evaluate((p) => p.classList.contains('up'));
+    };
+    assert.equal(await chap(0, 3.3), true);
+    assert.equal(await chap(0, -1), false);
+  },
   ...Object.fromEntries(
     DOORS.map((d) => [`the ${d[0]} door opens on ${d[2]}`, () => goesTo(...d)])
   ),
@@ -78,6 +124,7 @@ await report('browser', set, {
     const p = await at(page);
     assert.ok(Math.abs(p.y) < 0.01 && p.z > -3.4, JSON.stringify(p));
     assert.equal(await page.locator('#arrive').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'view');
   },
   async 'shown on another site, it links home, and not to a game that is not there yet'() {
     const page = await open({ at: 'https://elsewhere.example/' });
@@ -193,8 +240,9 @@ await report('browser', set, {
         let still = true;
         Object.defineProperty(HTMLMediaElement.prototype, 'paused', { get: () => still });
         for (const what of ['play', 'pause'])
-          HTMLMediaElement.prototype[what] = async () => {
+          HTMLMediaElement.prototype[what] = async function () {
             still = what === 'pause';
+            window.tune = this;
             window.heard.push(what);
           };
       },
@@ -216,6 +264,9 @@ await report('browser', set, {
       'pause',
       'play',
     ]);
+    // Stopped from somewhere else: headphones, or a lock screen.
+    await page.evaluate(() => window.tune.dispatchEvent(new Event('pause')));
+    await page.waitForSelector('#music[aria-pressed=false]');
   },
   async 'the picture comes back if the card is taken away'() {
     const page = await open();

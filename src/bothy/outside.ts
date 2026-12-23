@@ -2,9 +2,11 @@
 // because the colours matter more than the physics out there.
 import {
   AdditiveBlending,
+  BufferGeometry,
   Color,
   ConeGeometry,
   DoubleSide,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -231,7 +233,52 @@ export function buildOutside(): Group {
     mist.position.set(0, y, z);
     g.add(mist);
   }
+  g.add(geese());
   return g;
+}
+
+/** A skein of geese, going over about once a minute. */
+function geese(): Mesh {
+  const pos: number[] = [],
+    beat: number[] = [];
+  const bird = (x: number, y: number, phase: number): void => {
+    // Each corner: along, across, and how far out on the wing it is. The last does the flapping.
+    const tri = (...c: [number, number, number][]): void => {
+      for (const [a, b, wing] of c) {
+        pos.push(x + a, y + b, 0);
+        beat.push(wing, phase);
+      }
+    };
+    tri([-1.15, 0.05, 0], [0.5, 0.13, 0], [0.5, -0.13, 0]);
+    tri([-0.15, 0, 0], [0.35, 0, 0], [0.35, 0.1, 1]);
+    tri([-0.15, 0, 0], [0.35, 0, 0], [0.5, 0, -0.75]);
+  };
+  for (let i = 0; i < 9; i++) {
+    const row = Math.ceil(i / 2),
+      side = i % 2 ? 1 : -0.62;
+    bird(row * 2.1 + noise(i, 3) * 0.7, row * side * 0.95 + noise(i, 8) * 0.4, i * 1.9);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('beat', new Float32BufferAttribute(beat, 2));
+  const m = new Mesh(
+    g,
+    new ShaderMaterial({
+      side: DoubleSide,
+      uniforms: { t: time },
+      vertexShader: /* glsl */ `attribute vec2 beat; uniform float t;
+        void main() {
+          vec3 p = position; float on = mod(t, 64.) - 9.;
+          p.y += beat.x * (.35 + .75 * sin(t * 15. + beat.y)) + sin(t * .8 + beat.y) * .16;
+          p.x += 34. - on * 3.6; p.y += on * .22;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+        }`,
+      fragmentShader: 'void main() { gl_FragColor = vec4(.13, .045, .10, 1.); }',
+    })
+  );
+  m.position.set(0, 14, -120);
+  m.frustumCulled = false;
+  return m;
 }
 
 export function grid(

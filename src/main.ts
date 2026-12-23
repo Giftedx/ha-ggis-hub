@@ -34,6 +34,7 @@ import { at, buildRoom } from './bothy/room.ts';
 import { HAGGIS, Room, type Wish } from './bothy/sim.ts';
 import { Sound } from './bothy/audio.ts';
 import { Stir } from './bothy/stir.ts';
+import { viewOf } from './bothy/view.ts';
 import { Footprint, neep, settle, stone } from './bothy/props.ts';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
@@ -71,11 +72,14 @@ const hrefOf = (d: DoorPlan): string => `${onHub ? '' : 'https://ha.ggis.xyz'}${
 /** A copy of the bothy shown somewhere else can link home, but not to a game that is not there yet. */
 const NOT_LIVE_YET: readonly string[] = onHub ? [] : ['roll-n-haggis'];
 
+/** He is standing where words are put, so they have to go somewhere else. */
+let inTheWay = false;
 const say = ((): ((text: string, secs?: number) => void) => {
   const p = $('say');
   let off = 0;
   return (text, secs = 2.2 + text.length * 0.045) => {
     p.textContent = text;
+    p.classList.toggle('up', inTheWay);
     p.classList.add('on');
     clearTimeout(off);
     off = window.setTimeout(() => {
@@ -183,7 +187,7 @@ async function start(): Promise<void> {
     hang.add(l);
     return { l, c, i };
   });
-  const stir = new Stir(built.lanterns, built.plates);
+  const stir = new Stir(built.lanterns, built.plates, built.kettle);
   scene.add(stir.dust, stir.spot);
   /** The clock on the mantel is right, wherever you are. */
   const [hours, minutes] = built.hands;
@@ -234,12 +238,18 @@ async function start(): Promise<void> {
   const tune = new Audio();
   tune.preload = 'none';
   tune.volume = 0.38;
-  const TUNES = ['scotland-the-brave', 'flower-of-scotland'];
+  const TUNES = [
+    ['scotland-the-brave', 'Scotland the Brave'],
+    ['flower-of-scotland', 'Flower of Scotland'],
+  ] as const;
   /** The page was put away in the middle of a tune. */
   let cutShort = false;
   let playing = settings.load().music.trackIndex % TUNES.length;
   const load = (): void => {
-    tune.src = `${import.meta.env.BASE_URL}music/${TUNES[playing]!}.mp3`;
+    const [file, title] = TUNES[playing]!;
+    tune.src = `${import.meta.env.BASE_URL}music/${file}.mp3`;
+    if ('mediaSession' in navigator)
+      navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'ha.ggis' });
   };
   // One after the other, round and round.
   tune.onended = () => {
@@ -249,6 +259,11 @@ async function start(): Promise<void> {
   };
   const soundBtn = $('sound') as HTMLButtonElement,
     musicBtn = $('music') as HTMLButtonElement;
+  // It can be stopped from outside the page as well: headphones, a keyboard, a lock screen.
+  for (const what of ['play', 'pause'] as const)
+    tune.addEventListener(what, () => {
+      musicBtn.setAttribute('aria-pressed', String(what === 'play'));
+    });
   sound.on = settings.load().sfx.enabled;
   soundBtn.setAttribute('aria-pressed', String(sound.on));
   soundBtn.onclick = () => {
@@ -290,7 +305,9 @@ async function start(): Promise<void> {
     spot = new Vector3();
   let downAt = 0,
     downX = 0,
-    downY = 0;
+    downY = 0,
+    heldX = 0,
+    heldY = 0;
   const DIR: Record<string, [number, number]> = {
     ArrowUp: [0, -1],
     KeyW: [0, -1],
@@ -330,15 +347,17 @@ async function start(): Promise<void> {
       tune.pause();
     } else {
       sound.wake(false);
-      if (cutShort)
-        void tune.play().catch(() => {
-          musicBtn.setAttribute('aria-pressed', 'false');
-        });
+      if (cutShort) void tune.play().catch(() => undefined);
       cutShort = false;
     }
   });
   const aim = (e: PointerEvent): void => {
-    pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    heldX = e.clientX;
+    heldY = e.clientY;
+    point();
+  };
+  const point = (): void => {
+    pointer.set((heldX / innerWidth) * 2 - 1, 1 - (heldY / innerHeight) * 2);
     ray.setFromCamera(pointer, camera);
   };
   /** Where on the floor a finger means, even if it is pointing at a wall. */
@@ -436,6 +455,11 @@ async function start(): Promise<void> {
     const p = wayOut(d, 1.9);
     goal = { x: p.x, z: p.z, then: d, stage: 0, t: 0 };
   };
+  // Once clicked, a button would keep hold of the space bar, and that is for hopping.
+  $('stage').addEventListener('click', (e) => {
+    if (e.detail > 0 && e.target instanceof Element)
+      e.target.closest<HTMLElement>('header button, nav a, nav button')?.blur();
+  });
   for (const [id, chip] of chips) {
     for (const k of ['pointerenter', 'focus'] as const)
       chip.addEventListener(k, () => (doors.pointed = id));
@@ -481,6 +505,9 @@ async function start(): Promise<void> {
       w.z /= len;
     }
     if (held && performance.now() - downAt > 110) {
+      // The picture follows him, so a finger kept still means somewhere new all the time.
+      point();
+      onFloor();
       const dx = spot.x - room.x,
         dz = spot.z - room.z,
         d = Math.hypot(dx, dz);
@@ -567,6 +594,7 @@ async function start(): Promise<void> {
     eye.set(room.x * 0.3, 3.1, 12.4);
     gaze.set(room.x * 0.2, 1.8, -2);
     veil = 1;
+    doors.pointed = null;
     canvas.focus({ preventScroll: true });
   };
   $('back').onclick = () => {
@@ -613,7 +641,10 @@ async function start(): Promise<void> {
         case 'bump':
           sound.bump(h.force);
           stir.jolt(room.x, room.z, h.force, false);
-          if (h.what === 'dresser') {
+          if (h.what === 'hearth') {
+            stir.swing(h.force);
+            sound.kettle(h.force);
+          } else if (h.what === 'dresser') {
             stir.clatter(h.force);
             sound.plates(h.force);
           } else if (h.what === 'barrel') sound.barrel(h.force);
@@ -669,25 +700,11 @@ async function start(): Promise<void> {
     tmp = new Vector3(),
     face = new Quaternion();
   const frameRoom = (dt: number, snap: boolean): void => {
-    const aspect = W / H;
-    const tall = smooth(1.25, 0.6, aspect);
-    camera.fov = lerp(39, 47, tall);
+    const v = viewOf(room.x, room.y, room.z, W / H);
+    camera.fov = v.fov;
     camera.updateProjectionMatrix();
-    const dist = lerp(12.6, 11.4, tall),
-      half = Math.tan((camera.fov * Math.PI) / 360) * (dist + 1.2) * aspect;
-    const span = Math.max(0, 7.9 - half);
-    // Wide screens see the whole room and only lean; narrow ones follow him about.
-    const follow = clamp(room.x, -span, span);
-    aimAt.set(
-      follow * 0.98 + room.x * 0.05,
-      lerp(1.95, 1.8, tall) + room.y * 0.08,
-      -2 + room.z * 0.06
-    );
-    shot.set(
-      follow * 0.86 + room.x * 0.09,
-      lerp(3.15, 3.35, tall) + room.y * 0.05,
-      dist + room.z * 0.1
-    );
+    shot.fromArray(v.eye);
+    aimAt.fromArray(v.gaze);
     if (!calm) {
       shot.x += Math.sin(time.value * 0.23) * 0.07;
       shot.y += Math.sin(time.value * 0.31) * 0.035;
@@ -883,6 +900,8 @@ async function start(): Promise<void> {
 
     doors.update(dt, haggis.root.position, going?.d.id ?? null);
     camera.updateMatrixWorld();
+    tmp.set(room.x, 0, room.z + 0.5).project(camera);
+    inTheWay = (tmp.y + 1) * H < Math.max(320, H * 0.37) && Math.abs(tmp.x) * W < 760;
     veil = Math.max(0, veil - dt * 1.1);
     if (!(calm && going)) lens.veil = veil * veil;
     doors.through(way, camera, farCam);
@@ -920,6 +939,7 @@ async function start(): Promise<void> {
         : b
     );
   frameRoom(0, true);
+  document.body.classList.add('lit');
   const compiled = doors.ready(gl, camera);
   gl.setRenderTarget(lens.target);
   const roomReady = gl.compileAsync(scene, camera);

@@ -18,6 +18,8 @@ import {
 export const HAGGIS = { long: 0.74, short: 0.5, hit: 0.56 };
 const GRAVITY = 17;
 const TAU = Math.PI * 2;
+/** Seconds alone before he gets restless. */
+const FIDGET = 17;
 
 export interface Wish {
   x: number;
@@ -135,7 +137,15 @@ export class Room {
   private tick(dt: number, wish: Wish, hop: boolean): void {
     this.quiet = Math.max(0, this.quiet - dt);
     const want = Math.min(1, Math.hypot(wish.x, wish.z));
+    const before = this.idle;
     this.idle = want > 0.05 || !this.grounded ? 0 : this.idle + dt;
+    // Left to himself he fidgets now and then: a nudge one way, and next time the other.
+    const turn = Math.floor(this.idle / FIDGET);
+    if (turn > Math.floor(before / FIDGET)) {
+      const nudge = turn % 2 ? 1.25 : -1.25;
+      this.vx += Math.sin(this.yaw) * nudge;
+      this.vz += Math.cos(this.yaw) * nudge;
+    }
 
     // Which way is forwards for a body that lies along `yaw`.
     const fx = Math.sin(this.yaw),
