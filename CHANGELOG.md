@@ -2,6 +2,14 @@
 
 All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **A playable 3D bothy in `bothy/`, not deployed.** One room, a haggis that rolls, and one
+  open door with the moor really there behind it. Separate package and build; the live hub is
+  unchanged. See [ADR-0010](docs/decisions/0010-3d-bothy-first-slice.md).
+
 ## [0.3.0] — 2026-07-10 · The bothy remembers ye + audible chaps + CI restored to green
 
 ### Changed

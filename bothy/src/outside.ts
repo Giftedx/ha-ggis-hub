@@ -1,0 +1,171 @@
+// What you see through the big opening: a glen at first light. Painted rather than lit,
+// because the colours matter more than the physics out there.
+import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { Mesher, NOISE, clamp, fbm, lerp, noise, paint, rng, smooth, vary } from './kit.ts';
+import { at } from './room.ts';
+
+const SUN = new Vector3(-7, 13, -185);
+const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+export const time = { value: 0 };
+
+export function buildOutside(): Group {
+  const g = new Group();
+  const sky = new Mesh(new PlaneGeometry(620, 260), new ShaderMaterial({
+    uniforms: { t: time, sun: { value: SUN } }, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 p; void main() { p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
+    fragmentShader: /* glsl */ `
+      uniform float t; uniform vec3 sun; varying vec3 p; ${NOISE}
+      void main() {
+        float h = (p.y - 2.) / 72.;
+        vec2 d = (p.xy - sun.xy) / vec2(1.25, 1.);
+        float near = exp(-length(d) / 42.);
+        vec3 c = mix(vec3(.88, .25, .08), vec3(.66, .16, .19), smoothstep(.0, .20, h));
+        c = mix(c, vec3(.29, .11, .30), smoothstep(.12, .42, h));
+        c = mix(c, vec3(.08, .06, .23), smoothstep(.34, .85, h));
+        c += vec3(.75, .24, .04) * near * .5;
+        // Two decks of cloud, each lit from underneath by the sun.
+        for (int i = 0; i < 2; i++) {
+          float k = float(i), s = mix(.020, .034, k);
+          vec3 q = vec3(p.x * s + t * mix(.010, .018, k), p.y * s * mix(3.1, 4.2, k) - k * 9., 3. + k * 7. + t * .006);
+          float n = fbm(q), under = fbm(q - vec3(0., .34, 0.));
+          float cover = smoothstep(.50, .66, n + .07 * sin(p.y * .09 + k * 2.)) * smoothstep(.03, .16, h);
+          float lit = clamp((n - under) * 3.4 + .42, 0., 1.);
+          vec3 shade = mix(vec3(.20, .09, .25), vec3(.36, .12, .20), near);
+          vec3 glow = mix(vec3(.95, .26, .24), vec3(1.35, .38, .12), clamp(near * 1.6, 0., 1.));
+          c = mix(c, mix(shade, glow, lit), cover * .88);
+        }
+        float r = length(p.xy - sun.xy);
+        c += vec3(5., 2.7, 1.0) * smoothstep(4.6, 3.8, r) + vec3(1.0, .4, .08) * exp(-r / 8.);
+        gl_FragColor = vec4(c, 1.);
+      }`,
+  }));
+  sky.position.set(0, 90, -190);
+  sky.renderOrder = -10;
+  g.add(sky);
+
+  /* ---------- hills ---------- */
+  const land = new Mesher();
+  const haze = (p: Vector3): Color => {
+    const toSun = Math.exp(-Math.hypot(p.x - SUN.x, (p.y - 8) * 1.4) / 46);
+    return new Color(0.2, 0.095, 0.25).lerp(new Color(0.95, 0.34, 0.11), clamp(toSun * 0.85));
+  };
+  const ridge = (x: number, z: number): number => 1 - Math.abs(fbm(x, z, 0, 5) * 2 - 1);
+  const peak = (x: number, z: number, px: number, pz: number, w: number, tall: number): number => {
+    const d = Math.hypot((x - px) / w, (z - pz) / (w * 0.85));
+    return Math.max(0, 1 - d) ** 1.18 * tall * (0.72 + 0.42 * ridge(x * 0.045 + 3, z * 0.045));
+  };
+  const far = (x: number, z: number): number => Math.max(
+    peak(x, z, -33, -104, 31, 25), peak(x, z, 26, -98, 29, 27), peak(x, z, -66, -96, 40, 30), peak(x, z, 66, -108, 44, 33),
+    peak(x, z, -25, -150, 24, 17), peak(x, z, 12, -156, 25, 16), peak(x, z, 1, -174, 20, 9),
+  ) - 3.4 + 1.6 * fbm(x * 0.05, z * 0.05);
+  grid(land, -150, 150, -178, -46, 96, 44, far, (p, n) => {
+    const L = SUN.clone().sub(p).normalize();
+    const lit = clamp(n.dot(L) * 1.35 + 0.1), up = clamp(n.y);
+    const scree = noise(p.x * 0.3, p.y * 0.5, p.z * 0.3);
+    const rock = paint(0x4b3560).lerp(paint(0x6c4b63), scree).lerp(paint(0x67603c), smooth(0.55, 0.9, up) * smooth(16, 3, p.y));
+    rock.multiplyScalar(0.5).add(new Color(0.95, 0.3, 0.2).multiplyScalar(lit * (0.45 + 0.4 * scree)));
+    return rock.lerp(haze(p), clamp(smooth(50, 200, -p.z) * 0.66 + smooth(5, -3, p.y) * 0.22));
+  });
+  /* ---------- the near braes ---------- */
+  const near = (x: number, z: number): number => {
+    const d = -z - 4;
+    const bank = x > 0 ? smooth(0.2, 7.5, x) * 3.7 + smooth(6, 20, x) * 3 : smooth(0.9, 7.5, -x) * 2.7 + smooth(6, 20, -x) * 2;
+    const drop = -smooth(2, 44, d) * 3.6;
+    return 0.5 + bank * smooth(-3, 20, d) + drop * (1 - 0.35 * smooth(2, 22, Math.abs(x))) + (fbm(x * 0.24, z * 0.24, 1) - 0.5) * 2.1 * smooth(1, 9, d);
+  };
+  const braeColour = (p: Vector3, n: Vector3): Color => {
+    const L = SUN.clone().sub(p).normalize(), lit = clamp(n.dot(L) * 1.1 + 0.16);
+    const k = fbm(p.x * 0.35, p.z * 0.35, 2);
+    const c = paint(0x50552a).lerp(paint(0x7a6a30), smooth(0.4, 0.6, k)).lerp(paint(0x7a4b6e), smooth(0.55, 0.68, k));
+    if (n.y < 0.72) c.lerp(paint(0x6a5a60), 0.7);
+    return c.multiplyScalar(0.55).add(new Color(1.0, 0.52, 0.24).multiplyScalar(lit * 0.42)).lerp(haze(p), smooth(10, 62, -p.z) * 0.5);
+  };
+  grid(land, -34, 34, -52, -4.6, 70, 46, near, braeColour);
+
+  const r = rng(77), tufts = new Mesher();
+  for (let i = 0; i < 2600; i++) {
+    const z = -5.2 - (r() ** 1.7) * 30, x = (r() - 0.5) * lerp(13, 52, (-z - 5) / 30), y = near(x, z);
+    const clump = fbm(x * 0.35, z * 0.35, 2), purple = clump > 0.5 ? r() < 0.86 : r() < 0.12;
+    const s = lerp(0.16, 0.42, r()) * (purple ? 1 : 0.85);
+    const base = purple ? vary(paint(r() < 0.7 ? 0x9b4a97 : 0xc879ae), r, 0.3) : vary(paint(0x77763a), r, 0.3);
+    const back = new Color(1.3, 0.62, 0.32), hz = haze(V(x, y, z)), hk = smooth(10, 62, -z) * 0.5;
+    const dark = base.clone().multiplyScalar(0.32).lerp(hz, hk), tip = base.clone().multiplyScalar(0.85).lerp(back, 0.28).lerp(hz, hk);
+    for (let k = 0; k < 7; k++) {
+      const a = r() * 6.28, l = r() * 0.55, w = s * 0.16;
+      const top = V(x + Math.cos(a) * s * l, y + s * (1.05 - l * 0.5), z + Math.sin(a) * s * l), mid = y - 0.04;
+      tufts.tri(V(x + Math.cos(a) * s * 0.2 - w, mid, z), V(x + Math.cos(a) * s * 0.2 + w, mid, z), top, (p) => (p.y > y + s * 0.3 ? tip : dark));
+    }
+  }
+  for (const [x, z, s] of [[4.9, -17, 3.5], [5.9, -19, 4.3], [4.2, -22, 2.7], [6.6, -16, 3.6], [3.4, -27, 2.0], [5.4, -28, 2.6], [-6.4, -20, 3.0], [-7.4, -18, 3.7], [-5.3, -26, 2.1]] as const) {
+    pine(tufts, x, near(x, z) - 0.2, z, s, r, haze(V(x, 3, z)));
+  }
+  for (let i = 0; i < 46; i++) { // boulders
+    const z = -7 - r() * 24, x = (r() - 0.5) * 34, s = lerp(0.2, 0.9, r() ** 2);
+    tufts.add(new ConeGeometry(s, s * 1.1, 6, 2), at(x, near(x, z) + s * 0.15, z, r() * 6, r() * 0.4, r() * 0.4), braeColour);
+  }
+
+  const flat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
+  g.add(new Mesh(land.build([], false), flat), new Mesh(tufts.build([], false), flat));
+
+  /* ---------- the loch, and the mist on it ---------- */
+  const loch = new Mesh(new PlaneGeometry(240, 150), new ShaderMaterial({
+    uniforms: { t: time, sun: { value: SUN } },
+    vertexShader: 'varying vec3 p; void main() { p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
+    fragmentShader: /* glsl */ `
+      uniform float t; uniform vec3 sun; varying vec3 p; ${NOISE}
+      void main() {
+        float away = clamp((-p.z - 30.) / 120., 0., 1.);
+        float line = p.x - mix(-1.6, sun.x, away), wide = mix(1.6, 6., away);
+        vec3 c = mix(vec3(.17, .09, .23), vec3(.75, .28, .13), away);
+        c = mix(c, vec3(1.05, .46, .15), exp(-abs(line) / (wide * 2.6)) * .8);
+        float rip = vnoise(vec3(p.x * .5, p.z * 1.7 + t * .35, t * .2)) * vnoise(vec3(p.x * 1.4 - t * .2, p.z * 3.1, t * .3));
+        c *= .82 + rip * .5;
+        c += vec3(5.5, 3., 1.2) * smoothstep(.34, .62, rip) * exp(-abs(line) / wide);
+        gl_FragColor = vec4(c, 1.);
+      }`,
+  }));
+  loch.rotation.x = -Math.PI / 2;
+  loch.position.set(0, -2.35, -105);
+  g.add(loch);
+  for (const [z, y, k] of [[-38, -0.9, 0.5], [-62, 0.2, 0.6], [-88, 1.6, 0.7]] as const) {
+    const mist = new Mesh(new PlaneGeometry(130, 7), new ShaderMaterial({
+      uniforms: { t: time, k: { value: k } }, transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float t, k; varying vec2 u; ${NOISE}
+        void main() { float n = fbm(vec3(u.x * 11. + t * .03, u.y * 2.2, k * 9. + t * .02)); float a = smoothstep(.36, .8, n) * sin(u.y * 3.14) * k * .42;
+          gl_FragColor = vec4(mix(vec3(.34, .15, .27), vec3(.85, .34, .14), exp(-abs(u.x - .47) * 7.)) * a, a); }`,
+    }));
+    mist.position.set(0, y, z);
+    g.add(mist);
+  }
+  return g;
+}
+
+export function grid(out: Mesher, x0: number, x1: number, z0: number, z1: number, nx: number, nz: number, h: (x: number, z: number) => number, colour: (p: Vector3, n: Vector3) => Color): void {
+  const pts: Vector3[][] = [];
+  for (let j = 0; j <= nz; j++) {
+    const row: Vector3[] = [];
+    for (let i = 0; i <= nx; i++) {
+      const jx = (noise(i * 3.1, j * 2.7) - 0.5) * 0.7, jz = (noise(i * 1.9, j * 4.3, 5) - 0.5) * 0.7;
+      const x = lerp(x0, x1, (i + (i && i < nx ? jx : 0)) / nx), z = lerp(z0, z1, (j + (j && j < nz ? jz : 0)) / nz);
+      row.push(V(x, h(x, z), z));
+    }
+    pts.push(row);
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const a = pts[j]![i]!, b = pts[j]![i + 1]!, c = pts[j + 1]![i + 1]!, d = pts[j + 1]![i]!;
+    if ((i + j) & 1) { out.tri(a, d, b, colour); out.tri(b, d, c, colour); } else { out.tri(a, d, c, colour); out.tri(a, c, b, colour); }
+  }
+}
+
+function pine(out: Mesher, x: number, y: number, z: number, s: number, r: () => number, hz: Color): void {
+  const n = 8;
+  const dark = paint(0x20302a).lerp(hz, 0.16), rim = paint(0x8a6a3a).lerp(hz, 0.25);
+  out.add(new ConeGeometry(s * 0.03, s * 0.4, 5), at(x, y + s * 0.15, z), paint(0x3a2620));
+  for (let i = 0; i < n; i++) {
+    const t = i / n, w = s * 0.24 * (1 - t) ** 0.85 + s * 0.02, c = new ConeGeometry(w, s * 0.21, 9, 1, true);
+    const p = c.attributes.position!;
+    for (let k = 0; k < p.count; k++) if (p.getY(k) < 0) { const j = 0.68 + r() * 0.6; p.setXYZ(k, p.getX(k) * j, p.getY(k) - r() * s * 0.03, p.getZ(k) * j); }
+    out.add(c, at(x, y + s * (0.18 + t * 0.8), z, r() * 6), (_, nn) => dark.clone().lerp(rim, clamp((x > 0 ? -nn.x : nn.x) * 0.9 + 0.05) * 0.8));
+  }
+}

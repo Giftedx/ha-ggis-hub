@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { BOUNDS, DOORS, SOLIDS } from '../src/plan.ts';
+import { HAGGIS, Room, push } from '../src/sim.ts';
+
+const still = { x: 0, z: 0, hop: false };
+const go = (r: Room, x: number, z: number, secs: number): void => {
+  for (let t = 0; t < secs; t += 1 / 60) r.step(1 / 60, { x, z, hop: false });
+};
+const inside = (r: Room): void => {
+  for (const w of BOUNDS) {
+    const out = (r.x - w.ax) * w.nx + (r.z - w.az) * w.nz;
+    assert.ok(out > HAGGIS.hit - 0.02, `outside a wall by ${out}`);
+  }
+  for (const s of SOLIDS) {
+    const hit = push(s, r.x, r.z, HAGGIS.hit - 0.03);
+    assert.equal(hit, null, `inside something solid at ${r.x}, ${r.z}`);
+  }
+};
+
+test('every wall faces the middle of the room', () => {
+  for (const w of BOUNDS) assert.ok((0 - w.ax) * w.nx + (1 - w.az) * w.nz > 2);
+});
+
+test('the haggis cannot leave the room, whichever way it is pushed', () => {
+  for (let i = 0; i < 48; i++) {
+    const r = new Room();
+    r.open.clear();
+    const a = (i / 48) * Math.PI * 2;
+    for (let t = 0; t < 4; t += 1 / 60) { r.step(1 / 60, { x: Math.sin(a), z: Math.cos(a), hop: i % 3 === 0 }); }
+    go(r, 0, 0, 0.5);
+    inside(r);
+  }
+});
+
+test('a very slow frame does not tunnel through a wall', () => {
+  const r = new Room();
+  r.open.clear();
+  r.vx = 30;
+  r.step(0.5, still);
+  inside(r);
+});
+
+test('it rolls without slipping', () => {
+  const r = new Room();
+  go(r, 0, -1, 0.3);
+  const z = r.z, roll = r.roll;
+  go(r, 0, -1, 0.25);
+  assert.ok(Math.abs((r.z - z) - (r.roll - roll) * HAGGIS.short) < 0.02);
+});
+
+test('left alone it comes to rest right way up, facing out', () => {
+  for (const [x, z] of [[1, 0], [-1, 0.4], [0.3, 1], [-0.7, -0.7]] as const) {
+    const r = new Room();
+    r.open.clear();
+    go(r, x, z, 0.7);
+    go(r, 0, 0, 14);
+    assert.ok(r.speed < 0.05, `still moving at ${r.speed}`);
+    assert.ok(Math.cos(r.roll) > 0.98, `rolled to ${r.roll}`);
+    assert.ok(Math.cos(r.yaw) > 0.98, `turned to ${r.yaw}`);
+  }
+});
+
+test('an open door lets you in once; a shut one gets chapped', () => {
+  for (const d of DOORS) {
+    const r = new Room();
+    r.loose = [];
+    r.x = d.x + d.wall.nx * 2; r.z = d.z + d.wall.nz * 2;
+    go(r, -d.wall.nx, -d.wall.nz, 2);
+    const kinds = r.happenings.map((h) => h.kind);
+    if (d.route === null) assert.ok(kinds.includes('chap') && !kinds.includes('enter'), d.id);
+    else assert.equal(kinds.filter((k) => k === 'enter').length, 1, d.id);
+  }
+});
+
+test('the fire turns haggis away and eats neeps', () => {
+  const r = new Room();
+  r.x = 0; r.z = -1;
+  go(r, 0, -1, 1);
+  assert.ok(r.happenings.some((h) => h.kind === 'hot'));
+  inside(r);
+
+  const s = new Room();
+  s.x = 5; s.z = 2;
+  const neep = s.loose[0]!;
+  Object.assign(neep, { x: 0, z: -1.5, vz: -5 });
+  go(s, 0, 0, 2);
+  assert.ok(s.happenings.some((h) => h.kind === 'burn'));
+  go(s, 0, 0, 6);
+  assert.ok(neep.away === 0 && Math.abs(neep.x - neep.homeX) < 0.5, 'a fresh neep turns up');
+});
+
+test('loose things stay in the room', () => {
+  const r = new Room();
+  r.open.clear();
+  for (let i = 0; i < 60 * 40; i++) {
+    const a = Math.floor(i / 45) * 2.4;
+    r.step(1 / 60, { x: Math.sin(a), z: Math.cos(a), hop: i % 200 === 0 });
+    for (const t of r.loose) {
+      if (t.away > 0) continue;
+      for (const w of BOUNDS) assert.ok((t.x - w.ax) * w.nx + (t.z - w.az) * w.nz > -0.9, `${t.kind} at ${t.x}, ${t.z}`);
+    }
+  }
+});

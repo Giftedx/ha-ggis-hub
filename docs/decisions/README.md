@@ -23,6 +23,7 @@ When an ADR is required is defined in [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
 | [0007](0007-hub-settings-persistence.md) | Hub settings persistence | accepted | 2026-06-27 | Makes `ggis_hub_settings` real for versioned, FNV-digested music preferences while leaving gameplay saves deferred. |
 | [0008](0008-hub-progress-save.md) | Hub progress save | accepted | 2026-07-10 | Ships `ggis_hub_save` (visits, chap count, door entries) on the shared versioned-record codec extracted from settings; host-side only, sim untouched. |
 | [0009](0009-chap-knock-sfx.md) | Chap knock SFX and the sound-policy split | accepted | 2026-07-10 | Hand-rolled WebAudio door knock, gesture-bound and default-on with a persisted opt-out; settings envelope bumped to schema 2 — the first real migration through the shared codec. |
+| [0010](0010-3d-bothy-first-slice.md) | A 3D bothy, tried as a separate slice first | proposed (decision-pending) | 2026-12-23 | Tries a real 3D room in `bothy/`, undeployed and separate from the root build, before deciding whether it replaces the Canvas2D room. |
 
 ## Statuses
 

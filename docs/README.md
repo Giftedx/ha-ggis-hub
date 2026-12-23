@@ -102,6 +102,7 @@ Archived foundation docs (provenance only — content distilled into the keepers
 - [ADR-0007: Hub settings persistence](decisions/0007-hub-settings-persistence.md) — accepted
 - [ADR-0008: Hub progress save](decisions/0008-hub-progress-save.md) — accepted
 - [ADR-0009: Chap knock SFX and the sound-policy split](decisions/0009-chap-knock-sfx.md) — accepted
+- [ADR-0010: A 3D bothy, tried as a separate slice first](decisions/0010-3d-bothy-first-slice.md) — proposed
 
 ### Plans
 
