@@ -32,7 +32,9 @@ export interface DoorPlan {
   route: string | null;
   /** Not playable on a phone. */
   needsDesk: boolean;
-  /** What the game is, in a line. Said once, on the way up to the door. */
+  /** What the game is, in a few words: they are on its button. */
+  line: string;
+  /** What the game is, in a sentence. Said once, on the way up to the door. */
   about: string;
   /** What the room says when a shut door is chapped, in order. */
   says: readonly string[];
@@ -72,6 +74,7 @@ interface DoorSpec {
   short: string;
   wall: Wall;
   u: number;
+  line: string;
   about: string;
   says: readonly string[];
 }
@@ -80,7 +83,7 @@ export const planDoors = (
   games: readonly HubGameDefinition[],
   specs: readonly DoorSpec[] = SPECS
 ): readonly DoorPlan[] =>
-  specs.map(({ id, short, wall: w, u, about, says }) => {
+  specs.map(({ id, short, wall: w, u, line, about, says }) => {
     const game = getGameById(games, id);
     if (game === undefined) throw new Error(`No game behind the door "${id}"`);
     return {
@@ -88,6 +91,7 @@ export const planDoors = (
       short,
       wall: w,
       u,
+      line,
       about,
       says,
       title: game.title,
@@ -105,6 +109,7 @@ const SPECS: readonly DoorSpec[] = [
     short: "Roll 'n' Haggis",
     wall: left,
     u: 1.45,
+    line: 'Outrun the Chef down a mountain',
     about: 'A runaway haggis, an endless mountain, and a Chef close behind.',
     says: [
       'Frozen shut. There’s a whole mountain leaning on the other side.',
@@ -117,6 +122,7 @@ const SPECS: readonly DoorSpec[] = [
     short: 'Wild Haggis',
     wall: left,
     u: 3.98,
+    line: 'One haggis against the whole moor',
     about: 'One wild haggis against everything on the moor. How long can you last?',
     says: [
       'Shut. Something out there is running in circles.',
@@ -128,6 +134,7 @@ const SPECS: readonly DoorSpec[] = [
     short: 'Five More Minutes',
     wall: right,
     u: 1.62,
+    line: 'Save Mudwick before Mum shouts',
     about: 'Save Mudwick, tidy your room, disappoint Mum. You have five minutes.',
     says: [
       '“FIVE more minutes!” says a voice that has said it before.',

@@ -65,7 +65,10 @@ export async function stage() {
       });
       page.on('pageerror', (e) => problems.push(e.message));
       await page.goto(new URL(search, at).href);
-      if (ready) await page.waitForFunction(() => window.bothy, null, { timeout: 60000 });
+      if (ready) {
+        await page.waitForFunction(() => window.bothy, null, { timeout: 60000 });
+        await page.locator('.tools').waitFor(); // They fade in, and cannot be focused before.
+      }
       return page;
     },
     async close() {

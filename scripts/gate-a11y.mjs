@@ -32,8 +32,9 @@ const contrast = (ink, plate) => {
     })
   );
 };
-const readable = async (sel, least = 4.5) => {
-  const [ink, plate] = await css(sel, 'color', 'backgroundColor');
+const readable = async (sel, on = sel, least = 4.5) => {
+  const [ink] = await css(sel, 'color'),
+    [plate] = await css(on, 'backgroundColor');
   const c = contrast(ink, plate);
   assert.ok(c >= least, `${sel}: ${c.toFixed(2)} of ${ink} on ${plate}, want ${least}`);
   return `${c.toFixed(1)}:1`;
@@ -52,7 +53,7 @@ await report(
       assert.doesNotMatch(v, /user-scalable\s*=\s*no|maximum-scale/);
     },
     async '2.4.2 title'() {
-      assert.match(await page.title(), /ha\.ggis Hub/);
+      assert.match(await page.title(), /ha\.ggis.*haggis games/);
     },
     async '1.1.1 the picture has a description'() {
       const view = page.getByRole('img', { name: /bothy at dawn/ });
@@ -91,7 +92,10 @@ await report(
         const now = await page.evaluate(() => {
           const e = document.activeElement,
             s = getComputedStyle(e);
-          return { name: e.textContent, line: `${s.outlineStyle} ${s.outlineWidth}` };
+          return {
+            name: (e.querySelector('b') ?? e).textContent,
+            line: `${s.outlineStyle} ${s.outlineWidth}`,
+          };
         });
         assert.equal(now.line, 'solid 3px', now.name);
         seen.push(now.name);
@@ -107,7 +111,8 @@ await report(
     async '1.4.3 doors are readable'() {
       const out = [];
       for (const id of ['roll-n-haggis', 'wild-haggis-survivors', 'just-five-more-minutes'])
-        out.push(await readable(`#doors > .${id}`));
+        for (const words of ['b', 'small'])
+          out.push(await readable(`#doors > .${id} ${words}`, `#doors > .${id} span`));
       return out.join(' ');
     },
     '1.4.3 speech is readable': () => readable('#say'),

@@ -23,9 +23,7 @@ export const HUB_GAME_REGISTRY: readonly HubGameDefinition[] = [
     id: WILD_HAGGIS_SURVIVORS_GAME_ID,
     title: 'Wild Haggis Survivors',
     status: 'playable',
-    // Option B (ADR-0003): WHS build is mounted under this Pages project at
-    // /wild/ (copied into dist/wild/ by scripts/copy-game-build.mjs). Same-origin
-    // route — no external redirect. Canonical home: ha.ggis.xyz/wild.
+    // Every game is a build of its own, copied under its route by scripts/build-all.mjs (ADR-0003).
     launch: { kind: 'route', target: '/wild/' },
   },
   {

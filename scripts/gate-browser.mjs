@@ -52,10 +52,10 @@ await report('browser', set, {
   async 'a tap on the floor sends him there'() {
     const page = await open({ hasTouch: true });
     await run(page, 0.1);
-    await page.touchscreen.tap(330, 520);
+    await page.touchscreen.tap(322, 484);
     await run(page, 3);
     const p = await at(page);
-    assert.ok(p.x > 0.8 && p.x < 3 && p.z > 2, JSON.stringify(p));
+    assert.ok(p.x > 0.8 && p.x < 3.4 && p.z > 1, JSON.stringify(p));
   },
   async 'a finger kept still keeps him going, as the picture follows him'() {
     const page = await open();
@@ -402,6 +402,58 @@ await report('browser', set, {
     const a = await where();
     await run(page, 0.5);
     assert.deepEqual(await where(), a);
+  },
+  async 'the name is the whole page until there is a room to see, and then gets out of the way'() {
+    const name = (page) => page.locator('h1').boundingBox();
+    const titled = (page) => page.evaluate(() => document.body.classList.contains('title'));
+    const page = await open({ ...WIDE, search: '?still=opening&q=0' });
+    await run(page, 0.2);
+    assert.equal(await titled(page), true);
+    const big = await name(page);
+    assert.ok(big.width > 300 && big.x > 200, JSON.stringify(big));
+    await run(page, 2);
+    assert.equal(await titled(page), false);
+    await page.waitForFunction(() => document.querySelector('h1').getBoundingClientRect().x < 40);
+    // Not for anyone on their way back from a game.
+    await page.evaluate(() => sessionStorage.setItem('ggis_hub_last_door', 'roll-n-haggis'));
+    await page.reload();
+    await page.waitForFunction(() => window.bothy);
+    assert.equal(await titled(page), false);
+  },
+  async 'a phone is shown every door before it is left with him'() {
+    const page = await open({
+      viewport: { width: 390, height: 844 },
+      search: '?still=opening&q=0',
+      hasTouch: true,
+    });
+    const seen = new Set();
+    for (let i = 0; i < 40; i++) {
+      await run(page, 0.2);
+      for (const id of await page.evaluate(() => {
+        const { camera, room, state } = window.bothy,
+          { ajar } = state();
+        camera.updateMatrixWorld();
+        return [...room.open].filter((id, i) => {
+          const p = window.bothy.doorAt(id).project(camera);
+          return p.z < 1 && Math.abs(p.x) < 0.8 && ajar[i] > 0.1;
+        });
+      }))
+        seen.add(id);
+    }
+    assert.equal(seen.size, 3, [...seen].join());
+    // And told which of them it cannot play, before going to the trouble.
+    assert.equal(await page.getByText('Needs a computer').isVisible(), true);
+  },
+  async 'an address that leads nowhere comes here, and is told so'() {
+    const page = await open({ search: 'nae/such/place?q=0', ready: false });
+    await page.getByText('There’s no door by that name.').waitFor({ timeout: 60000 });
+    assert.equal(new URL(page.url()).pathname, '/');
+  },
+  async 'no scripts: the names, the pictures and the ways in are there'() {
+    const page = await open({ ready: false, javaScriptEnabled: false });
+    for (const [name, , route] of DOORS)
+      assert.equal(await page.getByRole('link', { name }).getAttribute('href'), route);
+    await page.locator('.plain').waitFor();
   },
   async 'no WebGL: the ways in still work'() {
     const page = await open({

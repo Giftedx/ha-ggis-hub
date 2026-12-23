@@ -80,6 +80,35 @@ h1 {
     serif;
   text-shadow: 0 2px 10px #0009;
 }
+/* Until the room is lit the name is the whole page: big, in the middle, over the glow of the fire. */
+h1 {
+  transform-origin: 0 0;
+  transition: transform 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.title h1 {
+  --big: clamp(3.4, 8.4vw / 27px, 6.4);
+  transform: translate(calc(50vw - 18px - var(--left) - 50% * var(--big)), 21vh) scale(var(--big));
+}
+#tag {
+  position: absolute;
+  inset: 0 20px auto;
+  top: calc(21vh + clamp(118px, 11.4vw, 218px));
+  font-size: clamp(19px, 2vw, 28px);
+  text-align: center;
+  text-shadow:
+    0 1px 10px #1b0418,
+    0 0 3px #1b0418;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s,
+    visibility 0.4s;
+  pointer-events: none;
+}
+.title #tag {
+  opacity: 1;
+  visibility: visible;
+}
 h1 i {
   font-style: normal;
   color: var(--ember);
@@ -130,56 +159,111 @@ a {
   outline: 3px solid var(--ember);
   outline-offset: 2px;
 }
+/*
+  A signboard for every door, the same wood as the ones on the wall, with a look through the door
+  let into the end of it. They are in the page from the start, so they work before the room does.
+*/
 #doors {
   position: absolute;
   inset: auto 0 0;
   display: flex;
   justify-content: center;
-  gap: 8px;
-  padding: 14px calc(12px + var(--right)) calc(16px + var(--bottom)) calc(12px + var(--left));
+  align-items: flex-end;
+  gap: 14px;
+  padding: 0 calc(12px + var(--right)) calc(16px + var(--bottom)) calc(12px + var(--left));
   pointer-events: none;
 }
 #doors > * {
-  min-height: 46px;
-  padding: 0 17px;
-  display: flex;
-  align-items: center;
+  position: relative;
+  display: block;
+  padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
   text-decoration: none;
-  background: #1c0e17d9;
-  color: var(--dim);
-  transition:
-    background 0.2s,
-    color 0.2s,
-    transform 0.2s;
-}
-#doors > *:hover {
-  background: #321a2a;
   color: var(--ink);
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-#doors > .open {
-  background: var(--heather);
-  color: #fff;
+#doors span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 56px;
+  padding: 6px 20px 7px 80px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at calc(100% - 9px) 9px, #0c0507 0 2px, #0000 2.6px),
+    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #0c0507 0 2px, #0000 2.6px),
+    repeating-linear-gradient(178.6deg, #0000 0 5px, #1d090755 5px 6px, #0000 6px 11px),
+    linear-gradient(#6b3420, #45201a 82%, #2e1412);
+  background-color: #4d251b;
+  box-shadow:
+    inset 0 1px 0 #b0694266,
+    0 5px 14px #0008;
 }
-#doors > .open:hover {
-  filter: brightness(1.22);
+#doors b {
+  font:
+    400 18px/1.15 'Young Serif',
+    Georgia,
+    serif;
+  text-shadow: 0 -1px 0 #1a0806;
+  white-space: nowrap;
+}
+#doors small {
+  font-size: 14.5px;
+  line-height: 1.25;
+  color: #f2d3b3;
+  white-space: nowrap;
+}
+#doors em {
+  display: none;
+  font-style: normal;
+}
+/* The doorway: an arch, with its door's paint round it. */
+#doors img {
+  position: absolute;
+  left: 12px;
+  bottom: 6px;
+  width: 56px;
+  height: 75px;
+  object-fit: cover;
+  border: 3px solid var(--paint);
+  border-radius: 28px 28px 3px 3px;
+  box-shadow: 0 2px 8px #0009;
+  transition:
+    border-color 0.2s,
+    transform 0.25s;
+  transform-origin: 50% 100%;
 }
 #doors > .roll-n-haggis {
-  background: #2f5f86;
+  --paint: #8fc0de;
+}
+#doors > .wild-haggis-survivors {
+  --paint: #b53cab;
 }
 #doors > .just-five-more-minutes {
-  background: #23695f;
+  --paint: #ece3cf;
+}
+#doors > .shut {
+  --paint: #6d5a55;
+}
+#doors > .shut img {
+  filter: grayscale(0.8) brightness(0.55);
+}
+#doors > *:hover img,
+#doors > .near img,
+#doors > :focus-visible img {
+  border-color: var(--ember);
+  transform: scale(1.14);
 }
 #doors > .near {
-  transform: translateY(-5px);
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--ember);
+  transform: translateY(-6px);
 }
 #say {
   position: absolute;
   left: 50%;
-  bottom: calc(92px + var(--bottom));
+  bottom: calc(116px + var(--bottom));
   width: max-content;
   max-width: min(620px, calc(100% - 32px));
   transform: translate(-50%, 8px);
@@ -275,17 +359,14 @@ a {
 }
 .plain {
   position: fixed;
-  inset: auto 0 max(6vh, 24px);
+  inset: auto 0 calc(162px + var(--bottom));
   width: fit-content;
   max-width: min(60ch, calc(100% - 32px));
   margin-inline: auto;
-  padding: 16px 22px;
+  padding: 10px 18px;
   border-radius: 9px;
   background: #1c0e17e8;
   text-align: center;
-}
-.plain a {
-  color: var(--ember);
 }
 /* No room to roll about in, so a picture of it. */
 body.flat #stage,
@@ -300,27 +381,58 @@ body.flat #view,
 body.flat .tools {
   display: none;
 }
-@media (max-width: 640px) {
+/* No room for what each game is, so only its name, with the doorway standing on it. */
+@media (max-width: 860px) {
   #doors {
-    gap: 6px;
+    gap: 8px;
     padding-inline: calc(8px + var(--left)) calc(8px + var(--right));
   }
   #doors > * {
-    flex: 1 1 0;
-    justify-content: center;
+    flex: 0 1 172px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #doors img {
+    position: relative;
+    inset: auto;
+    margin-bottom: -6px;
+    width: 58px;
+    height: 74px;
+    border-radius: 29px 29px 3px 3px;
+    z-index: 1;
+  }
+  #doors span {
+    align-self: stretch;
+    min-height: 60px;
+    padding: 10px 5px 7px;
     text-align: center;
-    padding: 4px 6px;
-    font-size: 15px;
-    line-height: 1.1;
-    min-height: 50px;
+  }
+  #doors b {
+    font-size: clamp(14px, 4vw, 17px);
+    line-height: 1.08;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  #doors small {
+    display: none;
   }
   #say {
-    bottom: calc(90px + var(--bottom));
+    bottom: calc(162px + var(--bottom));
     font-size: 18px;
   }
+}
+@media (max-width: 640px) {
   header {
     padding: calc(10px + var(--top)) calc(12px + var(--right)) 10px calc(16px + var(--left));
   }
+}
+/* It would be no use on this screen, and it is better to know before going. */
+#doors > .desk em {
+  display: block;
+  font-size: 13px;
+  line-height: 1.15;
+  color: #f2d3b3;
 }
 /* A big screen is looked at from further off. */
 @media (min-width: 1800px) and (min-height: 900px) {
@@ -343,6 +455,38 @@ body.flat .tools {
   #doors {
     padding-bottom: calc(8px + var(--bottom));
   }
+  #doors > * {
+    flex: none;
+    display: block;
+  }
+  #doors img {
+    position: absolute;
+    inset: auto auto 5px 8px;
+    margin: 0;
+    width: 36px;
+    height: 46px;
+    border-width: 2px;
+    border-radius: 18px 18px 2px 2px;
+  }
+  #doors span {
+    min-height: 44px;
+    padding: 4px 14px 5px 53px;
+    text-align: left;
+  }
+  #doors b {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  #doors small {
+    display: none;
+  }
+  .title h1 {
+    --big: 3.6;
+    transform: translate(calc(50vw - 18px - var(--left) - 50% * var(--big)), 20vh) scale(var(--big));
+  }
+  #tag {
+    top: calc(20vh + 124px);
+  }
   header {
     padding-block: calc(4px + var(--top)) 4px;
   }
@@ -357,8 +501,11 @@ body.flat .tools {
   #arrive {
     animation: none;
   }
+  h1,
+  #tag,
   #say,
-  #doors > * {
+  #doors > *,
+  #doors img {
     transition: none;
   }
 }

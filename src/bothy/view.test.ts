@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { DOOR, DOORS } from './plan.ts';
 import { HAGGIS } from './sim.ts';
-import { viewOf, type View } from './view.ts';
+import { openingAt, openingSecs, viewOf, type View } from './view.ts';
 
 /** Where a point is in the picture: -1 to 1 across, and -1 to 1 up. */
 function seen(v: View, aspect: number, p: [number, number, number]): [number, number] {
@@ -59,5 +59,48 @@ test('the picture moves smoothly as he does', () => {
       const a = viewOf(x, 0, 3.4, aspect),
         b = viewOf(x + 0.05, 0, 3.4, aspect);
       assert.ok(Math.abs(b.eye[0] - a.eye[0]) < 0.06, `a jump at ${x} on ${aspect}`);
+    }
+});
+
+test('the opening ends exactly where the room is seen from, with every door open', () => {
+  for (const aspect of SCREENS) {
+    const start = openingAt(0, 0, 0, 1, aspect),
+      end = openingAt(1, 0, 0, 1, aspect);
+    assert.ok(start.view.eye[2] < 1, 'it starts at the window');
+    assert.equal(start.shut, 3);
+    assert.equal(end.shut, 0);
+    const there = viewOf(0, 0, 1, aspect);
+    for (const [a, b] of [
+      [end.view.eye, there.eye],
+      [end.view.gaze, there.gaze],
+    ] as const)
+      for (const k of [0, 1, 2] as const) assert.ok(Math.abs(a[k] - b[k]) < 1e-9);
+  }
+});
+
+test('the opening moves smoothly, and opens the doors one after another', () => {
+  for (const aspect of SCREENS) {
+    const steps = Math.round(openingSecs(aspect) * 60);
+    let was = openingAt(0, 0, 0, 1, aspect);
+    for (let i = 1; i <= steps; i++) {
+      const now = openingAt(i / steps, 0, 0, 1, aspect),
+        far = Math.hypot(...now.view.eye.map((v, k) => v - was.view.eye[k]!));
+      assert.ok(far < 0.13, `a jump of ${far} at ${i} on ${aspect}`);
+      assert.ok(now.shut === was.shut || now.shut === was.shut - 1);
+      was = now;
+    }
+  }
+});
+
+test('on a phone the opening goes past every door', () => {
+  for (const aspect of SCREENS.filter((a) => a < 1))
+    for (const d of DOORS) {
+      let shown = false;
+      for (let t = 0; t <= 1; t += 0.01) {
+        const { view, shut } = openingAt(t, 0, 0, 1, aspect),
+          [across] = seen(view, aspect, [d.x, 1, d.z]);
+        shown ||= Math.abs(across) < 0.7 && 3 - shut > DOORS.indexOf(d);
+      }
+      assert.ok(shown, `${d.id} is never seen open on ${aspect}`);
     }
 });

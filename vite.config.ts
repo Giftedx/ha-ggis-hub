@@ -1,8 +1,20 @@
 import { defineConfig } from 'vitest/config';
+import { leanThree } from './scripts/lean-three.ts';
+import { frontPage } from './src/app/front.ts';
+import { DOORS } from './src/bothy/plan.ts';
 
 export default defineConfig({
+  plugins: [
+    leanThree(),
+    {
+      name: 'front-page',
+      transformIndexHtml: { order: 'pre', handler: (html) => frontPage(html, DOORS) },
+    },
+  ],
   build: {
     sourcemap: false,
+    // Every picture is a file of its own, so that it can be kept, and weighed.
+    assetsInlineLimit: 0,
     target: 'es2022',
     // three.js is most of the bundle and there is nothing on the page without it.
     chunkSizeWarningLimit: 900,

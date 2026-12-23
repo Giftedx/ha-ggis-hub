@@ -49,3 +49,53 @@ export function viewOf(x: number, y: number, z: number, aspect: number): View {
   gaze[0] += more;
   return { fov, eye, gaze };
 }
+
+/** At the big window, close to, with the sun in it and nothing else to see. */
+const WINDOW: Omit<View, 'fov'> = { eye: [-0.35, 3.55, 0.6], gaze: [-1.05, 3.7, -14] };
+/** On a screen too narrow for the doors, the picture goes round them first. When it is where. */
+const ROUND = { left: 0.36, right: 0.7, x: 5.4 };
+const isNarrow = (aspect: number): boolean => aspect < 1;
+
+const between = (a: Omit<View, 'fov'>, b: View, k: number): View => {
+  const mix = (p: View['eye'], q: View['eye']): View['eye'] => [
+    lerp(p[0], q[0], k),
+    lerp(p[1], q[1], k),
+    lerp(p[2], q[2], k),
+  ];
+  return { fov: b.fov, eye: mix(a.eye, b.eye), gaze: mix(a.gaze, b.gaze) };
+};
+
+/** How long the picture takes to draw back from the window, in seconds. */
+export const openingSecs = (aspect: number): number => (isNarrow(aspect) ? 7.4 : 4.2);
+
+/**
+ * The first look at the place: from the window, back to him. A wide screen has the doors in it all
+ * the way. A narrow one would never have shown them, so it is taken past each. `t` goes from 0 to 1.
+ * `shut` is how many doors, counting from the last, have still to swing open.
+ */
+export function openingAt(
+  t: number,
+  x: number,
+  y: number,
+  z: number,
+  aspect: number
+): { view: View; shut: number } {
+  const him = viewOf(x, y, z, aspect);
+  if (!isNarrow(aspect))
+    return {
+      view: between(WINDOW, him, smooth(0, 1, t)),
+      shut: clamp(Math.ceil((0.7 - t) / 0.13), 0, 3),
+    };
+  const { left, right } = ROUND,
+    one = viewOf(-ROUND.x, 0, 0, aspect),
+    two = viewOf(ROUND.x, 0, 0, aspect);
+  return {
+    view:
+      t < left
+        ? between(WINDOW, one, smooth(0, left, t))
+        : t < right
+          ? between(one, two, smooth(left, right, t))
+          : between(two, him, smooth(right, 1, t)),
+    shut: [0.2, 0.3, 0.56].filter((at) => t < at).length,
+  };
+}

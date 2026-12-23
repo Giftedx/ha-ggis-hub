@@ -6,20 +6,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DOORS } from '../src/bothy/plan.js';
 
 const HEADERS_PATH = resolve(__dirname, '..', 'public', '_headers');
 const REDIRECTS_PATH = resolve(__dirname, '..', 'public', '_redirects');
-const INDEX_PATH = resolve(__dirname, '..', 'index.html');
-
-describe('index.html fallback paths', () => {
-  const html = readFileSync(INDEX_PATH, 'utf8');
-
-  it('links every open door for visitors without JavaScript', () => {
-    const noscript = html.match(/<noscript>[\s\S]*?<\/noscript>/i)?.[0] ?? '';
-    for (const door of DOORS) if (door.route) expect(noscript).toContain(`href="${door.route}"`);
-  });
-});
 
 describe('public/_headers', () => {
   const headers = readFileSync(HEADERS_PATH, 'utf8');

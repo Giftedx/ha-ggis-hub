@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-    <title>ha.ggis Hub — a wee front door for haggis games</title>
-    <meta name="description" content="ha + ggis = haggis. The playable front door to a wee family of haggis-themed Highland games." />
+    <title>ha.ggis: haggis games in a wee Highland bothy</title>
+    <meta name="description" content="Roll a haggis round a wee Highland bothy and pick a door. Behind each one is a daft, free haggis game to play in your browser." />
     <meta name="author" content="Michael McMillan" />
     <meta name="theme-color" content="#13090f" />
     <meta name="color-scheme" content="dark" />
@@ -15,12 +15,21 @@
 
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- The name is the first thing to be seen, so its letters come first. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/node_modules/@fontsource/young-serif/files/young-serif-latin-400-normal.woff2"
+      crossorigin
+    />
 
     <!-- Open Graph — Slack / Discord / LinkedIn / Facebook rich preview -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ha.ggis Hub" />
-    <meta property="og:title" content="ha.ggis Hub — a wee front door for haggis games" />
-    <meta property="og:description" content="ha + ggis = haggis. Roll a haggis round a Highland bothy and pick a door." />
+    <meta property="og:title" content="ha.ggis: haggis games in a wee Highland bothy" />
+    <meta property="og:description" content="Roll a haggis round a wee Highland bothy and pick a door. Behind each one is a daft, free haggis game to play in your browser." />
     <meta property="og:url" content="https://ha.ggis.xyz/" />
     <meta property="og:locale" content="en_GB" />
     <meta property="og:image" content="https://ha.ggis.xyz/og.jpg" />
@@ -31,30 +40,16 @@
 
     <!-- Twitter / X — large image card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="ha.ggis Hub — a wee front door for haggis games" />
-    <meta name="twitter:description" content="ha + ggis = haggis. Roll a haggis round a Highland bothy and pick a door." />
+    <meta name="twitter:title" content="ha.ggis: haggis games in a wee Highland bothy" />
+    <meta name="twitter:description" content="Roll a haggis round a wee Highland bothy and pick a door. Behind each one is a daft, free haggis game to play in your browser." />
     <meta name="twitter:image" content="https://ha.ggis.xyz/og.jpg" />
     <meta name="twitter:image:alt" content="A haggis in a paper crown in a stone bothy at dawn, with three open doors and a fire lit." />
 
     <!-- JSON-LD structured data — search + AI agents -->
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "ha.ggis Hub",
-        "alternateName": "ha + ggis = haggis",
-        "url": "https://ha.ggis.xyz/",
-        "description": "ha + ggis = haggis. The playable front door to a wee family of haggis-themed Highland games.",
-        "inLanguage": "en-GB",
-        "author": {
-          "@type": "Person",
-          "name": "Michael McMillan"
-        },
-        "license": "https://opensource.org/licenses/MIT"
-      }
-    </script>
+    <!-- the facts -->
   </head>
-  <body>
+  <!-- "title": the name is big and in the middle until the room is lit. -->
+  <body class="title">
     <main id="stage">
       <canvas
         id="view"
@@ -69,8 +64,11 @@
           <button id="music" type="button" aria-pressed="false">Music</button>
         </div>
       </header>
+      <p id="tag">A wee bothy with a game behind every door</p>
       <p id="say" role="status"></p>
-      <nav id="doors" aria-label="Doors"></nav>
+      <nav id="doors" aria-label="The games">
+        <!-- the ways in -->
+      </nav>
       <section id="arrive" hidden aria-labelledby="arrive-title">
         <h2 id="arrive-title"></h2>
         <p id="arrive-note" hidden></p>
@@ -81,9 +79,7 @@
     </main>
     <noscript>
       <p class="plain">
-        The bothy needs JavaScript. The games are through here:
-        <a href="/roll/">Roll 'n' Haggis</a>, <a href="/wild/">Wild Haggis Survivors</a> and
-        <a href="/just-five-more-minutes/">Just Five More Minutes</a>.
+        The bothy itself needs JavaScript. The games are through these doors all the same.
       </p>
     </noscript>
     <script type="module" src="/src/main.ts"></script>
