@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { BOUNDS, DOORS, HEARTH, HOUSE, NOOK, SOLIDS, type Shape } from './plan.ts';
 import { HAGGIS, Room, push, type Loose } from './sim.ts';
+import { onward, type Goal } from './steer.ts';
 
 const still = { x: 0, z: 0, hop: false };
 const go = (r: Room, x: number, z: number, secs: number): void => {
@@ -343,4 +344,31 @@ test('let go of on the way to a door, he still rolls in', () => {
     go(r, 0, 0, 3);
     assert.equal(r.passing, true, d.id);
   }
+});
+
+test('sent to a door from beside the stool, he goes round it', () => {
+  for (const d of DOORS)
+    for (const [x, z] of [
+      [3.2, -3.3],
+      [3.3, -3.4],
+      [1.5, -2.4],
+    ] as const) {
+      const r = new Room();
+      r.loose = [];
+      Object.assign(r, { x, z });
+      let goal: Goal | null = {
+        x: d.x + d.wall.nx * 1.9,
+        z: d.z + d.wall.nz * 1.9,
+        then: d,
+        stage: 0,
+        t: 0,
+      };
+      let secs = 0;
+      for (; goal && !r.passing; secs += 1 / 60) {
+        const [lean, left] = onward(goal, r.x, r.z, 1 / 60);
+        goal = left;
+        r.step(1 / 60, { x: lean?.x ?? 0, z: lean?.z ?? 0, hop: false });
+      }
+      assert.ok(r.passing && secs < 5, `${d.id} from ${x}, ${z}: ${secs} s`);
+    }
 });
