@@ -51,6 +51,8 @@ export class Dog {
   private following = false;
   /** Seconds she has been running at something and got nowhere. */
   private stuck = 0;
+  /** Where he was when she could not get to where she wanted to be. She does not try again until he moves. */
+  private gaveUp: { x: number; z: number } | null = null;
   private after: Loose | null = null;
   private chased = 0;
   private quiet = 0;
@@ -130,7 +132,10 @@ export class Dog {
       far = Math.hypot(dx, dz),
       fast = him.speed;
     this.still = fast < 0.4 && him.grounded ? this.still + dt : 0;
-    if (this.asleep && far < 1.7 && fast > 1.2) this.rouse();
+    // Going past, that is, and not only fidgeting.
+    if (this.asleep && far < 1.7 && fast > 1.3) this.rouse();
+    if (this.gaveUp && Math.hypot(him.x - this.gaveUp.x, him.z - this.gaveUp.z) > 0.6)
+      this.gaveUp = null;
 
     // A neep on the run is the best thing there is.
     if (this.after) {
@@ -189,6 +194,7 @@ export class Dog {
       if (this.stuck > 0.4) {
         this.stuck = 1.5;
         this.following = false;
+        if (!this.after) this.gaveUp = { x: him.x, z: him.z };
         this.after = null;
       }
     } else this.stuck = Math.max(0, this.stuck - dt);
@@ -250,7 +256,12 @@ export class Dog {
         },
       };
     // Asleep, or on the way there.
-    if (this.asleep)
+    if (this.asleep) {
+      // He is on her bed, or in the way of it. The floor will do.
+      if (this.gaveUp) {
+        this.abed = true;
+        return null;
+      }
       return {
         ...BED,
         stop: 0.15,
@@ -259,17 +270,18 @@ export class Dog {
           this.yaw += wrap(BED.yaw - this.yaw) * Math.min(1, 5 * dt);
         },
       };
+    }
     const side = this.x < him.x ? -1 : 1,
       by = (x: number, z: number): { x: number; z: number } => ({
         x: clamp(him.x + x * (Math.abs(him.x + side * x) > 7 ? -side : side), -7.3, 7.3),
         z: clamp(him.z + z, -2.5, 3.7),
       });
     const heel = by(BESIDE.x, BESIDE.z);
-    if (Math.hypot(heel.x - this.x, heel.z - this.z) > LEAD && this.stuck === 0)
+    if (Math.hypot(heel.x - this.x, heel.z - this.z) > LEAD && this.stuck === 0 && !this.gaveUp)
       this.following = true;
     if (this.following) return { ...heel, stop: 0.2, done: () => (this.following = false) };
     // He has stopped. He does smell awfully good.
-    if (this.still > 2.6 && this.still < 7 && far < 3) {
+    if (this.still > 2.6 && this.still < 7 && far < 3 && !this.gaveUp) {
       const was = this.nosing;
       return {
         ...by(NOSE_AT, 0.05),
@@ -286,7 +298,10 @@ export class Dog {
     // Half to him and half to whoever is watching.
     this.face(this.x - side, this.z + 1.05, dt);
     this.bored += dt;
-    if (this.bored > 14) this.asleep = true;
+    if (this.bored > 14) {
+      this.asleep = true;
+      this.gaveUp = null;
+    }
     return null;
   }
 

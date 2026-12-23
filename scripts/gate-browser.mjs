@@ -833,6 +833,24 @@ await report('browser', set, {
     await pass(15);
     assert.equal(await dark(), 1);
   },
+  async 'if he reads the book just then, the fuss about filling it waits until it is shut'() {
+    const page = await open({ ...WIDE, at: 'https://elsewhere.example/' });
+    await page.evaluate(() => {
+      const ids = `tattie neep hot plates barrel stone tune rest wild-haggis-survivors just-five-more-minutes`;
+      for (const id of ids.split(' ')) window.bothy.did(id);
+      window.bothy.greet();
+    });
+    // There is one thing left to do, and he goes and does it.
+    await page.getByRole('link', { name: /Roll/ }).click();
+    await run(page, 7.5);
+    await page.getByRole('button', { name: /Back/ }).click();
+    await page.locator('#book').click();
+    await page.waitForTimeout(7500);
+    const fuss = page.getByText('That’s the book full.');
+    assert.equal(await fuss.count(), 0);
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fuss.waitFor({ timeout: 5000 });
+  },
   async 'a book from a later version is left as it is'() {
     const later = '{"schema":2,"deeds":["who knows"]}';
     const page = await open({

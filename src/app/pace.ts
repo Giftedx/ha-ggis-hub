@@ -6,6 +6,8 @@ export interface Pace {
   quality: number;
   /** How many of the screen's dots are drawn, each way, once `quality` can go no lower. */
   scale: number;
+  /** Less than this was tried and made no odds, or there is no less. There is no need to try again. */
+  stay?: true;
 }
 
 /** Slower than this is worth doing something about. */
@@ -36,7 +38,15 @@ export class Pacer {
   constructor(
     public pace: Pace,
     private trying = true
-  ) {}
+  ) {
+    if (pace.stay) this.trying = false;
+  }
+
+  private stop(): false {
+    this.trying = false;
+    this.pace = { ...this.pace, stay: true };
+    return false;
+  }
 
   /** A picture took this many seconds. True when `pace` has just been brought down. */
   took(secs: number): boolean {
@@ -55,26 +65,25 @@ export class Pacer {
       return false;
     }
     // Unless it is far too slow, and has not been asked for fewer dots yet.
-    if (mean > this.before * 0.93 && (mean < CAPPED || this.pace.scale < 1)) {
-      this.trying = false;
-      return false;
-    }
+    if (mean > this.before * 0.93 && (mean < CAPPED || this.pace.scale < 1)) return this.stop();
     this.before = mean;
     const { quality, scale } = this.pace;
     if (quality > 0) this.pace = { quality: quality - 1, scale };
     else if (scale > 0.6) this.pace = { quality, scale: scale * 0.8 };
-    else {
-      this.trying = false;
-      return false;
-    }
+    else return this.stop();
     return true;
   }
 }
 
-export const writePace = (p: Pace): string => `${p.quality} ${p.scale}`;
+export const writePace = (p: Pace): string => `${p.quality} ${p.scale}${p.stay ? ' stay' : ''}`;
 /** What this machine came down to before, or null if there is no knowing. */
 export function readPace(text: string | null): Pace | null {
-  const [quality, scale, ...more] = (text ?? '').split(' ').map(Number);
+  const stay = text?.endsWith(' stay') === true,
+    [quality, scale, ...more] = (text ?? '')
+      .replace(/ stay$/, '')
+      .split(' ')
+      .map(Number);
   if ((quality !== 0 && quality !== 1) || scale === undefined || more.length > 0) return null;
-  return scale > 0.4 && scale <= 1 ? { quality, scale } : null;
+  if (!(scale > 0.4 && scale <= 1)) return null;
+  return stay ? { quality, scale, stay } : { quality, scale };
 }

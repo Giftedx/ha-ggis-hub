@@ -78,7 +78,17 @@ test('where only fewer dots help, it gets as far as trying fewer dots', () => {
 test('where not even fewer dots help, it does not go on taking them away', () => {
   const p = fresh();
   runs(p, 120, () => 0.07);
-  assert.deepEqual(p.pace, { quality: 0, scale: 0.8 });
+  assert.deepEqual(p.pace, { quality: 0, scale: 0.8, stay: true });
+});
+
+test('one held to 30 does not lose a little more every time the page is opened', () => {
+  let note: string | null = null;
+  for (let visit = 0; visit < 6; visit++) {
+    const p = new Pacer(readPace(note) ?? { quality: 2, scale: 1 });
+    runs(p, 30, () => 1 / 30);
+    note = writePace(p.pace);
+  }
+  assert.deepEqual(readPace(note), { quality: 1, scale: 1, stay: true });
 });
 
 test('a pause now and then on a quick machine is still only a pause', () => {
@@ -99,8 +109,9 @@ test('what it came to can be written down and read back', () => {
   for (const pace of [
     { quality: 1, scale: 1 },
     { quality: 0, scale: 0.64 },
-  ])
+    { quality: 0, scale: 1, stay: true },
+  ] as const)
     assert.deepEqual(readPace(writePace(pace)), pace);
-  for (const bad of [null, '', '2 1', '0', '0 0.1', '1 2', '1 1 1', 'x y', '0 x'])
+  for (const bad of [null, '', '2 1', '0', '0 0.1', '1 2', '1 1 1', '1 1 stay stay', 'x y', '0 x'])
     assert.equal(readPace(bad), null, bad ?? 'nothing');
 });

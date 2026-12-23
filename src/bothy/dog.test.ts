@@ -238,3 +238,68 @@ test('a door is found by its name', () => {
   assert.equal(doorOf('nowhere'), null);
   assert.equal(doorOf(null), null);
 });
+
+test('where she cannot get beside him, she does not run at it for ever', () => {
+  const places = [
+    { him: [-4.21, -2.2], her: [-5.7, -1.98], stone: null },
+    { him: [-6.96, 3.34], her: [-2.83, 3.78], stone: [-3.4, 3.6] },
+  ] as const;
+  for (const { him, her, stone } of places) {
+    const r = alone(...him),
+      d = woken();
+    if (stone) {
+      r.loose.push(new Room().loose.find((t) => t.kind === 'stone')!);
+      Object.assign(r.loose[0]!, { x: stone[0], z: stone[1] });
+    }
+    Object.assign(d, { x: her[0], z: her[1] });
+    live(d, r, 45);
+    d.news = [];
+    live(d, r, 60);
+    assert.deepEqual(
+      d.news.filter((n) => n === 'step'),
+      [],
+      `with him at ${him.join()}`
+    );
+    assert.ok(d.sleeping && d.up < 0.05, 'and has a sleep where she is');
+    // Once he has gone, the bed is hers.
+    Object.assign(r, { x: -3, z: 2 });
+    live(d, r, 12);
+    assert.ok(between(d, BED) < 0.2, `${between(d, BED)} from her bed`);
+  }
+});
+
+test('his fidgeting does not wake her', () => {
+  const d = new Dog(),
+    r = alone(BED.x - 1.4, BED.z + 0.6);
+  live(d, r, 60);
+  assert.ok(d.sleeping);
+  assert.ok(!d.news.includes('step'));
+});
+
+test('with him on top of her bed she finds another place to be', () => {
+  const r = alone(BED.x, BED.z - 0.08),
+    d = new Dog();
+  d.pat();
+  live(d, r, 20);
+  d.news = [];
+  live(d, r, 60);
+  // One walk to see if he has gone.
+  const steps = d.news.filter((n) => n === 'step').length;
+  assert.ok(steps < 12, `${steps} steps`);
+  assert.ok(d.sleeping && d.up < 0.05);
+});
+
+test('a neep she cannot get to does not put her off him', () => {
+  const r = alone(-2, 1.75),
+    d = woken(),
+    neep = new Room().loose.find((t) => t.kind === 'neep')!;
+  // On the go, with the kist between them.
+  Object.assign(neep, { x: 7.35, z: 1.75, vx: 3, vz: 0 });
+  r.loose.push(neep);
+  Object.assign(d, { x: 6.2, z: 1.75 });
+  for (let i = 0; i < 90; i++) d.step(1 / 60, r);
+  assert.ok(d.x > 5.8, 'she tries');
+  r.loose.pop();
+  live(d, r, 6);
+  assert.ok(between(d, r) < 2, `${between(d, r)} from him`);
+});

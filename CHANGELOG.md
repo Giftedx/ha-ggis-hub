@@ -22,6 +22,15 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Fixed
 
+- On a device that draws 30 pictures a second and no more, such as a phone that saves its battery, the room
+  got plainer or softer each time it was opened. It now remembers that less detail did not help.
+- The curling stone could slide in behind the stool by the fire, where he could not reach it.
+- Sent home and stopped by the stone, he could rock back in at the door he had come out of.
+- Tattie ran on the spot, or up and down, for as long as he sat where she could not get beside him. She
+  now gives up until he moves, and lies down where she is if he is on her bed.
+- Tattie woke each time he fidgeted near her bed.
+- The crown for a full book never came if the book was open 6.5 seconds after he was home. It now waits
+  until the book is shut.
 - A machine that takes 0.4 seconds or more to draw each picture gets plainer and softer ones. Each one was
   taken for a pause, so the machines that needed help the most got none.
 - The falling snow behind the blue door drifts. All of it jumped 0.4 m sideways together every 20 seconds.
