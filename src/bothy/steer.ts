@@ -15,6 +15,9 @@ export interface Goal {
   stage: number;
   /** Seconds on the way. He gives up in the end: something may be in the road. */
   t: number;
+  /** The nearest he has been, and for how many seconds he has come no nearer. */
+  best?: number;
+  held?: number;
 }
 const GIVE_UP = 4.5;
 
@@ -60,9 +63,19 @@ export function onward(goal: Goal, x: number, z: number, dt: number): [Lean | nu
     d = Math.hypot(dx, dz);
   if (d < (then ? 0.55 : 0.3) || t > GIVE_UP)
     return [null, then && stage === 0 ? { x: then.x, z: then.z, then, stage: 1, t: 0 } : null];
-  const k = then && stage === 1 ? 0.8 : Math.min(1, Math.max(0.25, d / 1.5));
+  const k = then && stage === 1 ? 0.8 : Math.min(1, Math.max(0.25, d / 1.5)),
+    { best = Infinity, held = 0 } = goal;
+  // Up against something. Round it for half a second, by the side that has more room, and try again.
+  if (held > 0.4) {
+    const side = dz * x - dx * z > 0 ? k / d : -k / d;
+    return [
+      { x: -dz * side, z: dx * side },
+      held < 0.9 ? { ...goal, t, held: held + dt } : { ...goal, t, best: d, held: 0 },
+    ];
+  }
+  const nearer = d < best - 0.02;
   return [
     { x: (dx / d) * k, z: (dz / d) * k },
-    { ...goal, t },
+    { ...goal, t, best: nearer ? d : best, held: nearer ? 0 : held + dt },
   ];
 }

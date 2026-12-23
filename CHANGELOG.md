@@ -24,6 +24,8 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 - On a device that draws 30 pictures a second and no more, such as a phone that saves its battery, the room
   got plainer or softer each time it was opened. It now remembers that less detail did not help.
+- A click on the moor door did nothing if he was in the corner between the stool and the back wall. He pushed at
+  the stool until he gave up. Now he goes round what is in his way.
 - The curling stone could slide in behind the stool by the fire, where he could not reach it.
 - Sent home and stopped by the stone, he could rock back in at the door he had come out of.
 - Tattie ran on the spot, or up and down, for as long as he sat where she could not get beside him. She

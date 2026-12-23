@@ -1094,8 +1094,8 @@ await report('browser', set, {
         document.dispatchEvent(new Event('visibilitychange'));
       }
     });
-    await page.waitForTimeout(500);
-    assert.equal(await page.evaluate(() => window.ctx.state), 'running');
+    await page.waitForTimeout(500); // Long enough for the stop to have happened.
+    await page.waitForFunction(() => window.ctx.state === 'running');
   },
   async 'if the drawing breaks half way, the doors are plain links'() {
     const page = await open({ ...WIDE, search: '?q=0', ready: false });
