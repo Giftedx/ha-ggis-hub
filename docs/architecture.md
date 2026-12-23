@@ -13,7 +13,7 @@ files; this is what they promise each other.
 solid things. `src/bothy/sim.ts` moves the haggis and whatever he can bump. `src/main.ts` runs the
 page: it feeds input in, steps the physics, and hands what happened to the files that draw and play.
 
-`plan.ts`, `sim.ts`, `steer.ts`, `view.ts` and `dog.ts` decide things. They do not import three.js,
+`plan.ts`, `sim.ts`, `steer.ts`, `view.ts`, `dog.ts` and `bursts.ts` decide things. They do not import three.js,
 read a clock or use random numbers, so the same pushes always end in the same room, and Node can test
 them. The rest of `src/bothy/` decides nothing. Lose the drawing and the words and links remain.
 

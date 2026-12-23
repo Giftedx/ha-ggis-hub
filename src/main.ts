@@ -2,7 +2,6 @@ import './style.css';
 import {
   Matrix4,
   NoToneMapping,
-  type Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Quaternion,
@@ -32,7 +31,7 @@ import { Coo } from './bothy/coo.ts';
 import { Dog, doorOf } from './bothy/dog.ts';
 import { DOORS, type DoorPlan } from './bothy/plan.ts';
 import { Doors, SILL_Z, type Portal } from './bothy/doors.ts';
-import { bangs, fireworks, hangUp } from './bothy/festive.ts';
+import { hangUp } from './bothy/festive.ts';
 import { Fire, buildBeams } from './bothy/fire.ts';
 import { Haggis } from './bothy/haggis.ts';
 import { Keepsakes } from './bothy/keepsakes.ts';
@@ -41,6 +40,7 @@ import { Ledger } from './bothy/ledger.ts';
 import { Light } from './bothy/light.ts';
 import { Tattie } from './bothy/tattie.ts';
 import { Wireless } from './bothy/wireless.ts';
+import { Night } from './bothy/night.ts';
 import { buildOutside, time } from './bothy/outside.ts';
 import { Lens } from './bothy/post.ts';
 import { buildRoom } from './bothy/room.ts';
@@ -182,9 +182,9 @@ async function start(): Promise<void> {
   await breath();
   const built = await buildRoom(Math.min(8, gl.capabilities.getMaxAnisotropy()), breath);
   await breath();
-  scene.add(built.group, buildOutside(season));
-  const beams = buildBeams();
-  scene.add(beams);
+  const outside = buildOutside(season),
+    beams = buildBeams();
+  scene.add(built.group, outside.group, beams.group);
   const fire = new Fire(quality > 1);
   scene.add(fire.group);
   const doors = await Doors.hang(quality, occasion, breath);
@@ -202,6 +202,7 @@ async function start(): Promise<void> {
 
   const light = new Light(built.lanterns, quality > 1);
   scene.add(light.group);
+  const night = new Night(scene, outside, beams.dark, light, occasion === 'hogmanay', calm);
   const stir = new Stir(built.lanterns, built.plates, built.kettle);
   const mantel = new Keepsakes();
   mantel.set(Object.keys(progress.load().doorEntries).filter((id) => id !== fresh()));
@@ -271,6 +272,10 @@ async function start(): Promise<void> {
   tunes.onchange = (playing) => {
     musicBtn.setAttribute('aria-pressed', String(playing));
   };
+  tunes.onnext = () => {
+    const was = settings.load();
+    settings.save({ ...was, music: { ...was.music, trackIndex: tunes.track } });
+  };
   quiet = () => {
     if (tunes.playing) void tunes.toggle();
     sound.on = false;
@@ -304,15 +309,12 @@ async function start(): Promise<void> {
     );
 
   /* ---------- the bothy book ---------- */
-  let party: { left: number; sky: Object3D } | null = null;
   const celebrate = (): void => {
     haggis.gild();
     twin.gild();
     coo.jump();
     say('That’s the book full. He’s got a better crown for it.', 7);
-    if (calm || party) return;
-    party = { left: 45, sky: fireworks() };
-    scene.add(party.sky);
+    night.begin();
   };
   /** He was on his way out when it was filled, and is back. */
   const wellDone = (id: string): void => {
@@ -341,11 +343,18 @@ async function start(): Promise<void> {
     hands.letGo();
     ledger.turn();
     sound.page();
-    openBook(() => {
-      // As it was before anybody came.
-      emptied = true;
-      location.reload();
-    }, picture);
+    openBook(
+      () => {
+        // As it was before anybody came.
+        emptied = true;
+        location.reload();
+      },
+      picture,
+      () => {
+        say('That’s the Merry Dancers out.', 5);
+        night.begin();
+      }
+    );
   };
   $('book').onclick = read;
 
@@ -640,11 +649,7 @@ async function start(): Promise<void> {
   const tick = (dt: number, draw = true): void => {
     const then = time.value;
     time.value += calm ? dt * 0.4 : dt;
-    if ((occasion === 'hogmanay' || party) && bangs(then, time.value)) sound.thud();
-    if (party && (party.left -= dt) < 0) {
-      party.sky.removeFromParent();
-      party = null;
-    }
+    if (night.update(dt, then)) sound.thud();
     if (going) frameDoor(dt);
     else {
       const w = hands.wish(dt);
@@ -827,6 +832,7 @@ async function start(): Promise<void> {
           calls: gl.info.render.calls,
           ready,
           kept: mantel.kept,
+          dark: night.dark,
           held: { ...gl.info.memory, programs: gl.info.programs?.length },
         }),
         camera,

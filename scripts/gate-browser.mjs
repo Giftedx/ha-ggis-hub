@@ -431,6 +431,12 @@ await report('browser', set, {
       'pause',
       'play',
     ]);
+    // One runs on into the next, and that is where it is taken up again.
+    const kept = await page.evaluate(() => {
+      window.tune.dispatchEvent(new Event('ended'));
+      return JSON.parse(localStorage.getItem('ggis_hub_settings')).music;
+    });
+    assert.deepEqual(kept, { enabled: true, trackIndex: 1 });
     // Stopped from somewhere else: headphones, or a lock screen.
     await page.evaluate(() => window.tune.dispatchEvent(new Event('pause')));
     await page.waitForSelector('#music[aria-pressed=false]');
@@ -668,9 +674,27 @@ await report('browser', set, {
     await page.evaluate(() => window.bothy.greet());
     assert.equal(await crown(), true);
     await page.getByText('That’s the book full.').waitFor();
+    // Night falls for him, and it is dawn again after.
+    const dark = () => page.evaluate(() => window.bothy.state().dark);
+    const pass = (secs) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n; i++) window.bothy.tick(0.05, false);
+      }, secs * 20);
+    await pass(15);
+    assert.equal(await dark(), 1);
+    await run(page, 0.1);
+    await pass(60);
+    assert.equal(await dark(), 0);
     await page.reload();
     await page.waitForFunction(() => window.bothy);
     assert.equal(await crown(), true);
+    assert.equal(await dark(), 0);
+    // It can be had again from the book.
+    await page.locator('#book').click();
+    await page.getByRole('button', { name: 'Bring on the night' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await pass(15);
+    assert.equal(await dark(), 1);
   },
   async 'a book from a later version is left as it is'() {
     const later = '{"schema":2,"deeds":["who knows"]}';

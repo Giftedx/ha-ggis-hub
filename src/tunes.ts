@@ -12,6 +12,8 @@ export class Tunes {
   private cutShort = false;
   /** Told whenever it starts or stops, also when that was a lock screen or a pair of headphones. */
   onchange: (playing: boolean) => void = () => undefined;
+  /** Told when one tune runs on into the next. */
+  onnext: () => void = () => undefined;
 
   constructor(public track: number) {
     this.track = track % TUNES.length;
@@ -26,6 +28,7 @@ export class Tunes {
     tune.onended = () => {
       this.track = (this.track + 1) % TUNES.length;
       this.load();
+      this.onnext();
       void tune.play().catch(() => undefined);
     };
   }

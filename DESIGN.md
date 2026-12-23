@@ -130,7 +130,8 @@ and has a button at the top of the page and the key B.
 - Doing it writes it in, with a stamp and the day. A slip of paper in the corner says so, a page of
   the book turns, and its button is lit until it has been read.
 - Below that: times here, times through a door, the best stone, and the days he was here for.
-- When every line is written in there are fireworks over the glen, and his crown is gold from then on.
+- When every line is written in his crown is gold from then on, and [night falls](#night) for him. The
+  book has a button after that to bring it on again.
 - It looks like a book: cream pages, oxblood boards, a gutter down the middle. One page on a phone.
 - It says that it is kept in the browser and nowhere else, and it can be emptied, if asked twice.
 - It makes a postcard: the room as it is that minute, "Frae the bothy", the day, and a stamp for each line
@@ -140,8 +141,8 @@ and has a button at the top of the page and the key B.
 ## Seasons
 
 The glen out of the window keeps the time of year, by the visitor's own calendar and as it is in
-Scotland (`LOOKS` in `src/bothy/outside.ts`). The sun, the sky and the light in the room do not change:
-it is always dawn. `?season=winter`, `spring`, `summer` or `autumn` shows one early.
+Scotland (`LOOKS` in `src/bothy/outside.ts`). The sun, the sky and the light in the room do not change
+with it. `?season=winter`, `spring`, `summer` or `autumn` shows one early.
 
 | Months | Out of the window |
 |---|---|
@@ -153,15 +154,26 @@ it is always dawn. `?season=winter`, `spring`, `summer` or `autumn` shows one ea
 ## Days
 
 A few days are kept, by the visitor's own calendar (`src/app/almanac.ts`). It is one thing hung from
-the big beam and a line to go with it, and the light does not change. `?on=andrew`, `yule`,
+the big beam and a line to go with it. The light changes only at Hogmanay. `?on=andrew`, `yule`,
 `hogmanay` or `burns` shows a day early.
 
 | Days | What |
 |---|---|
 | 30 November | Saltires |
 | 18 December to 5 January | A string of coloured lights that come and go slowly. On the summit the Chef has a red hat on, and there is a tree, as in his game |
-| 31 December to 2 January | The lights, and fireworks a long way off over the glen |
+| 31 December to 2 January | The lights, and it is [night](#night) all day |
 | 25 January | Saltires and tartan by turns |
+
+## Night
+
+It is always dawn here, except at the bells and for whoever fills the book. Keep it that rare.
+
+- The sun goes back down behind the hills in six seconds. The Merry Dancers come out over the glen and lie
+  in the loch, the lanterns come up, and what light is left is the moon's.
+- Fireworks go up over the hill, and each lights the room in its own colour. That light swells and dies away
+  and never comes more than three times in a second (`src/bothy/bursts.test.ts`).
+- For a full book it lasts a minute, and then the sun comes up. At Hogmanay it stays.
+- With reduced motion it still gets dark, but there are no fireworks.
 
 ## Movement
 

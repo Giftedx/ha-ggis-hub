@@ -224,22 +224,23 @@ export class Fire {
 const HIDE = new Matrix4().makeScale(0, 0, 0);
 
 /** Slanting light from the opening, and the dust you only see because of it. */
-export function buildBeams(): Group {
-  const g = new Group();
+export function buildBeams(): { group: Group; dark: { value: number } } {
+  const g = new Group(),
+    dark = { value: 0 };
   const mat = (seed: number): ShaderMaterial =>
     new ShaderMaterial({
-      uniforms: { t: time, grit, seed: { value: seed } },
+      uniforms: { t: time, dark, grit, seed: { value: seed } },
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
       side: DoubleSide,
       vertexShader:
         'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float t, seed; varying vec2 u; ${NOISE}
+      fragmentShader: `uniform float t, dark, seed; varying vec2 u; ${NOISE}
       void main() {
         float bars = fbm(vec3(u.x * 5. + seed, seed, t * .05)), a = smoothstep(.42, .75, bars);
         a *= smoothstep(0., .22, u.x) * smoothstep(1., .78, u.x) * smoothstep(1., .9, u.y) * pow(max(u.y, 0.), 1.5) * smoothstep(0., .1, u.y);
-        gl_FragColor = vec4(vec3(1., .54, .25) * a * .026, 1.);
+        gl_FragColor = vec4(vec3(1., .54, .25) * a * .026 * (1. - dark), 1.);
       }`,
     });
   for (let i = 0; i < 5; i++) {
@@ -285,5 +286,5 @@ export function buildBeams(): Group {
   );
   dust.frustumCulled = false;
   g.add(dust);
-  return g;
+  return { group: g, dark };
 }

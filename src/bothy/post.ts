@@ -16,7 +16,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { SUN } from './outside.ts';
+import { SUN, UP } from './outside.ts';
 
 const LEVELS = 6;
 /** Which of the halvings the beams are cut from: a quarter of the size is plenty. */
@@ -209,7 +209,10 @@ export class Lens {
     // How far off the middle of the picture the sun is, and how much it matters from here.
     const sun = this.at.copy(SUN).project(this.camera),
       off = Math.max(Math.abs(sun.x), Math.abs(sun.y)),
-      shine = this.indoors && sun.z < 1 ? 0.3 * Math.max(0, Math.min(1, (1.25 - off) * 4)) : 0;
+      // Down behind the hills it has no beams, and what is bright round there is the fire.
+      high = Math.max(0, SUN.y / UP),
+      shine =
+        this.indoors && sun.z < 1 ? 0.3 * high * Math.max(0, Math.min(1, (1.25 - off) * 4)) : 0;
     grade.uniforms.shine!.value = shine;
     if (shine > 0) {
       (smear.uniforms.sun!.value as Vector2).set(sun.x / 2 + 0.5, sun.y / 2 + 0.5);

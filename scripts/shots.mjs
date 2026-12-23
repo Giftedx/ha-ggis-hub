@@ -32,6 +32,13 @@ const SHOTS = DOCS
   ? {
       room: { view: D, up: true, to: 'docs/images/room.jpg' },
       phone: { view: P, to: 'docs/images/phone.jpg' },
+      night: {
+        view: D,
+        up: true,
+        css: '#say { visibility: hidden }',
+        more: '&on=hogmanay&season=winter',
+        to: 'docs/images/night.jpg',
+      },
       ...Object.fromEntries(
         Object.entries(doors([1], H)).map(([k, s]) => [
           k,
@@ -62,10 +69,10 @@ const SHOTS = DOCS
 
 const set = await stage();
 mkdirSync(DOCS ? 'docs/images' : where, { recursive: true });
-const take = async (name, { view, at, up, door, t = 1, css, crop, near, to }) => {
+const take = async (name, { view, at, up, door, t = 1, css, crop, near, more = '', to }) => {
   const page = await set.open({
     at: 'https://elsewhere.example/',
-    search: '?still&q=2',
+    search: `?still&q=2${more}`,
     viewport: { width: view[0], height: view[1] },
     hasTouch: view[0] < 600,
   });

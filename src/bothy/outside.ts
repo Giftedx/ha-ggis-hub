@@ -34,6 +34,10 @@ import {
 export const SUN = new Vector3(-7, 13, -185);
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 export const time = { value: 0 };
+/** 0 is dawn, as it always is here but for the bells, and 1 is the middle of the night. */
+const dark = { value: 0 };
+/** How high the sun is when it is up. */
+export const UP = SUN.y;
 
 /** What grows out there, and how much of it is under snow. Colours are as paint. */
 interface Look {
@@ -101,21 +105,47 @@ const LOOKS: Readonly<Record<Season, Look>> = {
   },
 };
 
-export function buildOutside(season: Season): Group {
+export interface Outside {
+  readonly group: Group;
+  /** Takes the sun down behind the hills: 0 is as it was, 1 is night. */
+  nightfall(to: number): void;
+}
+
+export function buildOutside(season: Season): Outside {
   const look = LOOKS[season];
   const g = new Group();
   const sky = new Mesh(
     new PlaneGeometry(620, 260),
     new ShaderMaterial({
-      uniforms: { t: time, grit, sun: { value: SUN } },
+      uniforms: { t: time, dark, grit, sun: { value: SUN } },
       depthWrite: false,
       fog: false,
       vertexShader:
         'varying vec3 p; void main() { p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
       fragmentShader: /* glsl */ `
-      uniform float t; uniform vec3 sun; varying vec3 p; ${NOISE}
-      void main() {
-        float h = (p.y - 2.) / 72.;
+      uniform float t, dark; uniform vec3 sun; varying vec3 p; ${NOISE}
+      /** The Merry Dancers: two curtains, sharp along the foot, that fold and go up in rays. */
+      vec3 dancers(float h) {
+        vec3 c = vec3(0.);
+        for (int i = 0; i < 2; i++) {
+          float k = float(i), x = p.x * .016 + k * 3.7;
+          float fold = fbm(vec3(x * 1.5 + t * .022, t * .03, 5. + k)) - .5;
+          float up = h - .20 - k * .15 - fold * .55;
+          float rays = .35 + .65 * vnoise(vec3((x + fold * .9) * 26., t * .22, k * 9.));
+          float some = smoothstep(.22, .6, vnoise(vec3(x * 1.3 - t * .03, 3. + t * .02, k * 5.)));
+          float a = smoothstep(-.012, .03, up) * exp(-max(up, 0.) * mix(5.5, 3.4, rays)) * rays * some;
+          c += mix(vec3(.10, .95, .42), vec3(.55, .16, .85), smoothstep(.05, .42, up)) * a * mix(1.5, .9, k);
+        }
+        return c;
+      }
+      vec3 night(float h) {
+        vec3 c = mix(vec3(.035, .060, .150), vec3(.008, .012, .050), smoothstep(0., .75, h));
+        vec2 q = p.xy * .42, cell = floor(q);
+        float n = h31(vec3(cell, 3.)), d = length(fract(q) - .5 - .3 * vec2(h31(vec3(cell, 7.)) * 2. - 1., h31(vec3(cell, 9.)) * 2. - 1.));
+        c += vec3(.9, .95, 1.2) * step(.86, n) * smoothstep(.26, .0, d) * (.65 + .35 * sin(t * (1. + n) + n * 90.));
+        return c + dancers(h);
+      }
+      vec3 dawn(float h) {
         vec2 d = (p.xy - sun.xy) / vec2(1.25, 1.);
         float near = exp(-length(d) / 42.);
         vec3 c = mix(vec3(.88, .25, .08), vec3(.66, .16, .19), smoothstep(.0, .20, h));
@@ -135,7 +165,12 @@ export function buildOutside(season: Season): Group {
         }
         float r = length(p.xy - sun.xy);
         c += vec3(5., 2.7, 1.0) * smoothstep(4.6, 3.8, r) + vec3(1.0, .4, .08) * exp(-r / 8.);
-        gl_FragColor = vec4(c, 1.);
+        return c;
+      }
+      void main() {
+        float h = (p.y - 2.) / 72.;
+        // Only while one turns into the other are there two to draw.
+        gl_FragColor = vec4(dark <= 0. ? dawn(h) : dark >= 1. ? night(h) : mix(dawn(h), night(h), dark), 1.);
       }`,
     })
   );
@@ -281,11 +316,11 @@ export function buildOutside(season: Season): Group {
   const loch = new Mesh(
     new PlaneGeometry(240, 150),
     new ShaderMaterial({
-      uniforms: { t: time, grit, sun: { value: SUN } },
+      uniforms: { t: time, dark, grit, sun: { value: SUN } },
       vertexShader:
         'varying vec3 p; void main() { p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
       fragmentShader: /* glsl */ `
-      uniform float t; uniform vec3 sun; varying vec3 p; ${NOISE}
+      uniform float t, dark; uniform vec3 sun; varying vec3 p; ${NOISE}
       void main() {
         float away = clamp((-p.z - 30.) / 120., 0., 1.);
         float line = p.x - mix(-1.6, sun.x, away), wide = mix(1.6, 6., away);
@@ -294,6 +329,9 @@ export function buildOutside(season: Season): Group {
         float rip = vnoise(vec3(p.x * .5, p.z * 1.7 + t * .35, t * .2)) * vnoise(vec3(p.x * 1.4 - t * .2, p.z * 3.1, t * .3));
         c *= .82 + rip * .5;
         c += vec3(5.5, 3., 1.2) * smoothstep(.34, .62, rip) * exp(-abs(line) / wide);
+        // At night it has the Dancers in it.
+        vec3 deep = mix(vec3(.012, .022, .06), vec3(.05, .20, .16), away * (.5 + .5 * vnoise(vec3(p.x * .06, t * .05, 1.))));
+        c = mix(c, deep + vec3(.12, .7, .4) * smoothstep(.36, .62, rip) * .7, dark);
         gl_FragColor = vec4(c, 1.);
       }`,
     })
@@ -309,14 +347,14 @@ export function buildOutside(season: Season): Group {
     const mist = new Mesh(
       new PlaneGeometry(130, 7),
       new ShaderMaterial({
-        uniforms: { t: time, grit, k: { value: k } },
+        uniforms: { t: time, dark, grit, k: { value: k } },
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending,
         vertexShader:
           'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `uniform float t, k; varying vec2 u; ${NOISE}
-        void main() { float n = fbm(vec3(u.x * 11. + t * .03, u.y * 2.2, k * 9. + t * .02)); float a = smoothstep(.36, .8, n) * sin(u.y * 3.14) * k * .42;
+        fragmentShader: `uniform float t, dark, k; varying vec2 u; ${NOISE}
+        void main() { float n = fbm(vec3(u.x * 11. + t * .03, u.y * 2.2, k * 9. + t * .02)); float a = smoothstep(.36, .8, n) * sin(u.y * 3.14) * k * .42 * (1. - .85 * dark);
           gl_FragColor = vec4(mix(vec3(.34, .15, .27), vec3(.85, .34, .14), exp(-abs(u.x - .47) * 7.)) * a, a); }`,
       })
     );
@@ -325,7 +363,15 @@ export function buildOutside(season: Season): Group {
   }
   g.add(geese());
   if (season === 'winter') g.add(snowfall());
-  return g;
+  const [day, night] = [new Color(1, 1, 1), new Color(0.095, 0.15, 0.2)];
+  return {
+    group: g,
+    nightfall(to) {
+      dark.value = to;
+      SUN.y = UP - 26 * to;
+      flat.color.copy(day).lerp(night, to);
+    },
+  };
 }
 
 /** Not much of a fall. It is on its way over the hill. */
@@ -338,7 +384,7 @@ function snowfall(): Points {
   const m = new Points(
     g,
     new ShaderMaterial({
-      uniforms: { t: time },
+      uniforms: { t: time, dark },
       transparent: true,
       depthWrite: false,
       vertexShader: /* glsl */ `uniform float t; varying float a;
@@ -349,8 +395,8 @@ function snowfall(): Points {
           gl_PointSize = clamp(projectionMatrix[1][1] * 26. / -v.z, 1.5, 9.);
           a = smoothstep(0., .1, fall) * smoothstep(1., .9, fall) * mix(.95, .5, position.z);
         }`,
-      fragmentShader: `varying float a; void main() {
-        gl_FragColor = vec4(1.25, .85, .8, a * smoothstep(.5, .15, length(gl_PointCoord - .5))); }`,
+      fragmentShader: `uniform float dark; varying float a; void main() {
+        gl_FragColor = vec4(mix(vec3(1.25, .85, .8), vec3(.3, .4, .7), dark), a * smoothstep(.5, .15, length(gl_PointCoord - .5))); }`,
     })
   );
   m.frustumCulled = false;

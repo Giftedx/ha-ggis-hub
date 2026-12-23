@@ -17,6 +17,7 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 - The bedroom wall faded to white near the floor, where it was meant to have a skirting board. It has one.
 - The headlights on the moor had a hard edge.
+- Which tune was on is remembered when one has run on into the next.
 - **A script or style from the last deploy is now a 404.** The hub's own page was sent in its place,
   with a 200 and leave to keep it for a year, which could break the site for somebody who came in the
   middle of a deploy until they emptied their browser. An address with no door still gets the bothy.
@@ -80,6 +81,9 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Added
 
+- **Night falls** at Hogmanay, and for a minute when the book is full: the sun goes back down, the Merry
+  Dancers come out over the glen, and the fireworks light the room. The book can bring it on again.
+  Fireworks used to go off in the dawn, where they could hardly be seen.
 - **The glen has seasons.** Snow in winter, gorse in spring, heather in summer, bracken and gold larches in
   autumn, by the visitor's calendar, and a line about it for somebody coming back.
 - **The room is as you left it** when you come home from a game: the neeps and the stone are where they

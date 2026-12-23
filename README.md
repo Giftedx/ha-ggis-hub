@@ -28,6 +28,10 @@ Behind each open door is a real place from that door's game, not a picture of on
   </tr>
 </table>
 
+The glen out of the window keeps the seasons, and it is always dawn, except at Hogmanay:
+
+<img src="./docs/images/night.jpg" alt="The same room at night in winter, lit by the fire and a string of coloured lights. Green northern lights and fireworks are over the snowy glen." width="100%" />
+
 You do not have to play to get in. Every door also has a signboard at the bottom of the page, with a look through it and a line on what the game is. They are plain links: they are there before the room is, and they work with a keyboard, with a screen reader, without WebGL and without JavaScript.
 
 ## How it works
@@ -54,7 +58,7 @@ The whole room is made in code when the page opens: no models and no textures ar
 | `src/bothy/room.ts`, `roof.ts`, `outside.ts`, `fire.ts`, `coo.ts`, `haggis.ts`, `wireless.ts`, `ledger.ts` | The set and the cast |
 | `src/bothy/props.ts` | The neeps, the curling stone, and the dark under whatever stands on a floor |
 | `src/bothy/stir.ts` | What answers when something is bumped: lanterns, plates, dust |
-| `src/bothy/keepsakes.ts`, `festive.ts` | What he brings home from each game, and what is hung up on a few days of the year |
+| `src/bothy/keepsakes.ts`, `festive.ts`, `night.ts`, `bursts.ts` | What he brings home from each game, what is hung up on a few days of the year, and the night with the Merry Dancers |
 | `src/bothy/audio.ts` | Every sound but the music, made as it is needed |
 | `src/bothy/post.ts` | The lens: glow, sunbeams and colour |
 | `src/bothy/doors.ts` | Draws the place behind each door through the doorway |

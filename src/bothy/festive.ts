@@ -19,6 +19,7 @@ import {
   Vector3,
 } from 'three';
 import type { Occasion } from '../app/almanac.ts';
+import { ALL, CLIMB } from './bursts.ts';
 import { Mesher, noise, paint, rng } from './kit.ts';
 import { time } from './outside.ts';
 import { BACK_Z } from './plan.ts';
@@ -45,7 +46,6 @@ export function hangUp(day: Occasion): Group {
   if (day === 'yule' || day === 'hogmanay') {
     cord(0x1c2a1c);
     g.add(bulbs());
-    if (day === 'hogmanay') g.add(fireworks());
   } else {
     cord(0xd8ccb0);
     g.add(bunting(day));
@@ -135,23 +135,13 @@ function flags(): HTMLCanvasElement {
   return c;
 }
 
-const BURSTS = 3,
-  CLIMB = 1.1;
-/** How long one takes, and how far through the first of each kind starts. The shader does the same sums. */
-const span = (b: number): number => 5.2 + b * 1.3;
-/** Whether one was heard between two moments. Sound takes its time over the hill. */
-export function bangs(from: number, to: number): boolean {
-  const n = (t: number, b: number): number => Math.floor((t - CLIMB - 0.45) / span(b) + b * 0.37);
-  return [0, 1, 2].some((b) => n(to, b) > n(from, b));
-}
-
 /** Over the hill and a long way off, so that nobody is dazzled. */
 export function fireworks(): Points {
-  const each = 90,
+  const each = 260,
     r = rng(1231),
     way: number[] = [],
     which: number[] = [];
-  for (let b = 0; b < BURSTS; b++)
+  for (const b of ALL)
     for (let i = 0; i < each; i++) {
       const v = V(r() - 0.5, r() - 0.5, r() - 0.5)
         .normalize()
@@ -172,19 +162,19 @@ export function fireworks(): Points {
       vertexShader: `attribute vec2 which; uniform float t; varying vec3 c;
         float h(float n) { return fract(sin(n * 91.7) * 4375.5); }
         void main() {
-          float span = 5.2 + which.x * 1.3, k = t / span + which.x * .37, n = floor(k) * 7. + which.x, age = fract(k) * span;
-          vec3 at = vec3((h(n) - .5) * 34., 27. + h(n + 3.) * 15., 0.);
+          float span = 5.2 + which.x * 1.3, k = t / span + which.x * .37, n = mod(floor(k), 64.) * 7. + which.x, age = fract(k) * span;
+          vec3 at = vec3((h(n) - .5) * 40., 30. + h(n + 3.) * 20., 0.);
           float lift = clamp(age / ${CLIMB}, 0., 1.), out_ = max(0., age - ${CLIMB});
           vec3 p = at - vec3(0., 27. * (1. - lift) * (1. - lift), 0.);
-          p += position * 11. * (1. - exp(-out_ * 2.1)) - vec3(0., out_ * out_ * 1.5, 0.);
+          p += position * mix(13., 19., h(n + 2.)) * (1. - exp(-out_ * 2.1)) * mix(1., .82, which.y) - vec3(0., out_ * out_ * 1.5, 0.);
           float bright = out_ > 0. ? exp(-out_ * 1.5) * (.7 + .3 * sin(out_ * 40. + which.y * 60.)) : step(which.y, .04) * .5;
           vec3 hue = .5 + .5 * cos(6.283 * (h(n + 5.) + vec3(0., .33, .67)));
           c = mix(vec3(1., .8, .5), hue, .88) * bright * 6.;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
-          gl_PointSize = projectionMatrix[1][1] * 2.3;
+          gl_PointSize = projectionMatrix[1][1] * mix(3.6, 2., smoothstep(0., 2., out_));
         }`,
       fragmentShader:
-        'varying vec3 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c * max(0., 1. - d), 1.); }',
+        'varying vec3 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c * (pow(max(0., 1. - d), 3.) * 3. + max(0., 1. - d) * .35), 1.); }',
     })
   );
   p.position.set(-4, 0, -150);

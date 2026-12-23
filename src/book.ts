@@ -139,8 +139,12 @@ async function showPostcard(picture: () => HTMLCanvasElement, back: () => void):
   ways[0]!.focus();
 }
 
-/** `torn` is called if they tear everything out. `picture` takes one of the room. */
-export function openBook(torn: () => void, picture: () => HTMLCanvasElement): void {
+/** `torn` is called if they tear everything out. `picture` takes one of the room. `night` brings it on. */
+export function openBook(
+  torn: () => void,
+  picture: () => HTMLCanvasElement,
+  night: () => void
+): void {
   opened++;
   if (!dialog.open) dialog.showModal();
   const b = book.load(),
@@ -175,11 +179,16 @@ export function openBook(torn: () => void, picture: () => HTMLCanvasElement): vo
     make.ariaDisabled = 'true';
     make.textContent = 'Painting it';
     void showPostcard(picture, () => {
-      openBook(torn, picture);
+      openBook(torn, picture, night);
     }).catch(() => {
       make.ariaDisabled = null;
       make.textContent = 'It won’t come out. Try again?';
     });
+  });
+  // For whoever has filled it, as often as they like.
+  const again = button('go', 'Bring on the night', () => {
+    dialog.close();
+    night();
   });
   const title = el('h2', '', 'The Bothy Book');
   title.id = 'ledger-title';
@@ -214,7 +223,7 @@ export function openBook(torn: () => void, picture: () => HTMLCanvasElement): vo
         ),
         page(half, DEEDS.length),
         el('dl', '', ...facts.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))),
-        make,
+        el('p', '', make, ...(done < DEEDS.length ? [] : [again])),
         el(
           'footer',
           '',
