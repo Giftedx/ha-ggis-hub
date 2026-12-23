@@ -1,5 +1,5 @@
 // Accessibility: the WCAG 2.2 AA points this page could get wrong, checked by hand
-// rather than with a rules engine. The page is a canvas, two switches and three links.
+// rather than with a rules engine. The page is a canvas, a button, two switches and three links.
 import assert from 'node:assert/strict';
 import { report, run, stage } from './stage.mjs';
 
@@ -40,7 +40,7 @@ const readable = async (sel, on = sel, least = 4.5) => {
   return `${c.toFixed(1)}:1`;
 };
 
-const CONTROLS = ['#sound', '#music', '#doors > *'];
+const CONTROLS = ['#book', '#sound', '#music', '#doors > *'];
 await report(
   'a11y',
   set,
@@ -87,7 +87,7 @@ await report(
     },
     async '2.1.1, 2.4.3, 2.4.7 Tab reaches everything in order, and shows where it is'() {
       const seen = [];
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         await page.keyboard.press('Tab');
         const now = await page.evaluate(() => {
           const e = document.activeElement,
@@ -101,6 +101,7 @@ await report(
         seen.push(now.name);
       }
       assert.deepEqual(seen, [
+        'Book',
         'Sound',
         'Music',
         "Roll 'n' Haggis",
@@ -124,6 +125,25 @@ await report(
       await page.evaluate(() => {
         document.getElementById('arrive').hidden = true;
       });
+      return out.join(' ');
+    },
+    async '1.4.3, 2.4.3, 2.5.8, 4.1.2 the book can be read, used and shut'() {
+      await page.evaluate(() => window.bothy.did('neep'));
+      await page.locator('#book').focus();
+      await page.keyboard.press('Enter');
+      const pages = page.getByRole('dialog', { name: 'The Bothy Book' });
+      await pages.waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Close');
+      const out = [];
+      for (const words of ['h2', 'i', 'li b', 'li small', '.tally', 'dt', 'footer', 'footer a'])
+        out.push(await readable(`#ledger ${words}`, '#ledger section'));
+      out.push(await readable('#ledger .shut-book'));
+      for (const b of await pages.getByRole('button').all()) {
+        const { width, height } = await b.boundingBox();
+        assert.ok(width >= 24 && height >= 24, `${width} by ${height}`);
+      }
+      await page.keyboard.press('Escape');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'book');
       return out.join(' ');
     },
   },

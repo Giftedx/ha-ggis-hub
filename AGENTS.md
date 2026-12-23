@@ -21,7 +21,7 @@ not build from them. What changed and when is in [`CHANGELOG.md`](CHANGELOG.md).
   unit-tested, and must not import three.js or read a clock.
 - The other files in `src/bothy/` only draw or play. No unit test covers them, so look:
   `node scripts/shots.mjs <folder>` takes stills, `pnpm gates` plays the page.
-- `ggis_hub_settings` and `ggis_hub_save` are in visitors' browsers. Change their shape only with a
+- `ggis_hub_settings`, `ggis_hub_save` and `ggis_hub_book` are in visitors' browsers. Change their shape only with a
   migration.
 - The games are separate repositories. Never read or write their storage.
 - Saves and reports carry a keyless FNV-1a checksum. It is not a cryptographic signature, and

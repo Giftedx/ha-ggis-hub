@@ -22,6 +22,8 @@ export interface VersionedRecordCodec<T> {
   load(raw: string | null): T;
   /** Serialize a value into the current-schema signed envelope. */
   serialize(value: T): string;
+  /** Whether this was written by a later version, which knows things this one would lose. */
+  isLater(raw: string | null): boolean;
   /** Canonical digest of a digest-less record, for migrations verifying old envelopes. */
   digestForRecord(record: Record<string, unknown>): string;
 }
@@ -95,6 +97,15 @@ export function createVersionedRecordCodec<T>(
       return JSON.stringify({ ...signed, digest: digestForRecord(signed) });
     },
 
+    isLater(raw: string | null): boolean {
+      try {
+        const parsed: unknown = JSON.parse(raw ?? 'null');
+        return isRecord(parsed) && Number(parsed.schema) > config.schema;
+      } catch {
+        return false;
+      }
+    },
+
     digestForRecord,
   };
 }
@@ -135,6 +146,8 @@ export function createStoredRecordStore<T>(
         return;
       }
       try {
+        // The site has been rolled back. It will come forward again, and they will want this.
+        if (codec.isLater(storage.getItem(key))) return;
         storage.setItem(key, codec.serialize(value));
       } catch {
         // Blocked or quota-full storage: drop the save, keep the hub running.

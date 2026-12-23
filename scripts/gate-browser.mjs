@@ -490,6 +490,184 @@ await report('browser', set, {
     // And told which of them it cannot play, before going to the trouble.
     assert.equal(await page.getByText('Needs a computer').isVisible(), true);
   },
+  async 'the book keeps what was done, and starts clean when it is asked twice'() {
+    const page = await open(WIDE);
+    await run(page, 0.2);
+    await page.evaluate(() => window.bothy.greet());
+    await page.getByText('In the book: Had a word with the coo').waitFor();
+    assert.match((await saved(page, 'ggis_hub_book')).deeds.coo, /^\d{4}-\d\d-\d\d$/);
+    assert.match(await page.locator('#book').getAttribute('class'), /new/);
+
+    // Open on the table, it can be read, and he does not go rolling about behind it.
+    const was = await at(page);
+    await page.keyboard.press('b');
+    const pages = page.getByRole('dialog', { name: 'The Bothy Book' });
+    await pages.getByText('1 of 12 written in').waitFor();
+    assert.equal(await pages.locator('li').count(), 12);
+    assert.equal(await pages.locator('li.done').count(), 1);
+    await page.keyboard.down('ArrowRight');
+    await run(page, 0.5);
+    await page.keyboard.up('ArrowRight');
+    assert.equal((await at(page)).x, was.x);
+    await page.keyboard.press('Escape');
+    await pages.waitFor({ state: 'hidden' });
+    assert.doesNotMatch((await page.locator('#book').getAttribute('class')) ?? '', /new/);
+
+    await page.reload();
+    await page.waitForFunction(() => window.bothy);
+    // From across the room, too.
+    await run(page, 0.1);
+    await page.mouse.click(...(await onScreen(page, 'ledger')));
+    await pages.getByText('1 of 12 written in').waitFor();
+    await pages.getByRole('button', { name: 'Start a clean book' }).click();
+    assert.equal(await pages.locator('li.done').count(), 1);
+    await pages.getByRole('button', { name: /can’t be undone/ }).click();
+    await page.waitForFunction(() => window.bothy?.room && !document.querySelector('.done'));
+    assert.deepEqual((await saved(page, 'ggis_hub_book')).deeds, {});
+    assert.equal((await saved(page, 'ggis_hub_save')).visits, 1);
+  },
+  async 'everything in the book can be done by rolling about'() {
+    const page = await open(WIDE);
+    // Each from where somebody could have rolled to, at a speed he can reach.
+    const roll = (x, z, vx, vz, secs) =>
+      page
+        .evaluate(
+          ([x, z, vx, vz]) => Object.assign(window.bothy.room, { x, z, vx, vz }),
+          [x, z, vx, vz]
+        )
+        .then(() => run(page, secs));
+    await roll(5.1, -0.2, 5.5, -5.5, 1); // the dresser
+    await roll(-6, 0.55, -5, 0, 1); // the barrel
+    await roll(0, -1.7, 0, -6, 1); // the fire
+    const deeds = async () => Object.keys((await saved(page, 'ggis_hub_book')).deeds);
+    for (const d of ['plates', 'barrel', 'hot']) assert.ok((await deeds()).includes(d), d);
+    await page.evaluate(() => {
+      const { room } = window.bothy,
+        neep = room.loose.find((l) => l.kind === 'neep');
+      Object.assign(neep, { x: 0, z: -2.5, vx: 0, vz: -4 });
+    });
+    await run(page, 2);
+    assert.ok((await deeds()).includes('neep'), 'neep');
+    // Sat on the rug, once he has been somewhere.
+    await page.keyboard.down('ArrowLeft');
+    await run(page, 0.2);
+    await page.keyboard.up('ArrowLeft');
+    await roll(-0.9, -1.4, 0, 0, 23);
+    assert.ok((await deeds()).includes('rest'), 'rest');
+  },
+  async 'keys can use whatever he is beside'() {
+    const page = await open(WIDE);
+    const deeds = async () => Object.keys((await saved(page, 'ggis_hub_book'))?.deeds ?? {});
+    const beside = async (x, z) => {
+      await page.evaluate(
+        ([x, z]) => Object.assign(window.bothy.room, { x, z, vx: 0, vz: 0 }),
+        [x, z]
+      );
+      await run(page, 0.1);
+      await page.keyboard.press('e');
+    };
+    await beside(1.4, -1.9);
+    assert.deepEqual(await deeds(), ['coo']);
+    await beside(1.9, 0.3); // Nothing here but her.
+    assert.ok((await deeds()).includes('tattie'), 'tattie');
+    await beside(2.6, -1.9);
+    await page.getByRole('dialog', { name: 'The Bothy Book' }).waitFor();
+  },
+  async 'a full book gets him the good crown, for good'() {
+    const page = await open({
+      ...WIDE,
+      init: () => {
+        const ids = `roll-n-haggis wild-haggis-survivors just-five-more-minutes tattie neep hot plates barrel stone tune rest`;
+        window.fill = ids.split(' ');
+      },
+    });
+    await run(page, 0.1);
+    const crown = () => page.evaluate(() => window.bothy.haggis.gold);
+    assert.equal(await crown(), false);
+    await page.evaluate(() => {
+      for (const id of window.fill) window.bothy.did(id);
+    });
+    assert.equal(await crown(), false);
+    await page.evaluate(() => window.bothy.greet());
+    assert.equal(await crown(), true);
+    await page.getByText('That’s the book full.').waitFor();
+    await page.reload();
+    await page.waitForFunction(() => window.bothy);
+    assert.equal(await crown(), true);
+  },
+  async 'a book from a later version is left as it is'() {
+    const later = '{"schema":2,"deeds":["who knows"]}';
+    const page = await open({
+      ...WIDE,
+      init: () => localStorage.setItem('ggis_hub_book', '{"schema":2,"deeds":["who knows"]}'),
+    });
+    await run(page, 0.1);
+    await page.evaluate(() => window.bothy.greet());
+    assert.equal(await page.evaluate(() => localStorage.getItem('ggis_hub_book')), later);
+  },
+  async 'nowhere to keep things: it all works until the page is shut'() {
+    const page = await open({
+      ...WIDE,
+      init: () => {
+        for (const k of ['localStorage', 'sessionStorage'])
+          Object.defineProperty(window, k, {
+            get() {
+              throw new DOMException('blocked', 'SecurityError');
+            },
+          });
+      },
+    });
+    await run(page, 0.1);
+    await page.evaluate(() => window.bothy.greet());
+    await page.locator('#book').click();
+    await page.getByText('1 of 12 written in').waitFor();
+  },
+  async 'a card that stays away leaves the plain page, and the room is back when it is'() {
+    const page = await open({ ...WIDE, search: '?q=0' + '&awake', ready: false });
+    await page.waitForFunction(
+      () => performance.getEntriesByName('hubFirstFrame').length > 0,
+      null,
+      {
+        timeout: 60000,
+      }
+    );
+    const lose = (what) =>
+      page.evaluate((what) => {
+        const gl = document.getElementById('view').getContext('webgl2');
+        window.card ??= gl.getExtension('WEBGL_lose_context');
+        window.card[what]();
+      }, what);
+    const flat = () => page.evaluate(() => document.body.classList.contains('flat'));
+    await lose('loseContext');
+    await page.waitForSelector('body.flat', { timeout: 20000 });
+    // The doors are plain links until then.
+    const [name, , route] = DOORS[0];
+    assert.equal(await page.getByRole('link', { name }).getAttribute('href'), route);
+    await lose('restoreContext');
+    await page.waitForFunction(() => !document.body.classList.contains('flat'));
+    assert.equal(await flat(), false);
+    set.problems.splice(0); // It says so in the console, as it should.
+  },
+  async 'if the drawing breaks half way, the doors are plain links'() {
+    const page = await open({ ...WIDE, search: '?q=0', ready: false });
+    await page.waitForFunction(
+      () => performance.getEntriesByName('hubFirstFrame').length > 0,
+      null,
+      {
+        timeout: 60000,
+      }
+    );
+    await page.evaluate(() => {
+      WebGL2RenderingContext.prototype.drawArrays = WebGL2RenderingContext.prototype.drawElements =
+        () => {
+          throw new Error('it broke');
+        };
+    });
+    await page.waitForSelector('body.flat', { timeout: 20000 });
+    await page.getByRole('link', { name: 'Wild Haggis' }).click();
+    await page.waitForURL((u) => u.pathname === '/wild/');
+    set.problems.splice(0); // It says so in the console, as it should.
+  },
   async 'an address that leads nowhere comes here, and is told so'() {
     const page = await open({ search: 'nae/such/place?q=0', ready: false });
     await page.getByText('There’s no door by that name.').waitFor({ timeout: 60000 });

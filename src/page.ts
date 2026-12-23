@@ -36,6 +36,21 @@ export const say = ((): ((text: string, secs?: number) => void) => {
     off = window.setTimeout(hush, secs * 1000);
   };
 })();
+/** A word in the corner that something has been written in the book. */
+export const slip = ((): ((what: string) => void) => {
+  const p = $('slip');
+  let off = 0;
+  return (what) => {
+    p.textContent = `In the book: ${what}`;
+    p.classList.add('on');
+    document.body.classList.add('slipped');
+    clearTimeout(off);
+    off = window.setTimeout(() => {
+      p.classList.remove('on');
+      document.body.classList.remove('slipped');
+    }, 4200);
+  };
+})();
 export const hush = (): void => {
   $('say').classList.remove('on');
 };

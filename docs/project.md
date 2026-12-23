@@ -20,7 +20,7 @@ they share is the joke, the Highlands and the voice ([haggis canon](haggis-canon
   ([ADR-0006](decisions/0006-hub-visual-direction-highland-dawn-bothy.md)).
 - **The way in is always a link.** Everything in the room can also be reached by a plain link, with a
   keyboard, with a screen reader, without WebGL and without JavaScript.
-- **Saves outlive us.** `ggis_hub_settings` and `ggis_hub_save` are in visitors' browsers. They change
+- **Saves outlive us.** `ggis_hub_settings`, `ggis_hub_save` and `ggis_hub_book` are in visitors' browsers. They change
   shape only with a migration and a test that holds the old bytes.
 - **Gates are not weakened to pass.** Fix the page, or say in the same change why the limit was wrong.
 - **A checksum is not a signature.** Saves and reports carry an FNV-1a checksum with no key. It finds

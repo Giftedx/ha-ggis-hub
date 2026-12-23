@@ -1,5 +1,6 @@
 // The bothy: every stone, slab, plank and plate. Built once when the page opens.
 import {
+  BoxGeometry,
   CanvasTexture,
   CatmullRomCurve3,
   Color,
@@ -317,7 +318,7 @@ export async function buildRoom(
       y += h;
     }
   }
-  for (let x = -OPENING.half; x < OPENING.half; ) {
+  for (let x = -OPENING.half; x < OPENING.half;) {
     const w = lerp(0.32, 0.6, r());
     if (Math.abs(x + w / 2) > HEARTH.half - 0.1) {
       stone.add(
@@ -821,6 +822,23 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
       on(0.6, 1.05, 0.05).multiply(new Matrix4().makeScale(1.4, 0.72, 0.9)),
       (p) => paint(0xc78338).lerp(paint(0x7a4218), noise(p.x * 14, p.y * 14, p.z * 14))
     );
+    // A plate of shortbread.
+    turn(
+      [
+        [0.001, 0],
+        [0.13, 0.0],
+        [0.19, 0.03],
+      ],
+      on(-0.12, 0.955, 0.2),
+      paint(0xf2ead8),
+      glaze
+    );
+    for (let i = 0; i < 4; i++)
+      soft.add(
+        chunk(0.17, 0.035, 0.055, 0.008, 0),
+        on(-0.14 + i * 0.012, 0.99 + i * 0.033, 0.2 + (i % 2 ? 0.02 : -0.02), i * 0.8),
+        paint(0xe2b56c)
+      );
   }
   // Kist with cushions.
   {
@@ -894,7 +912,7 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
         paint(0x4a4240)
       );
   }
-  // Creepie stool, with a plate of shortbread.
+  // Creepie stool, with the bothy book on it.
   {
     const x = 2.3,
       z = -3.05;
@@ -917,22 +935,35 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
         1
       );
     }
-    turn(
-      [
-        [0.001, 0],
-        [0.13, 0.0],
-        [0.19, 0.03],
-      ],
-      at(x, 0.5, z),
-      paint(0xf2ead8),
-      glaze
+    // The bothy book, open, and propped up so that it can be seen from across the room.
+    const page = BOOK.clone().multiply(at(0, 0.02, 0)),
+      cream = paint(0xf3e6c4),
+      ink = paint(0x4a3440);
+    soft.add(chunk(0.7, 0.03, 0.46, 0.012, 0), BOOK, paint(0x6b1f24));
+    for (const s of [-1, 1]) {
+      const leaf = new BoxGeometry(0.31, 0.03, 0.41, 5, 1, 1),
+        p = leaf.attributes.position!;
+      // Open pages rise from the spine, and fall away again.
+      for (let i = 0; i < p.count; i++) {
+        const out = (p.getX(i) * s + 0.155) / 0.31;
+        if (p.getY(i) > 0) p.setY(i, 0.012 + Math.sin(Math.min(1, out * 1.35) * Math.PI) * 0.028);
+      }
+      soft.add(leaf, page.clone().multiply(at(s * 0.16, 0.012, 0)), cream);
+      for (let i = 0; i < 7; i++)
+        soft.add(
+          chunk(0.2 - ((i * 3 + (s > 0 ? 2 : 0)) % 5) * 0.018, 0.004, 0.012, 0.001, 0, 0, 1, 1, 1),
+          page.clone().multiply(at(s * 0.165, 0.049, -0.14 + i * 0.046, 0, 0, s * -0.05)),
+          ink
+        );
+    }
+    soft.add(
+      chunk(0.026, 0.006, 0.52, 0.002, 0),
+      page.clone().multiply(at(0.02, 0.03, 0.04)),
+      paint(0xc23b2e)
     );
-    for (let i = 0; i < 4; i++)
-      soft.add(
-        chunk(0.17, 0.035, 0.055, 0.008, 0),
-        at(x - 0.02 + i * 0.012, 0.535 + i * 0.033, z + (i % 2 ? 0.02 : -0.02), i * 0.8),
-        paint(0xe2b56c)
-      );
+    // What it leans on.
+    plank(0.5, 0.05, 0.05, at(x, 0.52, z + 0.17), OAK, 0);
+    plank(0.06, 0.3, 0.06, at(x, 0.62, z - 0.13), OAK, 1);
   }
   // Shelf high on the back-left pier wall: jars and a trailing fern.
   for (const [x, z, ry] of [
@@ -1181,6 +1212,8 @@ function plaid(aniso: number): Mesh {
   return m;
 }
 
+/** The bothy book, on the stool by the fire. */
+export const BOOK = at(2.3, 0.72, -3.03, -0.16).multiply(at(0, 0, 0, 0, 0.95));
 /** The middle of the clock's face, on the mantel. */
 const CLOCK = at(0.848, 1.71, -3.2, -0.12);
 

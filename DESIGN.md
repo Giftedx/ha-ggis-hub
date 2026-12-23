@@ -11,6 +11,9 @@ should look like a model someone made by hand and lit well: chunky shapes, soft 
 real light. It is a room, not a menu. Nothing floats, nothing glows without a reason, and
 anything that looks solid is solid.
 
+He leaves from here and comes home to here, and the room remembers. Whatever is added should be
+something he could come home to.
+
 ## Light
 
 Light does most of the work.
@@ -110,8 +113,24 @@ enough to be gone into, and it must not be a picture on a card.
   the mantel and stays: a snow globe with the Chef in it, a clockwork wild haggis that goes round
   clockwise, a small beige computer with Mudwick on it. A bump against the hearth shakes the snow.
 - When all three are there, the coo gets a paper crown.
+- What he does is written in [the bothy book](#the-bothy-book).
 - Somebody who has been before is greeted. Somebody new is told that the doors
   are for going through, and how to roll him; and told again if nothing has moved after half a minute.
+
+## The bothy book
+
+Every bothy has one: whoever has been writes down what they did. It is open on the stool by the fire,
+and has a button at the top of the page and the key B.
+
+- It has a line for every open door, then nine things to do in the room. Until something is done there
+  is a clue, in pencil. The clue says where to look and not what to do.
+- Doing it writes it in, with a stamp and the day. A slip of paper in the corner says so, a page of
+  the book turns, and its button is lit until it has been read.
+- Below that: times here, times through a door, the best stone, and the days he was here for.
+- When every line is written in there are fireworks over the glen, and his crown is gold from then on.
+- It looks like a book: cream pages, oxblood boards, a gutter down the middle. One page on a phone.
+- It says that it is kept in the browser and nowhere else, and it can be emptied, if asked twice.
+- The room stands still while it is read.
 
 ## Days
 
@@ -144,7 +163,7 @@ the big beam and a line to go with it, and the light does not change. `?on=andre
 - What is fixed still answers: the plates rattle, the kettle swings, the lanterns swing and their light swings with
   them, and dust gets up where he lands hard.
 - There is a curling house painted on the flags. A stone that he sends into it gets a word, and
-  the button gets a moo. Nobody is told about it.
+  the button gets a moo. The book has a clue about it.
 - A hard landing or a bump can be felt on a phone, or on a pad. Not with reduced motion.
 
 ## Sound
@@ -173,7 +192,8 @@ Going up to an open door says what the game is, once, in one line. The lines are
 
 ## Limits
 
-- Everything that can be done in the room can be done from the signboards.
+- Every game can be got to from the signboards. Everything in the room can be done with keys: E uses
+  whatever he is beside. A pad has a button for it too.
 - Controls are at least 44 px high. Words meet WCAG AA contrast against what is behind them.
 - No downloaded pictures or models in the room. The page has a small picture on each signboard, and
   `public/bothy.jpg`, a still of the room for anyone whose browser cannot draw it. Nobody else

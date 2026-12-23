@@ -60,12 +60,14 @@
       <header>
         <h1>ha<i>·</i>ggis</h1>
         <div class="tools">
+          <button id="book" type="button" aria-haspopup="dialog" aria-keyshortcuts="b">Book</button>
           <button id="sound" type="button" aria-pressed="true">Sound</button>
           <button id="music" type="button" aria-pressed="false">Music</button>
         </div>
       </header>
       <p id="tag">A wee bothy with a game behind every door</p>
       <p id="say" role="status"></p>
+      <p id="slip" role="status"></p>
       <nav id="doors" aria-label="The games">
         <!-- the ways in -->
       </nav>
@@ -77,6 +79,8 @@
         </div>
       </section>
     </main>
+    <!-- The bothy book. src/book.ts fills in its pages. -->
+    <dialog id="ledger" aria-labelledby="ledger-title"></dialog>
     <noscript>
       <p class="plain">
         The bothy itself needs JavaScript. The games are through these doors all the same.

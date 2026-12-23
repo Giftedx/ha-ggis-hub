@@ -171,6 +171,23 @@ describe('createStoredRecordStore', () => {
     }
   });
 
+  it('leaves alone what a later version of the site has written', () => {
+    const storage = new FakeStorage();
+    const later = '{"schema":99,"count":7,"more":true}';
+    storage.values.set(KEY, later);
+    const store = createStoredRecordStore(KEY, createSampleCodec(), storage);
+
+    store.save({ count: 1 });
+    expect(storage.values.get(KEY)).toBe(later);
+
+    // Anything else that cannot be read is no use to anybody, and is written over.
+    for (const broken of ['{', 'null', '[]', '{"schema":"x"}', '{"schema":0}']) {
+      storage.values.set(KEY, broken);
+      store.save({ count: 1 });
+      expect(store.load(), broken).toEqual({ count: 1 });
+    }
+  });
+
   it('degrades to defaults when the backing storage throws', () => {
     const storage = new FakeStorage();
     storage.throwOnGet = true;

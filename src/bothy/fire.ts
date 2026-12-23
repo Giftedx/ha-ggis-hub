@@ -239,7 +239,7 @@ export function buildBeams(): Group {
       fragmentShader: `uniform float t, seed; varying vec2 u; ${NOISE}
       void main() {
         float bars = fbm(vec3(u.x * 5. + seed, seed, t * .05)), a = smoothstep(.42, .75, bars);
-        a *= smoothstep(0., .22, u.x) * smoothstep(1., .78, u.x) * smoothstep(1., .9, u.y) * pow(u.y, 1.5) * smoothstep(0., .1, u.y);
+        a *= smoothstep(0., .22, u.x) * smoothstep(1., .78, u.x) * smoothstep(1., .9, u.y) * pow(max(u.y, 0.), 1.5) * smoothstep(0., .1, u.y);
         gl_FragColor = vec4(vec3(1., .54, .25) * a * .026, 1.);
       }`,
     });

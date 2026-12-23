@@ -10,6 +10,10 @@ export interface Target {
   at: () => Vector3;
   reach: number;
   use: () => void;
+  /** How near he has to be, for somebody with no mouse. */
+  near: number;
+  /** She is always near, so she waits until there is nothing else. */
+  last?: boolean;
 }
 interface House {
   canvas: HTMLElement;
@@ -18,6 +22,9 @@ interface House {
   targets: readonly Target[];
   /** Nothing in the picture can be used just now. */
   busy: () => boolean;
+  /** The book is open, and the keys are for that. */
+  reading: () => boolean;
+  read: () => void;
   /** The mouse is over this door. */
   point: (door: DoorPlan | null) => void;
   visit: (door: DoorPlan) => void;
@@ -34,6 +41,7 @@ export class Hands {
   private keys = new Set<string>();
   private hop = false;
   private padHop = false;
+  private padUse = false;
   private ray = new Raycaster();
   private floor = new Plane(new Vector3(0, 1, 0), 0);
   private spot = new Vector3();
@@ -46,7 +54,7 @@ export class Hands {
   constructor(private house: House) {
     const { canvas } = house;
     addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || house.reading()) return;
       const onButton = e.target instanceof Element && e.target.closest('button, a');
       if (steers(e.code)) {
         this.keys.add(e.code);
@@ -56,9 +64,8 @@ export class Hands {
         if (!e.repeat) this.hop = true;
         e.preventDefault();
       } else if ((e.code === 'Enter' || e.code === 'KeyE') && !onButton && !e.repeat) {
-        const d = this.nearest();
-        if (d) house.visit(d);
-      }
+        this.useNearest();
+      } else if (e.code === 'KeyB' && !e.repeat) house.read();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => {
@@ -106,6 +113,26 @@ export class Hands {
   letGo(): void {
     this.keys.clear();
     this.held = false;
+  }
+  /** For keys and pads, which cannot point: whatever he is beside. */
+  private useNearest(): void {
+    const { him, targets, visit } = this.house,
+      door = this.nearest(),
+      far = (x: number, z: number, near: number): number => Math.hypot(him.x - x, him.z - z) / near;
+    let use =
+        door &&
+        ((): void => {
+          visit(door);
+        }),
+      least = door ? far(door.x, door.z, 2.3) : 1;
+    for (const t of targets) {
+      const p = t.at(),
+        d = far(p.x, p.z, t.near);
+      if (d >= least || (t.last && use)) continue;
+      use = t.use;
+      least = d;
+    }
+    use?.();
   }
   /** The door he is at, if he is at one. */
   nearest(reach = 2.3): DoorPlan | null {
@@ -199,6 +226,9 @@ export class Hands {
       }
       hop ||= pressed && !this.padHop;
       this.padHop = pressed;
+      const asks = !!pad.buttons[2]?.pressed;
+      if (asks && !this.padUse) this.useNearest();
+      this.padUse = asks;
     }
     lean = level(lean);
     if (this.held && performance.now() - this.down.at > 110) {

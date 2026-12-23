@@ -5,7 +5,7 @@ import { Pacer, readPace, writePace } from './pace.ts';
 /** Runs for `secs` on a machine that takes `cost(pace)` for a picture. */
 const runs = (p: Pacer, secs: number, cost: (quality: number, scale: number) => number): number => {
   let drops = 0;
-  for (let t = 0; t < secs; ) {
+  for (let t = 0; t < secs;) {
     const took = cost(p.pace.quality, p.pace.scale);
     if (p.took(took)) drops++;
     t += took;

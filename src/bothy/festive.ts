@@ -146,7 +146,7 @@ export function bangs(from: number, to: number): boolean {
 }
 
 /** Over the hill and a long way off, so that nobody is dazzled. */
-function fireworks(): Points {
+export function fireworks(): Points {
   const each = 90,
     r = rng(1231),
     way: number[] = [],

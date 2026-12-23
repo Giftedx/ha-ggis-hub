@@ -36,6 +36,9 @@ export interface DoorPlan {
   line: string;
   /** What the game is, in a sentence. Said once, on the way up to the door. */
   about: string;
+  /** In the bothy book: once he has been, and until then. */
+  went: string;
+  clue: string;
   /** What the room says when a shut door is chapped, in order. */
   says: readonly string[];
 }
@@ -76,6 +79,8 @@ interface DoorSpec {
   u: number;
   line: string;
   about: string;
+  went: string;
+  clue: string;
   says: readonly string[];
 }
 
@@ -83,22 +88,17 @@ export const planDoors = (
   games: readonly HubGameDefinition[],
   specs: readonly DoorSpec[] = SPECS
 ): readonly DoorPlan[] =>
-  specs.map(({ id, short, wall: w, u, line, about, says }) => {
-    const game = getGameById(games, id);
-    if (game === undefined) throw new Error(`No game behind the door "${id}"`);
+  specs.map(({ wall: w, ...spec }) => {
+    const game = getGameById(games, spec.id);
+    if (game === undefined) throw new Error(`No game behind the door "${spec.id}"`);
     return {
-      id,
-      short,
+      ...spec,
       wall: w,
-      u,
-      line,
-      about,
-      says,
       title: game.title,
       needsDesk: game.needsDesk === true,
       route: game.status === 'playable' && game.launch.kind === 'route' ? game.launch.target : null,
-      x: w.ax + w.dx * u,
-      z: w.az + w.dz * u,
+      x: w.ax + w.dx * spec.u,
+      z: w.az + w.dz * spec.u,
       yaw: Math.atan2(w.nx, w.nz),
     };
   });
@@ -111,6 +111,8 @@ const SPECS: readonly DoorSpec[] = [
     u: 1.45,
     line: 'Outrun the Chef down a mountain',
     about: 'A runaway haggis, an endless mountain, and a Chef close behind.',
+    went: 'Went up the mountain',
+    clue: 'The blue door. Wrap up, and mind the Chef.',
     says: [
       'Frozen shut. There’s a whole mountain leaning on the other side.',
       'Something big in a chef’s hat just said “Naebody here.”',
@@ -124,6 +126,8 @@ const SPECS: readonly DoorSpec[] = [
     u: 3.98,
     line: 'One haggis against the whole moor',
     about: 'One wild haggis against everything on the moor. How long can you last?',
+    went: 'Went out on the moor',
+    clue: 'The purple door. Everything out there is hungry.',
     says: [
       'Shut. Something out there is running in circles.',
       'You can hear bagpipes, and somebody regretting them.',
@@ -136,6 +140,8 @@ const SPECS: readonly DoorSpec[] = [
     u: 1.62,
     line: 'Save Mudwick before Mum shouts',
     about: 'Save Mudwick, tidy your room, disappoint Mum. You have five minutes.',
+    went: 'Asked for five more minutes',
+    clue: 'The door with the note on it. Knock first.',
     says: [
       '“FIVE more minutes!” says a voice that has said it before.',
       'You hear typing. Then nothing. Then faster typing.',

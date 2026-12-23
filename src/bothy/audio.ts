@@ -310,6 +310,11 @@ export class Sound {
       );
   }
   /** Hollow, and not empty. */
+  /** A leaf of the bothy book. */
+  page(): void {
+    this.puff(2600, 0.7, 0.12, 0.09);
+    this.puff(3600, 0.8, 0.1, 0.12, 0.11);
+  }
   barrel(force: number): void {
     const v = Math.min(1, force / 5);
     this.tone('sine', 96, 58, 0.5 * v, 0.34);

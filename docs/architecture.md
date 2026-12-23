@@ -50,19 +50,28 @@ browser is saving data.
 |---|---|---|
 | `ggis_hub_settings` | music on or off and which tune, sounds on or off | 2 |
 | `ggis_hub_save` | visits, knocks on a shut door, times through each door | 1 |
+| `ggis_hub_book` | what has been done and on what day, how much of that has been read, the best stone, the last year each of the days was kept | 1 |
 
-Both are in `localStorage`, in one envelope from `src/app/versioned-record.ts`: the schema, the
+All three are in `localStorage`, in one envelope from `src/app/versioned-record.ts`: the schema, the
 content and an FNV-1a checksum. The checksum finds damage; it is not a signature. A record that is
-damaged, unreadable or from the future gives the defaults, and storage that is blocked never stops
-the page. Schemas 0 and 1 of the settings still load. To change a shape: raise the schema, add a
+damaged or unreadable gives the defaults and is written over. One from a later version of the site
+gives the defaults too, but is left alone, so that going back a version loses nothing. If storage is
+blocked, everything works until the page is shut. Schemas 0 and 1 of the settings still load. To change a shape: raise the schema, add a
 migration, keep the old bytes in a test ([ADR-0007](decisions/0007-hub-settings-persistence.md),
-[ADR-0008](decisions/0008-hub-progress-save.md)).
+[ADR-0008](decisions/0008-hub-progress-save.md), [ADR-0011](decisions/0011-bothy-book.md)).
+Only `src/attic.ts` opens the storage.
 
 Two notes last only as long as the tab, in `sessionStorage`: `ggis_hub_last_door`, so he comes back
 in by the door he left through, and `ggis_hub_pace`, how fine a picture this machine kept up with.
 
 The games keep their own saves on the same domain, so the browser would let the hub at them. It must
 not touch them. Wild Haggis Survivors has used `whs_save`, `whs_meta_save` and `whs_game_settings`.
+
+## When the drawing fails
+
+- **No WebGL, or something throws.** The page shows a still of the room, and the doors are plain links.
+- **The graphics card is taken away** (a laptop wakes, a phone runs short). The picture comes back by
+  itself when the card does. If that takes more than four seconds, the still is shown until then.
 
 ## Looking inside
 

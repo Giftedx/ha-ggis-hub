@@ -2,6 +2,7 @@ import './style.css';
 import {
   Matrix4,
   NoToneMapping,
+  type Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Quaternion,
@@ -10,26 +11,25 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import {
-  createHubProgressStore,
-  recordDoorEntry,
-  recordLockedChap,
-  recordVisit,
-} from './app/progress.ts';
+import { answer } from './answers.ts';
+import { dayOf, full, keepDay, unread, write, type Indoors } from './app/book.ts';
+import { recordDoorEntry, recordVisit } from './app/progress.ts';
 import { Pacer, readPace, writePace, type Pace } from './app/pace.ts';
-import { createHubSettingsStore } from './app/settings.ts';
 import { OCCASIONS, greeting, occasionOn, type Occasion } from './app/almanac.ts';
+import { book, note, progress, settings } from './attic.ts';
+import { DEEDS, light as lightBook, openBook, reading, shutBook } from './book.ts';
 import { Hands, firstPad } from './hands.ts';
 import { Tunes } from './tunes.ts';
 import { Coo } from './bothy/coo.ts';
 import { Dog, doorOf } from './bothy/dog.ts';
 import { DOORS, type DoorPlan } from './bothy/plan.ts';
 import { Doors, SILL_Z, type Portal } from './bothy/doors.ts';
-import { bangs, hangUp } from './bothy/festive.ts';
+import { bangs, fireworks, hangUp } from './bothy/festive.ts';
 import { Fire, buildBeams } from './bothy/fire.ts';
 import { Haggis } from './bothy/haggis.ts';
 import { Keepsakes } from './bothy/keepsakes.ts';
 import { clamp, smooth, tidy } from './bothy/kit.ts';
+import { Ledger } from './bothy/ledger.ts';
 import { Light } from './bothy/light.ts';
 import { Tattie } from './bothy/tattie.ts';
 import { Wireless } from './bothy/wireless.ts';
@@ -54,33 +54,17 @@ import {
   query,
   say,
   settleTitle,
+  slip,
   showCard,
   straightIn,
   touchy,
 } from './page.ts';
 
-/* ---------- what the bothy remembers (same record as the current hub) ---------- */
-const attic = ((): Storage | null => {
-  try {
-    return localStorage;
-  } catch {
-    return null;
-  }
-})();
-const progress = createHubProgressStore(attic),
-  settings = createHubSettingsStore(attic);
 progress.save(recordVisit(progress.load()));
-const LAST = 'ggis_hub_last_door',
-  PACE = 'ggis_hub_pace';
-const lastDoor = ((): string | null => {
-  try {
-    const v = sessionStorage.getItem(LAST);
-    sessionStorage.removeItem(LAST);
-    return v;
-  } catch {
-    return null;
-  }
-})();
+const pocket = note('ggis_hub_last_door'),
+  pace = note('ggis_hub_pace'),
+  lastDoor = pocket.read();
+pocket.write(null);
 
 /** What day it is. `?on=burns` tries one out; a page held still for a picture has none. */
 const occasion = ((): Occasion | null => {
@@ -89,6 +73,10 @@ const occasion = ((): Occasion | null => {
   const now = new Date();
   return query.has('still') ? null : occasionOn(now.getMonth() + 1, now.getDate());
 })();
+
+if (occasion && !query.has('on'))
+  book.save(keepDay(book.load(), occasion, new Date().getFullYear()));
+lightBook();
 
 /** An address on the hub that leads nowhere: the server sends all of those here. */
 const lost = onHub && !['/', '/index.html'].includes(location.pathname);
@@ -100,8 +88,14 @@ if (lastDoor !== null) settleTitle();
 try {
   await start();
 } catch (e) {
-  // No WebGL, or something broke while building. The links still work.
+  giveUp(e);
+}
+
+/** No WebGL, or something has broken. There is a picture of the room, and the links still work. */
+function giveUp(e: unknown): void {
   console.error(e);
+  settleTitle();
+  document.body.classList.remove('passing');
   document.body.classList.add('flat');
   say('The bothy won’t draw on this machine, but the doors below still work.', 60);
 }
@@ -109,21 +103,6 @@ try {
 /** The door he has just come out of for the first time, if there is one: that keepsake is still in his pocket. */
 function fresh(): string | null {
   return lastDoor !== null && progress.load().doorEntries[lastDoor] === 1 ? lastDoor : null;
-}
-
-/** A phone, or a pad that is being held, feels a knock. */
-function feel(ms: number): void {
-  if (calm) return;
-  const it: Partial<Navigator> = navigator, // Not every browser can.
-    pad: Partial<Gamepad> | null = firstPad();
-  if (touchy) it.vibrate?.(ms);
-  void pad?.vibrationActuator
-    ?.playEffect('dual-rumble', {
-      duration: ms * 4,
-      strongMagnitude: 0.35,
-      weakMagnitude: 0.2,
-    })
-    .catch(() => undefined);
 }
 
 async function start(): Promise<void> {
@@ -145,16 +124,33 @@ async function start(): Promise<void> {
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = PCFShadowMap;
   gl.setClearColor(0x13090f);
+  // The card can be taken away, when a laptop wakes or a phone is short of memory. three.js puts
+  // everything back when it returns. Until then there is nothing to draw on.
+  let broken = false,
+    queued = 0,
+    waiting = 0;
+  const again = (): void => {
+    cancelAnimationFrame(queued);
+    queued = requestAnimationFrame(frame);
+  };
+  canvas.addEventListener('webglcontextlost', () => {
+    broken = true;
+    waiting = window.setTimeout(() => {
+      giveUp('The graphics card has gone, and not come back.');
+    }, 4000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(waiting);
+    broken = false;
+    if (document.body.classList.replace('flat', 'lit')) hush();
+    fire.light.shadow.needsUpdate = true;
+    lens.look(scene, camera, true);
+    again();
+  });
   let { quality, scale } = ((): Pace => {
     if (query.has('q')) return { quality: clamp(Number(query.get('q')), 0, 2), scale: 1 };
     // What this machine could keep up with, if it has been here already since the tab was opened.
-    try {
-      const was = readPace(sessionStorage.getItem(PACE));
-      if (was) return was;
-    } catch {
-      /* fine */
-    }
-    return { quality: touchy ? 1 : 2, scale: 1 };
+    return readPace(pace.read()) ?? { quality: touchy ? 1 : 2, scale: 1 };
   })();
   const pacer = new Pacer({ quality, scale }, !query.has('q'));
 
@@ -178,8 +174,9 @@ async function start(): Promise<void> {
   await breath();
   const tattie = new Tattie(),
     dog = new Dog(),
-    wireless = new Wireless();
-  scene.add(tattie.group, wireless.group);
+    wireless = new Wireless(),
+    ledger = new Ledger();
+  scene.add(tattie.group, wireless.group, ledger.group);
   await breath();
 
   const light = new Light(built.lanterns, quality > 1);
@@ -258,6 +255,7 @@ async function start(): Promise<void> {
   };
   const strikeUp = async (): Promise<void> => {
     if (!(await tunes.toggle())) say('The piper’s not in.');
+    else if (tunes.playing) did('tune');
     settings.save({
       ...settings.load(),
       music: { trackIndex: tunes.track, enabled: tunes.playing },
@@ -273,6 +271,46 @@ async function start(): Promise<void> {
       { capture: true }
     );
 
+  /* ---------- the bothy book ---------- */
+  let party: { left: number; sky: Object3D } | null = null;
+  const celebrate = (): void => {
+    haggis.gild();
+    twin.gild();
+    coo.jump();
+    say('That’s the book full. He’s got a better crown for it.', 7);
+    if (calm || party) return;
+    party = { left: 45, sky: fireworks() };
+    scene.add(party.sky);
+  };
+  /** He was on his way out when it was filled, and is back. */
+  const wellDone = (): void => {
+    const b = book.load();
+    if (full(b, DEEDS) && unread(b).length > 0) window.setTimeout(celebrate, 6500);
+  };
+  /** Something worth writing down, if it is not there yet. */
+  const did = (what: Indoors | DoorPlan['id']): void => {
+    const was = book.load(),
+      now = write(was, what, dayOf(new Date()));
+    if (now === was) return;
+    book.save(now);
+    lightBook();
+    ledger.turn();
+    sound.page();
+    slip(DEEDS.find((d) => d.id === what)!.done);
+    if (full(now, DEEDS) && !going) celebrate();
+  };
+  const read = (): void => {
+    if (going) return;
+    hands.letGo();
+    ledger.turn();
+    sound.page();
+    openBook(() => {
+      // As it was before anybody came.
+      location.reload();
+    });
+  };
+  $('book').onclick = read;
+
   /* ---------- input ---------- */
   let moved = false;
   /** Roll over to a door and knock on it, or go in. */
@@ -286,25 +324,30 @@ async function start(): Promise<void> {
     coo.greet();
     sound.moo();
     say('Coo.', 1.8);
+    did('coo');
   };
   const pat = (): void => {
     dog.pat();
     say('Good dog, Tattie.', 2.2);
+    did('tattie');
   };
   const hands = new Hands({
     canvas,
     camera,
     him: room,
     busy: () => going !== null,
+    reading,
+    read,
     point: (d) => (doors.pointed = d?.id ?? null),
     visit,
     sent: (x, z) => {
       stir.mark(x, z);
     },
     targets: [
-      { at: () => coo.face, reach: 0.62, use: greet },
-      { at: () => tattie.face, reach: 0.42, use: pat },
-      { at: () => wireless.face, reach: 0.34, use: () => void strikeUp() },
+      { at: () => coo.face, reach: 0.62, near: 3.6, use: greet },
+      { at: () => tattie.face, reach: 0.42, near: 2.8, use: pat, last: true },
+      { at: () => ledger.face, reach: 0.4, near: 2, use: read },
+      { at: () => wireless.face, reach: 0.34, near: 2, use: () => void strikeUp() },
     ],
   });
   document.addEventListener('visibilitychange', () => {
@@ -331,10 +374,11 @@ async function start(): Promise<void> {
   for (const d of DOORS)
     chips.get(d.id)!.addEventListener('click', (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (document.body.classList.contains('flat')) return; // There is nobody to roll over to it.
       e.preventDefault();
       if (hands.goal?.then === d && straightIn(d)) {
         // Asked twice. They have seen him roll, and want to be there.
-        progress.save(recordDoorEntry(progress.load(), d.id));
+        leaveBy(d);
         remember(d);
         location.assign(hrefOf(d));
       } else visit(d);
@@ -346,6 +390,10 @@ async function start(): Promise<void> {
     if (going && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) shot.hurry = true;
   });
   /* ---------- through the door ---------- */
+  const leaveBy = (d: DoorPlan): void => {
+    progress.save(recordDoorEntry(progress.load(), d.id));
+    did(d.id);
+  };
   let going: { d: DoorPlan; done: boolean } | null = null;
   const farCam = new PerspectiveCamera();
   const enter = (d: DoorPlan): void => {
@@ -360,14 +408,10 @@ async function start(): Promise<void> {
     sound.creak();
     dog.wait(d, false);
     fetchAhead(d);
-    progress.save(recordDoorEntry(progress.load(), d.id));
+    leaveBy(d);
   };
   const remember = (d: DoorPlan): void => {
-    try {
-      sessionStorage.setItem(LAST, d.id);
-    } catch {
-      /* fine */
-    }
+    pocket.write(d.id);
   };
   const arrive = (d: DoorPlan): void => {
     if (straightIn(d)) {
@@ -395,6 +439,7 @@ async function start(): Promise<void> {
       dog.wait(d, true);
       dog.welcome();
       home(d.id, 0.9);
+      wellDone();
     }
   };
   $('back').onclick = () => {
@@ -437,71 +482,25 @@ async function start(): Promise<void> {
   };
   if (mantel.all) coo.crown();
   const brought = lastDoor !== null && home(lastDoor, 1.2);
-  const chapped = new Map<string, number>();
-  const happen = (): void => {
-    for (const h of room.happenings) {
-      switch (h.kind) {
-        case 'hop':
-          sound.hop();
-          break;
-        case 'land':
-          sound.land(h.force);
-          dog.hear(room.x, room.z, h.force * 0.6);
-          if (h.force > 5) feel(12);
-          stir.jolt(room.x, room.z, h.force, true);
-          if (h.force > 5 && Math.hypot(room.x - 1.7, room.z + 3.2) < 1.8) coo.jump();
-          break;
-        case 'bump':
-          sound.bump(h.force);
-          dog.hear(room.x, room.z, h.force);
-          if (h.force > 2.5) feel(Math.min(24, h.force * 4));
-          stir.jolt(room.x, room.z, h.force, false);
-          if (h.what === 'hearth') {
-            stir.swing(h.force);
-            mantel.shake(h.force);
-            sound.kettle(h.force);
-          } else if (h.what === 'dresser') {
-            stir.clatter(h.force);
-            sound.plates(h.force);
-          } else if (h.what === 'barrel') sound.barrel(h.force);
-          break;
-        case 'house':
-          say(HOUSE_SAYS[h.ring]!, 3.5);
-          if (h.ring === 0) {
-            coo.greet();
-            sound.moo();
-          }
-          break;
-        case 'knock':
-          if (h.what === 'neep') sound.neep(h.force);
-          else sound.stone(h.force);
-          break;
-        case 'burn':
-          sound.burn();
-          fire.feed();
-          coo.jump();
-          say('Neeps are done.', 2);
-          break;
-        case 'hot':
-          sound.bump(3);
-          say('Careful. That’s how haggis gets cooked.');
-          break;
-        case 'chap': {
-          sound.knock(h.door.id === 'just-five-more-minutes' ? 1.25 : 0.9);
-          doors.chap(h.door.id);
-          const n = chapped.get(h.door.id) ?? 0;
-          chapped.set(h.door.id, n + 1);
-          say(h.door.says[n % h.door.says.length]!);
-          progress.save(recordLockedChap(progress.load()));
-          hands.goal = null;
-          break;
-        }
-        case 'enter':
-          enter(h.door);
-          break;
-      }
-    }
-    room.happenings.length = 0;
+  if (full(book.load(), DEEDS)) {
+    haggis.gild();
+    twin.gild();
+    if (back) wellDone();
+  }
+  const house = {
+    room,
+    sound,
+    dog,
+    coo,
+    stir,
+    mantel,
+    fire,
+    doors,
+    did,
+    enter,
+    refused: () => {
+      hands.goal = null;
+    },
   };
 
   const tmp = new Vector3(),
@@ -537,27 +536,36 @@ async function start(): Promise<void> {
   for (const k of ['pointerdown', 'pointermove', 'keydown'] as const)
     addEventListener(k, () => (touched = performance.now()), { passive: true });
   const frame = (now: number): void => {
+    if (broken) return;
+    // The room holds its breath while the book is read. It is behind the pages anyway.
+    if (reading() && drawn) {
+      if (firstPad()?.buttons[1]?.pressed) shutBook();
+      last = now;
+      again();
+      return;
+    }
     // Nobody has touched it for a while: every other picture will do, and the battery lasts.
     const dozing = now - touched > 45_000 && !going && !hands.goal && room.speed < 0.05;
     if (dozing && (skip = !skip)) {
-      requestAnimationFrame(frame);
+      again();
       return;
     }
     const raw = (now - last) / 1000,
       dt = Math.min(0.05, raw);
     last = now;
-    tick(dt);
+    try {
+      tick(dt);
+    } catch (e) {
+      giveUp(e);
+      return;
+    }
     if (!dozing && !going && !document.hidden && pacer.took(raw)) {
       ({ quality, scale } = pacer.pace);
       fire.light.castShadow = false;
       resize();
-      try {
-        sessionStorage.setItem(PACE, writePace(pacer.pace));
-      } catch {
-        /* fine */
-      }
+      pace.write(writePace(pacer.pace));
     }
-    requestAnimationFrame(frame);
+    again();
   };
   /** How far to one side something sounds, from where the picture is seen. */
   const side = (x: number): number => clamp((x - shot.eye.x) / 8, -0.7, 0.7);
@@ -570,7 +578,11 @@ async function start(): Promise<void> {
   const tick = (dt: number, draw = true): void => {
     const then = time.value;
     time.value += calm ? dt * 0.4 : dt;
-    if (occasion === 'hogmanay' && bangs(then, time.value)) sound.thud();
+    if ((occasion === 'hogmanay' || party) && bangs(then, time.value)) sound.thud();
+    if (party && (party.left -= dt) < 0) {
+      party.sky.removeFromParent();
+      party = null;
+    }
     if (going) frameDoor(dt);
     else {
       const w = hands.wish(dt);
@@ -578,7 +590,8 @@ async function start(): Promise<void> {
       room.step(dt, w);
       frameRoom(dt);
     }
-    happen();
+    if (moved && room.idle >= REST && room.idle - dt < REST && onRug(room)) did('rest');
+    answer(house);
     haggis.update(room, dt);
     room.loose.forEach((t, i) => {
       const g = props[i]!;
@@ -627,6 +640,7 @@ async function start(): Promise<void> {
     );
     if (!query.has('still')) wind();
     stir.update(dt, time.value);
+    ledger.update(dt);
     const near = hands.nearest();
     if (near && room.open.has(near.id) && moved && !going && !hands.goal && !told.has(near.id)) {
       told.add(near.id);
@@ -711,6 +725,9 @@ async function start(): Promise<void> {
         dog,
         tattie,
         wireless,
+        ledger,
+        haggis,
+        did,
         tick,
         visit,
         greet,
@@ -774,12 +791,6 @@ async function start(): Promise<void> {
 const onRug = (o: { x: number; z: number }): boolean =>
   Math.abs(o.x) < 2.5 && Math.abs(o.z + 1.05) < 1.05;
 
-/** From the button out. */
-const HOUSE_SAYS = [
-  'On the button! The coo’s impressed.',
-  'In the red. Bonny stone.',
-  'In the white. No bad.',
-  'Biting the blue. That counts.',
-];
-
+/** Seconds of doing nothing by the fire before it counts as something. */
+const REST = 20;
 const tmpM = new Matrix4();

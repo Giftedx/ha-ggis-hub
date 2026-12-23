@@ -189,7 +189,7 @@ export class Moor implements Beyond {
         fragmentShader: `uniform float t; varying vec2 u; ${NOISE}
         void main() { float x = u.x - .5; float n = fbm(vec3(u.x * 5., u.y * 2.6 - t * 2.1, t * .5)); x += (n - .5) * u.y * .8;
           // Narrow at the root, widest a third of the way up, and drawn out to a point.
-          float wide = .30 * smoothstep(-.12, .26, u.y) * pow(1. - u.y, .75);
+          float wide = .30 * smoothstep(-.12, .26, u.y) * pow(max(1. - u.y, 0.), .75);
           float f = (1. - smoothstep(wide * .25, wide, abs(x))) * (1. - smoothstep(.3, .95, u.y + (n - .5) * .7)) * smoothstep(0., .05, u.y);
           vec3 c = mix(vec3(1.9, .26, .03), vec3(3.6, 1.35, .16), smoothstep(.15, .55, f)); c = mix(c, vec3(4., 1.8, .5), smoothstep(.55, 1., f)); gl_FragColor = vec4(c, f); }`,
       })
@@ -227,7 +227,7 @@ export class Moor implements Beyond {
         vertexShader:
           'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader:
-          'varying vec2 u; void main() { float w = mix(.1, .5, u.x); float a = (1. - smoothstep(w * .4, w, abs(u.y - .5))) * pow(1. - u.x, 1.6); gl_FragColor = vec4(3., 2.3, 1.2, a * .3); }',
+          'varying vec2 u; void main() { float w = mix(.1, .5, u.x); float a = (1. - smoothstep(w * .4, w, abs(u.y - .5))) * pow(max(1. - u.x, 0.), 1.6); gl_FragColor = vec4(3., 2.3, 1.2, a * .3); }',
       })
     );
     beam.position.set(5.2, 0.85, 0);

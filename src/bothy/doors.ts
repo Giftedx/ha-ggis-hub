@@ -460,27 +460,32 @@ function board(d: DoorPlan): Group {
   const t = label(1024, 200, (c) => {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    let size = 112;
+    let size = 136;
     do {
       c.font = `${size}px "Young Serif", Georgia, serif`;
       size -= 2;
-    } while (c.measureText(d.title).width > 940);
+    } while (c.measureText(d.title).width > 960);
     c.fillStyle = 'rgba(20,8,4,.75)';
     c.fillText(d.title, 515, 109);
     c.fillStyle = '#ffe3ae';
     c.fillText(d.title, 512, 104);
   });
-  const text = new Mesh(
-    new PlaneGeometry(w * 0.97, h * 0.97),
-    new MeshStandardMaterial({
-      map: t,
-      transparent: true,
-      roughness: 0.6,
-      emissiveMap: t,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.38,
-    })
-  );
+  const paintwork = new MeshStandardMaterial({
+    map: t,
+    transparent: true,
+    roughness: 0.6,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.45,
+  });
+  // Seen from across the room the letters are small, and the card would sooner blur them than let
+  // them crawl. They hold still, so it can take the next sharper picture.
+  paintwork.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -.5);')
+      // Their shadow must not glow along with them.
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
+  };
+  const text = new Mesh(new PlaneGeometry(w * 0.97, h * 0.97), paintwork);
   text.position.z = 0.055;
   g.add(face, text);
   g.position.set(0, DOOR.spring + DOOR.half + 0.5, 0.24);

@@ -4,8 +4,23 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ## [Unreleased]
 
+### Fixed
+
+- A save written by a later version of the site is never written over, so going back a version loses
+  nothing.
+- If the drawing breaks after it has started, or the graphics card goes and does not come back, the page
+  falls back to the still and plain links. Before, it stopped without a word.
+- The name on the opening page was small and in the corner in Firefox. It was off to one side on
+  screens from 1800 px wide.
+- Black bars across the window in Firefox and WebKit on some graphics drivers.
+- The lettering over the doors is sharper from across the room.
+
 ### Changed
 
+- All build and test tools are up to date: 29 known holes in them, two of them critical, are now none.
+  None was in what visitors download.
+- `src/main.ts` is split: what answers a happening is in `src/answers.ts`, and what is kept in the
+  browser is in `src/attic.ts`.
 - **The hub is now a real 3D bothy.** The painting and the sprite are gone. You roll the haggis about
   a room you could walk round, and what looks solid is solid. See
   [ADR-0010](docs/decisions/0010-3d-bothy.md).
@@ -15,7 +30,7 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - The browser gates are new, and run under the content policy the site ships with. `pnpm gates` runs
   them all. Coverage stays at 100% for code that decides something; files that only draw or play
   sound are listed in `vite.config.ts` and run by the browser gates instead.
-- The page is about 285 KB in all, up from about 41 KB plus the painting. New limits are in
+- The page is about 290 KB in all, up from about 41 KB plus the painting. New limits are in
   `perf-budgets.json`.
 - **It takes well under half as many triangles to draw.** Each door is drawn only as far as its frame,
   shadows are redrawn when something moves, and lights that cannot reach a stone are not asked
@@ -39,6 +54,13 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Added
 
+- **The bothy book.** It is open on the stool by the fire, and has a button and the key B. It has a clue
+  for each of twelve things to do, and writes in what you have done and when. Fill it and there are
+  fireworks, and his crown is gold for good. It is kept in your browser under a new key,
+  `ggis_hub_book`. See [ADR-0011](docs/decisions/0011-bothy-book.md).
+- E, or a pad's third button, uses whatever he is beside, so the coo, Tattie, the book and the
+  wireless do not need a mouse.
+- What the hub remembers can be emptied, from the last page of the book.
 - **A third door: Roll 'n' Haggis**, at `/roll/`.
 - The page opens on its name, big and across the middle, until the room behind it is lit.
 - On a phone the opening goes past every door, because they do not fit in the picture afterwards. A

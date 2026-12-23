@@ -35,6 +35,9 @@ export default defineConfig({
         // WebAudio, so a node test can only pretend to run it. The browser smokes,
         // the visual gate and the soak run it for real. Rules that decide
         // anything (plan, sim, saves, registry) are not on this list. See ADR-0010.
+        'src/answers.ts',
+        'src/attic.ts',
+        'src/book.ts',
         'src/hands.ts',
         'src/main.ts',
         'src/page.ts',
@@ -50,6 +53,7 @@ export default defineConfig({
           'haggis',
           'keepsakes',
           'kit',
+          'ledger',
           'light',
           'moor',
           'outside',

@@ -190,7 +190,7 @@ export class Keepsakes {
           'varying vec3 n, v; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }',
         // Clear in the middle, bright at the rim, with the window and the fire caught in it.
         fragmentShader: `varying vec3 n, v; void main() { vec3 q = normalize(n);
-          float rim = pow(1. - abs(dot(q, normalize(v))), 2.6);
+          float rim = pow(max(1. - abs(dot(q, normalize(v))), 0.), 2.6);
           float pane = smoothstep(.93, .97, dot(q, normalize(vec3(-.45, .62, .64)))), hot = smoothstep(.80, 1., dot(q, normalize(vec3(.2, -.75, .6))));
           gl_FragColor = vec4(vec3(.55, .62, .78) * rim + vec3(1.5, 1.2, .95) * pane + vec3(.8, .32, .08) * hot * .5 + vec3(.03, .045, .07), 1.); }`,
       })

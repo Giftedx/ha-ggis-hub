@@ -1,19 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import {
-  HUB_GAME_REGISTRY,
-  validateRoomRegistryCoherence,
-  type HubGameDefinition,
-} from '../games/registry.ts';
+import { HUB_GAME_REGISTRY, type HubGameDefinition } from '../games/registry.ts';
 import { DOOR, DOORS, HOUSE, SOLIDS, planDoors, roofY } from './plan.ts';
 import { Room, push } from './sim.ts';
 
 describe('the floor plan', () => {
   it('has a door for every game that can be played, and no others open', () => {
-    const doors = DOORS.map((d) => ({
-      id: d.id,
-      status: d.route === null ? ('locked' as const) : ('launchable' as const),
-    }));
-    expect(validateRoomRegistryCoherence(doors, HUB_GAME_REGISTRY)).toEqual([]);
+    const open = DOORS.filter((d) => d.route !== null).map((d) => d.id),
+      playable = HUB_GAME_REGISTRY.filter((g) => g.status === 'playable').map((g) => g.id);
+    expect(open.sort()).toEqual(playable.sort());
     expect(DOORS.map((d) => d.route)).toEqual(['/roll/', '/wild/', '/just-five-more-minutes/']);
   });
 

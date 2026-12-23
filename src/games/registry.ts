@@ -54,39 +54,6 @@ export function getGameById(
   return registry.find((game) => game.id === id);
 }
 
-/** Room door ids and launchability must match the static game registry.
- *  Catches drift in both directions: a new door without a registry entry,
- *  and a playable registry entry with no room door. */
-export function validateRoomRegistryCoherence(
-  roomDoors: ReadonlyArray<{ readonly id: string; readonly status: 'launchable' | 'locked' }>,
-  registry: readonly HubGameDefinition[]
-): string[] {
-  const errors: string[] = [];
-
-  for (const door of roomDoors) {
-    const game = getGameById(registry, door.id);
-    if (game === undefined) {
-      errors.push(`Room door "${door.id}" has no registry entry`);
-      continue;
-    }
-    if (door.status === 'launchable' && game.status !== 'playable') {
-      errors.push(`Launchable room door "${door.id}" maps to non-playable registry entry`);
-    }
-    if (door.status === 'locked' && game.status === 'playable') {
-      errors.push(`Locked room door "${door.id}" maps to playable registry entry`);
-    }
-  }
-
-  const roomDoorIds = new Set(roomDoors.map((d) => d.id));
-  for (const game of registry) {
-    if (game.status === 'playable' && !roomDoorIds.has(game.id)) {
-      errors.push(`Playable registry game "${game.id}" has no room door`);
-    }
-  }
-
-  return errors;
-}
-
 export function validateGameRegistry(registry: readonly HubGameDefinition[]): string[] {
   const errors: string[] = [];
   const seenIds = new Set<string>();

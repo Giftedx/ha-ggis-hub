@@ -266,11 +266,18 @@ const shared = (() => {
     (s ??= { body: bodyGeometry(), knots: knots(), crown: crownGeometry(), skin: skin() });
 })();
 
+const goldCrown = (() => {
+  let g: BufferGeometry | null = null;
+  return () => (g ??= crownGeometry(0xe0a020));
+})();
+
 export class Haggis {
   root = new Group();
   private egg = new Group();
   private turn = new Group();
   private crown = new Group();
+  gold = false;
+  private paper: Mesh<BufferGeometry, MeshStandardMaterial>;
   // The crown is only balanced there: it lifts, tips and catches up.
   private lift = 0;
   private liftV = 0;
@@ -288,7 +295,7 @@ export class Haggis {
       s.knots,
       new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: DoubleSide })
     );
-    const paper = new Mesh(
+    const paper = (this.paper = new Mesh(
       s.crown,
       new MeshStandardMaterial({
         vertexColors: true,
@@ -296,13 +303,23 @@ export class Haggis {
         emissive: 0x0a2a80,
         emissiveIntensity: 0.12,
       })
-    );
+    ));
     for (const m of [body, tied, paper]) m.castShadow = m.receiveShadow = true;
     this.egg.add(body, tied);
     this.turn.add(this.egg);
     paper.rotation.y = 0.2; // So that no fold is seen dead edge-on when he is at rest, which only sparkles.
     this.crown.add(paper);
     this.root.add(this.turn, this.crown);
+  }
+
+  /** The better crown, for somebody who has done everything there is to do. */
+  gild(): void {
+    const { paper } = this;
+    if (this.gold) return;
+    this.gold = true;
+    paper.geometry = goldCrown();
+    paper.material.emissive.set(0x8a4a08);
+    paper.material.emissiveIntensity = 0.3;
   }
 
   copy(from: Haggis): void {
