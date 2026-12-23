@@ -2,10 +2,10 @@
 
 The site is static files on Cloudflare Pages. There is no server and no database.
 
-**The 3D bothy is not live yet.** It waits for
-[Roll 'n' Haggis #4](https://github.com/Giftedx/roll-n-haggis/pull/4) to be merged, because one of
-its doors goes there. What is live is the first hub, with Wild Haggis Survivors and Just Five More
-Minutes. Delete this paragraph when that changes.
+**The 3D bothy is not live yet.** Nothing stands in its way now that
+[Roll 'n' Haggis #4](https://github.com/Giftedx/roll-n-haggis/pull/4) is merged. What is live is the
+first hub, with Wild Haggis Survivors and Just Five More Minutes. Delete this paragraph when that
+changes.
 
 | Address | What |
 |---|---|
