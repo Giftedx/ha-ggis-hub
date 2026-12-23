@@ -83,7 +83,7 @@ If there is a deadline (e.g. before public launch), say so. Otherwise: "when the
 
 Once you have written the ADR:
 
-1. Number it as the next integer (zero-padded to four digits): `0005-...md`.
+1. Number it as the next integer (zero-padded to four digits).
 2. File at `docs/decisions/NNNN-short-title.md`.
 3. Update [docs/decisions/README.md](README.md) to add the row.
 4. If this ADR supersedes a previous one, set the old ADR's status to `superseded` and add a `Superseded by:` line pointing here.

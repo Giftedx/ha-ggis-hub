@@ -3,7 +3,7 @@
 Status: superseded
 Date: 2026-05-23
 Superseded by: [ADR-0010](0010-3d-bothy.md)
-Related: [ADR-0001](0001-rust-wasm-core-typescript-host.md), [ADR-0002](0002-renderer-evaluation-plan.md), [Runtime boundaries](../architecture/runtime-boundaries.md), [First public release requirements](../foundation/07-quality-gates.md#first-public-release-requirements)
+Related: [ADR-0001](0001-rust-wasm-core-typescript-host.md), [ADR-0002](0002-renderer-evaluation-plan.md), and the runtime boundaries and release requirements, in git history
 
 ## Context
 
@@ -29,7 +29,7 @@ dist/assets/index-BH2vgBje.css          1.77 kB │ gzip: 0.85 kB
 dist/assets/index-D-6qxswT.js          13.93 kB │ gzip: 5.07 kB
 ```
 
-This is far below the current initial budgets in [Quality gates](../foundation/07-quality-gates.md).
+This is far below the current initial budgets in the quality gates (in git history).
 
 ### Lifecycle cleanup plan
 

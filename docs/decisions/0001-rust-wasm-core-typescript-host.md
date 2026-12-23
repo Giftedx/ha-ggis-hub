@@ -3,7 +3,7 @@
 Status: superseded
 Date: 2026-05-22
 Superseded by: [ADR-0010](0010-3d-bothy.md)
-Related: [Architecture options](../research/2026-05-23-architecture-options-evaluation.md), [Stack decision record](../foundation/05-stack-decision-record.md)
+Related: the architecture options and the stack decision record, in git history
 
 ## Context
 

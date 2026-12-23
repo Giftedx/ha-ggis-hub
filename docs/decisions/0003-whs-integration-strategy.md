@@ -3,7 +3,8 @@
 Status: accepted
 Date: 2026-05-22
 Decision date: 2026-05-23
-Related: [Data and save boundaries](../architecture/data-and-save-boundaries.md), [Cloudflare Pages](../deployment/cloudflare-pages.md), [ADR template](adr-template.md)
+Now: Option B, for all three games. `scripts/build-all.mjs` does the build steps described below
+Related: [The hub and its games](../project.md#the-hub-and-its-games), [Deployment](../DEPLOYMENT.md)
 
 ## Context
 
@@ -81,5 +82,4 @@ Build/deploy (this repo):
   `/*` security headers (CSP, HSTS, …) are inherited by `/wild/*`.
 - `scripts/deploy-config.test.ts` locks the route ordering + the WHS cache rules.
 
-See [`docs/DEPLOYMENT.md`](../DEPLOYMENT.md) §WHS Integration Decision for the
-operational deploy flow.
+See [Deployment](../DEPLOYMENT.md) for how to do it today.

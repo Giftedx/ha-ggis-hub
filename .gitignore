@@ -49,10 +49,6 @@ yarn-error.log*
 # Superpowers brainstorm scratch (transient local server state, pids, html shells).
 .superpowers/
 
-# Research image references (large, local-only; tracked separately if needed).
-docs/research/refs/
-docs/research/*.zip
-
 # haggis-eval CLI build artifacts (reports already covered by target/ above)
 tools/haggis-eval/haggis-eval
 tools/haggis-eval/haggis-eval.exe
