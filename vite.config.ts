@@ -37,6 +37,7 @@ export default defineConfig({
         // anything (plan, sim, saves, registry) are not on this list. See ADR-0010.
         'src/hands.ts',
         'src/main.ts',
+        'src/page.ts',
         'src/tunes.ts',
         ...[
           'audio',
@@ -49,11 +50,13 @@ export default defineConfig({
           'haggis',
           'keepsakes',
           'kit',
+          'light',
           'moor',
           'outside',
           'post',
           'props',
           'room',
+          'shot',
           'stir',
           'summit',
           'tattie',

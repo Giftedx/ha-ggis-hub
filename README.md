@@ -40,6 +40,7 @@ The whole room is made in code when the page opens: no models and no textures ar
 | `src/page.ts` | The page round the picture: what the bothy says, the card behind a door, fetching a game ahead of him |
 | `src/app/front.ts` | The signboards, and the facts for search engines, put into `index.html` when it is built |
 | `src/hands.ts`, `src/tunes.ts` | Keys, taps, pointers and pads; and the music |
+| `src/app/ways.ts` | Where a door goes: a path here, a link home from anywhere else |
 | `src/bothy/plan.ts` | The floor plan: walls, solid things and doors, made from the game registry |
 | `src/bothy/sim.ts` | The physics: one haggis, some neeps, a curling stone. No drawing, no clock, no random numbers |
 | `src/bothy/steer.ts` | Which way he is asked to go, by keys or by a tap |

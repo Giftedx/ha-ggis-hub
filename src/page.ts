@@ -1,5 +1,6 @@
 // Everything on the page that is not the picture: the buttons for the doors, what the bothy says,
 // the card at the far end of a door, and fetching a game before he gets to it.
+import { isHub, tooSmallFor, wayTo } from './app/ways.ts';
 import { DOORS, type DoorPlan } from './bothy/plan.ts';
 
 export const $ = (id: string): HTMLElement => document.getElementById(id)!;
@@ -7,16 +8,11 @@ export const query = new URLSearchParams(location.search);
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const touchy = matchMedia('(pointer: coarse)').matches;
 
-/* ---------- where a door goes: on the hub it is a path, anywhere else it is a link home ---------- */
-export const onHub = /^(ha\.ggis\.xyz|(.+\.)?ha-ggis-hub\.pages\.dev|localhost|127\.0\.0\.1)$/.test(
-  location.hostname
-);
-export const hrefOf = (d: DoorPlan): string =>
-  `${onHub ? '' : 'https://ha.ggis.xyz'}${d.route ?? '/'}`;
+export const onHub = isHub(location.hostname);
+export const hrefOf = (d: DoorPlan): string => wayTo(d, onHub);
 /** A copy of the bothy shown somewhere else can link home, but not to a game that is not there yet. */
 const NOT_LIVE_YET: readonly string[] = onHub ? [] : ['roll-n-haggis'];
-/** Whether this game would be no use on the screen it has been asked for on. */
-const tooSmallFor = (d: DoorPlan): boolean => d.needsDesk && (touchy || innerWidth < 900);
+const noUse = (d: DoorPlan): boolean => tooSmallFor(d, touchy, innerWidth);
 
 /** The door buttons, which index.html had in it all along (app/front.ts). */
 export const chips = new Map<string, HTMLElement>();
@@ -25,7 +21,7 @@ for (const d of DOORS) {
   const e = chips.get(d.id);
   if (!(e instanceof HTMLAnchorElement)) continue;
   e.href = hrefOf(d);
-  e.classList.toggle('desk', tooSmallFor(d));
+  e.classList.toggle('desk', noUse(d));
 }
 
 /** What the bothy says. */
@@ -66,12 +62,12 @@ export function breath(): Promise<void> {
 }
 
 /** Whether he can go straight into the game, or has to stop at the card first. */
-export const straightIn = (d: DoorPlan): boolean => onHub && !tooSmallFor(d);
+export const straightIn = (d: DoorPlan): boolean => onHub && !noUse(d);
 
 /** The card at the far end of a door. `leaving` is called if they go on to the game. */
 export function showCard(d: DoorPlan, leaving: () => void): void {
   const early = NOT_LIVE_YET.includes(d.id),
-    small = tooSmallFor(d),
+    small = noUse(d),
     note = $('arrive-note'),
     play = $('play') as HTMLAnchorElement;
   $('arrive-title').textContent = d.title;

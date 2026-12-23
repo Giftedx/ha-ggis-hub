@@ -122,7 +122,18 @@ await report('browser', set, {
     assert.equal(await slow.locator('#arrive').isVisible(), true);
   },
   async 'a page made four times bigger still fits, and says one thing at a time'() {
-    const page = await open({ viewport: { width: 320, height: 256 } });
+    const page = await open({
+      viewport: { width: 320, height: 256 },
+      search: '?still=opening&q=0',
+    });
+    // How to roll him, which is the longest thing it says.
+    await run(page, 3);
+    await page.waitForFunction(
+      () =>
+        !document.body.classList.contains('title') &&
+        document.querySelector('#say.on') &&
+        document.getAnimations().every((a) => a.playState !== 'running')
+    );
     const outside = await page.evaluate(() =>
       [...document.querySelectorAll('h1, #doors > *, .tools button, #say')]
         .filter((e) => {
@@ -135,7 +146,10 @@ await report('browser', set, {
     const say = await page.locator('#say').boundingBox();
     const name = await page.locator('h1').boundingBox();
     const board = await page.locator('#doors > *').first().boundingBox();
-    assert.ok(say.y >= name.y + name.height && say.y + say.height <= board.y, 'words over words');
+    assert.ok(
+      say.y >= name.y + name.height && say.y + say.height <= board.y,
+      `words over words: ${JSON.stringify([name, say, board])}`
+    );
   },
   async 'a shut door answers, and is remembered'() {
     const page = await open();
