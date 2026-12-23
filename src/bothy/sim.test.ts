@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { BOUNDS, DOORS, HEARTH, HOUSE, SOLIDS } from './plan.ts';
+import { BOUNDS, DOORS, HEARTH, HOUSE, NOOK, SOLIDS, type Shape } from './plan.ts';
 import { HAGGIS, Room, push, type Loose } from './sim.ts';
 
 const still = { x: 0, z: 0, hop: false };
@@ -295,4 +295,52 @@ test('a room is not put back wrong', () => {
   assert.equal(r.lying, tidy);
   // Fair enough on the hearthstone, though, as long as it is not cooking.
   assert.ok(upTo(`0,${HEARTH.front - 0.2},0,0,0,1`).startsWith('0.000,-3.180'));
+});
+
+test('nowhere a stone can lie is out of his reach', () => {
+  const fits = (x: number, z: number, r: number, among: readonly Shape[] = SOLIDS): boolean =>
+    BOUNDS.every((w) => (x - w.ax) * w.nx + (z - w.az) * w.nz >= r) &&
+    among.every((s) => push(s, x, z, r) === null) &&
+    !(z < HEARTH.front + r && Math.abs(x) < HEARTH.mouth);
+  const stone = new Room().loose.find((t) => t.kind === 'stone')!,
+    touching = HAGGIS.hit + stone.r;
+  for (let x = -8; x <= 8; x += 0.05)
+    for (let z = -4; z <= 4; z += 0.05) {
+      // It can be squeezed a little further into a gap than it would lie.
+      if (!fits(x, z, stone.r - 0.05, [...SOLIDS, NOOK])) continue;
+      let reached = false;
+      for (let a = 0; a < 48 && !reached; a++)
+        reached = fits(
+          x + Math.sin((a * Math.PI) / 24) * touching,
+          z + Math.cos((a * Math.PI) / 24) * touching,
+          HAGGIS.hit - 0.05
+        );
+      assert.ok(reached, `a stone at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+    }
+});
+
+test('sent home and stopped by the stone, he does not rock back in at the door', () => {
+  for (const d of DOORS)
+    for (let by = 1.2; by < 2.35; by += 0.1) {
+      const r = new Room(),
+        stone = r.loose.find((t) => t.kind === 'stone')!;
+      r.loose = [stone];
+      Object.assign(stone, { x: d.x + d.wall.nx * by, z: d.z + d.wall.nz * by });
+      // As he is when he comes out of one: on the roll, and the wrong way up.
+      Object.assign(r, { x: d.x + d.wall.nx * 1.1, z: d.z + d.wall.nz * 1.1 });
+      Object.assign(r, { vx: d.wall.nx * 4.2, vz: d.wall.nz * 4.2, yaw: d.yaw, roll: -4.2 });
+      go(r, 0, 0, 6);
+      assert.equal(r.passing, false, `${d.id}, the stone ${by.toFixed(1)} away`);
+    }
+});
+
+test('let go of on the way to a door, he still rolls in', () => {
+  for (const d of DOORS) {
+    const r = new Room();
+    r.loose = [];
+    Object.assign(r, { x: d.x + d.wall.nx * 3.2, z: d.z + d.wall.nz * 3.2, yaw: d.yaw });
+    while (r.speed < 5.6) r.step(1 / 60, { x: -d.wall.nx, z: -d.wall.nz, hop: false });
+    go(r, 0, 0, 3);
+    assert.equal(r.passing, true, d.id);
+  }
 });

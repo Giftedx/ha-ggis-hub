@@ -13,7 +13,7 @@ import {
 import { answer } from './answers.ts';
 import { dayOf, full, keepDay, unread, write, type Indoors } from './app/book.ts';
 import { recordDoorEntry, recordVisit } from './app/progress.ts';
-import { Pacer, readPace, writePace, type Pace } from './app/pace.ts';
+import { Pacer, readPace, writePace } from './app/pace.ts';
 import {
   OCCASIONS,
   SEASONS,
@@ -176,12 +176,13 @@ async function start(): Promise<void> {
     lens.look(scene, camera, true);
     again();
   });
-  let { quality, scale } = ((): Pace => {
-    if (query.has('q')) return { quality: clamp(Number(query.get('q')), 0, 2), scale: 1 };
+  const pacer = ((): Pacer => {
+    if (query.has('q'))
+      return new Pacer({ quality: clamp(Number(query.get('q')), 0, 2), scale: 1 }, false);
     // What this machine could keep up with, if it has been here already since the tab was opened.
-    return readPace(pace.read()) ?? { quality: touchy ? 1 : 2, scale: 1 };
+    return new Pacer(readPace(pace.read()) ?? { quality: touchy ? 1 : 2, scale: 1 });
   })();
-  const pacer = new Pacer({ quality, scale }, !query.has('q'));
+  let { quality, scale } = pacer.pace;
 
   /* ---------- the set ---------- */
   const scene = new Scene();
@@ -264,6 +265,8 @@ async function start(): Promise<void> {
   room.putBack(left.read() ?? '');
   addEventListener('pagehide', () => {
     left.write(emptied ? null : room.lying);
+    // Also when it found that less would not help, or it would try that again every time.
+    if (pacer.pace.stay) pace.write(writePace(pacer.pace));
   });
   comeBack(lastDoor);
   const back = doorOf(lastDoor);
@@ -329,10 +332,15 @@ async function start(): Promise<void> {
     const b = book.load();
     // Only when it was that door that filled it, and only the first time he is home from it.
     if (!full(b, DEEDS) || Object.keys(b.deeds).at(-1) !== id || !unread(b).includes(id)) return;
-    if (progress.load().doorEntries[id] === 1)
+    if (progress.load().doorEntries[id] !== 1) return;
+    const soon = (ms: number): void => {
       window.setTimeout(() => {
-        if (!going && !reading()) celebrate();
-      }, 6500);
+        // Not behind the pages, and not behind his back.
+        if (going || reading()) soon(500);
+        else celebrate();
+      }, ms);
+    };
+    soon(6500);
   };
   /** Something worth writing down, if it is not there yet. */
   const did = (what: Indoors | DoorPlan['id']): void => {

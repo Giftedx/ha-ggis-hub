@@ -165,6 +165,8 @@ export const SOLIDS: readonly Solid[] = [
   // Creepie stool by the fire.
   { is: 'stool', kind: 'round', x: 2.3, z: -3.05, r: 0.34 },
 ];
+/** The gap behind the stool. A stone fits in it and he does not, so nothing may roll in. */
+export const NOOK: Shape = { kind: 'box', x: 2.12, z: -3.525, hx: 0.52, hz: 0.475, yaw: 0 };
 
 /** A curling house painted on the flags. Rings from the button out; the last is the edge. */
 export const HOUSE = { x: 3.1, z: 2.35, rings: [0.17, 0.44, 0.8, 1.14] } as const;

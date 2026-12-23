@@ -9,6 +9,7 @@ import {
   DOORS,
   HEARTH,
   HOUSE,
+  NOOK,
   SOLIDS,
   type DoorPlan,
   type Shape,
@@ -85,6 +86,10 @@ export class Room {
   passing = false;
   private quiet = 0;
   private thrown = false;
+  /** How fast he was rolling, and which way, a moment ago. */
+  private along = 0;
+  /** Nobody is pushing, and he has gone from rolling one way to rolling the other. */
+  private rocking = false;
 
   constructor() {
     const neep = (x: number, z: number): Loose => ({
@@ -206,6 +211,9 @@ export class Room {
       this.vx = along * fx + across * fz;
       this.vz = along * fz - across * fx;
     }
+    if (want > 0.05) this.rocking = false;
+    else if (along * this.along < 0) this.rocking = true;
+    this.along = along;
     this.yaw += this.yawV * dt;
     if (this.grounded) this.roll += (along / HAGGIS.short) * dt;
     // Leaning on a wall it would stick half over, so let it slip the last of the way.
@@ -269,7 +277,8 @@ export class Room {
       if (d !== null && d.wall === w) {
         const inward = wish !== null && wish.x * w.nx + wish.z * w.nz < -0.25;
         if (this.open.has(d.id)) {
-          if (inward || this.vx * w.nx + this.vz * w.nz < -1.5) {
+          // He rocks as he comes to rest. That may take him up to a door, but not in at it.
+          if (inward || (!this.rocking && this.vx * w.nx + this.vz * w.nz < -1.5)) {
             this.passing = true;
             this.happenings.push({ kind: 'enter', door: d });
             return;
@@ -366,7 +375,7 @@ export class Room {
           if (out < t.r) this.bounce(t, w.nx, w.nz, t.r - out);
         }
       }
-      for (const s of SOLIDS) {
+      for (const s of [...SOLIDS, NOOK]) {
         const hit = push(s, t.x, t.z, t.r);
         if (hit !== null) this.bounce(t, hit.nx, hit.nz, hit.by);
       }
