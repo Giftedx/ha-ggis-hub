@@ -45,21 +45,28 @@ const hash = (x: number, y: number, z: number): number => {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
-/** Value noise, 0..1. */
+/** Value noise, 0..1. Written out in full, because building the bothy asks for it a million times. */
 export const noise = (x: number, y: number, z = 0): number => {
   const ix = Math.floor(x),
     iy = Math.floor(y),
     iz = Math.floor(z);
-  const s = (t: number): number => t * t * (3 - 2 * t);
-  const fx = s(x - ix),
-    fy = s(y - iy),
-    fz = s(z - iz);
-  const at = (a: number, b: number, c: number): number => hash(ix + a, iy + b, iz + c);
-  return lerp(
-    lerp(lerp(at(0, 0, 0), at(1, 0, 0), fx), lerp(at(0, 1, 0), at(1, 1, 0), fx), fy),
-    lerp(lerp(at(0, 0, 1), at(1, 0, 1), fx), lerp(at(0, 1, 1), at(1, 1, 1), fx), fy),
-    fz
-  );
+  let fx = x - ix,
+    fy = y - iy,
+    fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy, iz),
+    b = hash(ix, iy + 1, iz),
+    p = a + (hash(ix + 1, iy, iz) - a) * fx,
+    q = b + (hash(ix + 1, iy + 1, iz) - b) * fx,
+    near = p + (q - p) * fy;
+  if (fz === 0) return near;
+  fz = fz * fz * (3 - 2 * fz);
+  const c = hash(ix, iy, iz + 1),
+    d = hash(ix, iy + 1, iz + 1),
+    v = c + (hash(ix + 1, iy, iz + 1) - c) * fx,
+    w = d + (hash(ix + 1, iy + 1, iz + 1) - d) * fx;
+  return near + (v + (w - v) * fy - near) * fz;
 };
 export const fbm = (x: number, y: number, z = 0, n = 4): number => {
   let v = 0,
@@ -168,36 +175,60 @@ const TURNED = new Set(
   ['Sphere', 'Cylinder', 'Cone', 'Lathe', 'Torus', 'Tube', 'Icosahedron'].map((s) => `${s}Geometry`)
 );
 
+/** Numbers in a row, with room to grow. */
+class Row {
+  at = new Float32Array(3072);
+  length = 0;
+  push(x: number, y: number, z: number): void {
+    const n = this.length;
+    if (n + 3 > this.at.length) {
+      const more = new Float32Array(this.at.length * 2);
+      more.set(this.at);
+      this.at = more;
+    }
+    this.at[n] = x;
+    this.at[n + 1] = y;
+    this.at[n + 2] = z;
+    this.length = n + 3;
+  }
+  get cut(): Float32Array {
+    return this.at.slice(0, this.length);
+  }
+}
+
 export class Mesher {
-  private pos: number[] = [];
-  private col: number[] = [];
+  private pos = new Row();
+  private col = new Row();
+  private nor = new Row();
   /** Where each corner is within its own piece, longest way first: the way the grain runs. */
-  private own: number[] = [];
-  /** Which round thing each corner belongs to, or 0 for something with flat sides. */
-  private turned: number[] = [];
+  private own = new Row();
+  /** Runs of corners to be polished, and how sharp a rim has to be to stay one. */
+  private runs: { from: number; to: number; rim: number }[] = [];
   private pieces = 0;
 
+  /** `rim`: how sharp an edge has to be to stay one, for things that were not turned. */
+  constructor(private rim: number | false = false) {}
+
   tri(a: Vector3, b: Vector3, c: Vector3, colour: Paint): void {
-    this.facet(a, b, c, colour, a, b, c, 0);
+    this.facet(a, b, c, colour);
+    for (const o of [a, b, c]) this.own.push(o.x, o.y, o.z);
   }
-  private facet(
-    a: Vector3,
-    b: Vector3,
-    c: Vector3,
-    colour: Paint,
-    oa: Vector3,
-    ob: Vector3,
-    oc: Vector3,
-    turned: number
-  ): void {
-    const n = tmpN.subVectors(b, a).cross(tmpE.subVectors(c, a)).normalize();
-    for (const p of [a, b, c]) {
-      const k = typeof colour === 'function' ? colour(p, n) : colour;
-      this.pos.push(p.x, p.y, p.z);
-      this.col.push(k.r, k.g, k.b);
-      this.turned.push(turned);
-    }
-    for (const o of [oa, ob, oc]) this.own.push(o.x, o.y, o.z);
+  /** Leaves the way it faces in `tmpN`. */
+  private facet(a: Vector3, b: Vector3, c: Vector3, colour: Paint): void {
+    const n = tmpN.subVectors(b, a).cross(tmpE.subVectors(c, a)).normalize(),
+      { pos, col, nor } = this;
+    const k = typeof colour === 'function' ? colour(a, n) : colour;
+    pos.push(a.x, a.y, a.z);
+    col.push(k.r, k.g, k.b);
+    const l = typeof colour === 'function' ? colour(b, n) : colour;
+    pos.push(b.x, b.y, b.z);
+    col.push(l.r, l.g, l.b);
+    const m = typeof colour === 'function' ? colour(c, n) : colour;
+    pos.push(c.x, c.y, c.z);
+    col.push(m.r, m.g, m.b);
+    nor.push(n.x, n.y, n.z);
+    nor.push(n.x, n.y, n.z);
+    nor.push(n.x, n.y, n.z);
   }
   quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Paint): void {
     this.tri(a, b, c, colour);
@@ -205,13 +236,17 @@ export class Mesher {
   }
   /**
    * `keep` can leave out facets nobody will see, by the way they face. Light runs smoothly over
-   * anything made on a wheel or a lathe, except round a sharp rim.
+   * anything made on a wheel or a lathe, except round a sharp rim. `round` asks for that, or for
+   * none of it, or says how sharp: facets closer than this (as a cosine) are one surface.
    */
   add(
     g: BufferGeometry,
     m: Matrix4,
     colour: Paint,
-    { keep, round = TURNED.has(g.type) }: { keep?: (n: Vector3) => boolean; round?: boolean } = {}
+    {
+      keep,
+      round = TURNED.has(g.type) || this.rim,
+    }: { keep?: ((n: Vector3) => boolean) | undefined; round?: boolean | number } = {}
   ): void {
     const p = g.attributes.position as BufferAttribute,
       ix = g.index;
@@ -228,88 +263,125 @@ export class Mesher {
       nz = (hash(piece, 5, 3) - 0.5) * aside;
     size.multiply(scale);
     const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
-    const at = (i: number, own: Vector3): Vector3 => {
-      const v = new Vector3().fromBufferAttribute(p, ix ? ix.getX(i) : i);
-      own.copy(v).multiply(scale);
-      if (long === 1) own.set(own.y, own.z, own.x);
-      else if (long === 2) own.set(own.z, own.x, own.y);
-      own.x += shift;
-      own.y += ny;
-      own.z += nz;
-      return v.applyMatrix4(m);
-    };
-    const [oa, ob, oc] = [new Vector3(), new Vector3(), new Vector3()];
-    for (let i = 0; i < n; i += 3) {
-      const a = at(i, oa),
-        b = at(i + 1, ob),
-        c = at(i + 2, oc);
-      if (keep) {
-        const way = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(c, a));
-        if (!keep(way.normalize())) continue;
-      }
-      this.facet(a, b, c, colour, oa, ob, oc, round ? piece : 0);
+    // Every corner is moved once, however many facets meet there.
+    const own: Vector3[] = [],
+      there: Vector3[] = [];
+    for (let i = 0; i < p.count; i++) {
+      const v = new Vector3().fromBufferAttribute(p, i),
+        o = v.clone().multiply(scale);
+      if (long === 1) o.set(o.y, o.z, o.x);
+      else if (long === 2) o.set(o.z, o.x, o.y);
+      o.x += shift;
+      o.y += ny;
+      o.z += nz;
+      own.push(o);
+      there.push(v.applyMatrix4(m));
     }
+    const from = this.pos.length / 3;
+    for (let i = 0; i < n; i += 3) {
+      const ia = ix ? ix.getX(i) : i,
+        ib = ix ? ix.getX(i + 1) : i + 1,
+        ic = ix ? ix.getX(i + 2) : i + 2,
+        a = there[ia]!,
+        b = there[ib]!,
+        c = there[ic]!;
+      if (keep && !keep(tmpN.subVectors(b, a).cross(tmpE.subVectors(c, a)).normalize())) continue;
+      this.facet(a, b, c, colour);
+      for (const k of [ia, ib, ic]) {
+        const o = own[k]!;
+        this.own.push(o.x, o.y, o.z);
+      }
+    }
+    if (round !== false)
+      this.runs.push({ from, to: this.pos.length / 3, rim: round === true ? 0.6 : round });
   }
   /** Share the way neighbouring facets face, wherever something round has them meet gently. */
-  private polish(pos: Float32Array, nor: BufferAttribute): void {
-    const meet = new Map<string, number[]>();
-    this.turned.forEach((k, i) => {
-      if (!k) return;
-      const at = [0, 1, 2].map((q) => Math.round(pos[i * 3 + q]! * 2000)).join(),
-        key = `${k}:${at}`,
-        here = meet.get(key);
-      if (here) here.push(i);
-      else meet.set(key, [i]);
-    });
-    const face = nor.array.slice(),
-      sum = new Vector3(),
-      one = new Vector3(),
-      other = new Vector3();
-    for (const here of meet.values())
-      for (const i of here) {
-        one.fromArray(face, i * 3);
-        sum.set(0, 0, 0);
-        for (const j of here) if (other.fromArray(face, j * 3).dot(one) > 0.6) sum.add(other);
-        sum.normalize();
-        nor.setXYZ(i, sum.x, sum.y, sum.z);
+  private polish(): void {
+    const pos = this.pos.at,
+      face = this.nor.cut,
+      nor = this.nor.at;
+    for (const { from, to, rim } of this.runs) {
+      const meet = new Map<number, number[]>();
+      let x0 = Infinity,
+        y0 = Infinity,
+        z0 = Infinity;
+      for (let i = from * 3; i < to * 3; i += 3) {
+        x0 = Math.min(x0, pos[i]!);
+        y0 = Math.min(y0, pos[i + 1]!);
+        z0 = Math.min(z0, pos[i + 2]!);
       }
+      for (let i = from; i < to; i++) {
+        // Half a millimetre apart is the same place.
+        const x = Math.round((pos[i * 3]! - x0) * 2000),
+          y = Math.round((pos[i * 3 + 1]! - y0) * 2000),
+          z = Math.round((pos[i * 3 + 2]! - z0) * 2000),
+          key = x + (y + z * 131072) * 131072,
+          here = meet.get(key);
+        if (here) here.push(i * 3);
+        else meet.set(key, [i * 3]);
+      }
+      for (const here of meet.values())
+        for (const i of here) {
+          const ax = face[i]!,
+            ay = face[i + 1]!,
+            az = face[i + 2]!;
+          let x = 0,
+            y = 0,
+            z = 0;
+          for (const j of here) {
+            const bx = face[j]!,
+              by = face[j + 1]!,
+              bz = face[j + 2]!;
+            if (ax * bx + ay * by + az * bz > rim) {
+              x += bx;
+              y += by;
+              z += bz;
+            }
+          }
+          const l = Math.hypot(x, y, z) || 1;
+          nor[i] = x / l;
+          nor[i + 1] = y / l;
+          nor[i + 2] = z / l;
+        }
+    }
   }
   /** Facets with contact shading baked into the colours. */
   build(blocks: readonly Block[] = [], floor = true): BufferGeometry {
     const g = new BufferGeometry();
-    const pos = new Float32Array(this.pos),
-      col = new Float32Array(this.col);
+    this.polish();
+    const pos = this.pos.cut,
+      col = this.col.cut,
+      nor = this.nor.cut;
     g.setAttribute('position', new BufferAttribute(pos, 3));
     g.setAttribute('color', new BufferAttribute(col, 3));
-    g.setAttribute('own', new BufferAttribute(new Float32Array(this.own), 3));
-    g.computeVertexNormals();
-    const nor = g.attributes.normal as BufferAttribute;
-    this.polish(pos, nor);
-    const inv = blocks.map((b) => new Matrix4().copy(b.m).invert());
-    const p = new Vector3(),
-      n = new Vector3(),
-      q = new Vector3(),
-      l = new Vector3();
-    for (let i = 0; i < pos.length / 3; i++) {
-      p.fromArray(pos, i * 3);
-      n.fromBufferAttribute(nor, i);
-      let dark = floor ? Math.exp(-Math.max(0, p.y) / 0.42) * clamp(0.62 - n.y * 0.62) * 0.8 : 0;
-      for (let b = 0; b < blocks.length; b++) {
-        const k = blocks[b]!;
-        l.copy(p).applyMatrix4(inv[b]!);
-        if (Math.abs(l.x) > k.hx + 1.3 || Math.abs(l.y) > k.hy + 1.3 || Math.abs(l.z) > k.hz + 1.3)
+    g.setAttribute('own', new BufferAttribute(this.own.cut, 3));
+    g.setAttribute('normal', new BufferAttribute(nor, 3));
+    const near = blocks.map((b) => ({ ...b, inv: new Matrix4().copy(b.m).invert() }));
+    const l = new Vector3();
+    for (let i = 0; i < pos.length; i += 3) {
+      const px = pos[i]!,
+        py = pos[i + 1]!,
+        pz = pos[i + 2]!,
+        nx = nor[i]!,
+        ny = nor[i + 1]!,
+        nz = nor[i + 2]!;
+      let dark = floor ? Math.exp(-Math.max(0, py) / 0.42) * clamp(0.62 - ny * 0.62) * 0.8 : 0;
+      for (const { m, inv, hx, hy, hz } of near) {
+        l.set(px, py, pz).applyMatrix4(inv);
+        if (Math.abs(l.x) > hx + 1.3 || Math.abs(l.y) > hy + 1.3 || Math.abs(l.z) > hz + 1.3)
           continue;
-        q.set(clamp(l.x, -k.hx, k.hx), clamp(l.y, -k.hy, k.hy), clamp(l.z, -k.hz, k.hz))
-          .applyMatrix4(k.m)
-          .sub(p);
-        const d = q.length();
+        l.set(clamp(l.x, -hx, hx), clamp(l.y, -hy, hy), clamp(l.z, -hz, hz)).applyMatrix4(m);
+        const x = l.x - px,
+          y = l.y - py,
+          z = l.z - pz,
+          d = Math.sqrt(x * x + y * y + z * z);
         if (d < 0.03) continue; // part of the block itself
-        dark += Math.exp(-d / 0.34) * clamp(n.dot(q) / d + 0.12) * 0.75;
+        dark += Math.exp(-d / 0.34) * clamp((nx * x + ny * y + nz * z) / d + 0.12) * 0.75;
       }
       const lit = 1 - clamp(dark, 0, 0.82);
-      col[i * 3] = col[i * 3]! * lit;
-      col[i * 3 + 1] = col[i * 3 + 1]! * lit * (0.94 + 0.06 * lit);
-      col[i * 3 + 2] = col[i * 3 + 2]! * lit * (0.94 + 0.06 * lit);
+      col[i] = col[i]! * lit;
+      col[i + 1] = col[i + 1]! * lit * (0.94 + 0.06 * lit);
+      col[i + 2] = col[i + 2]! * lit * (0.94 + 0.06 * lit);
     }
     return g;
   }
@@ -419,7 +491,7 @@ export const RELIEF = /* glsl */ `{
 /** Detail finer than a pixel only sparkles, so it goes before then. Needs `vec3 vAt`, in metres. */
 export const SEEN = /* glsl */ `
   float dot_ = max(length(dFdx(vAt)), length(dFdy(vAt)));
-  #define seen(f) (1. - smoothstep(.22, .75, dot_ * (f)))
+  #define seen(f) (1. - smoothstep(.16, .5, dot_ * (f)))
 `;
 
 /** What most of the room is made of: painted facets, with something to see close up. */

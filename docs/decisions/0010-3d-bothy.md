@@ -59,7 +59,7 @@ registry) is still held to 100%.
 
 ### New limits
 
-The page is heavier than the old one, on purpose: about 270 KB sent, against about
+The page is heavier than the old one, on purpose: about 283 KB sent, against about
 41 KB plus the painting before. `perf-budgets.json` holds the new limits. The words
 and the links are readable before the room is built.
 

@@ -36,7 +36,7 @@ It is a static site. There is no server, and nothing is sent anywhere.
 src/
   main.ts          the page
   bothy/           the room, the cast, the doors and the places behind them
-  app/             settings and visit history
+  app/             settings, visit history and what day it is
   games/           the game registry
   engine/fnv.ts    the checksum on saved records
 scripts/           gates, pictures, build and deploy checks

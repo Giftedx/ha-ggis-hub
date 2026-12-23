@@ -154,13 +154,13 @@ export class Moor implements Beyond {
     this.tufts = this.grass(grassCount, patch);
     this.world.add(this.tufts);
 
-    /* ---------- cairn ---------- */
+    /* ---------- cairn: low enough that the whole flame shows under the arch from the room ---------- */
     const top = moorHeight(HILL.x, HILL.z),
       c = new Mesher();
-    for (let i = 0; i < 9; i++)
+    for (let i = 0; i < 5; i++)
       for (let k = 0; k < Math.max(1, 7 - i); k++) {
         const a = (k / Math.max(1, 7 - i)) * Math.PI * 2 + i * 0.7,
-          w = Math.max(0, 0.52 - i * 0.062);
+          w = 0.52 - i * 0.09;
         c.add(
           chunk(0.34, 0.2, 0.3, 0.07, 0.07, i * 9 + k),
           at(
@@ -176,7 +176,7 @@ export class Moor implements Beyond {
     const lit = new MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     this.world.add(new Mesh(c.build([], false), lit));
     this.flame = new Mesh(
-      new PlaneGeometry(1.5, 2.1),
+      new PlaneGeometry(1.15, 1.6),
       new ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -185,48 +185,21 @@ export class Moor implements Beyond {
         vertexShader:
           'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `uniform float t; varying vec2 u; ${NOISE}
-        void main() { float x = u.x - .5; float n = fbm(vec3(u.x * 5., u.y * 2.6 - t * 2.1, t * .5)); x += (n - .5) * u.y * .7;
-          float f = (1. - smoothstep(.05, .34 * (1. - u.y * .6), abs(x))) * (1. - smoothstep(.25, .9, u.y + (n - .5) * .7)) * smoothstep(0., .08, u.y);
-          vec3 c = mix(vec3(2.6, .5, .05), vec3(6., 3.2, .9), smoothstep(.3, 1., f)); gl_FragColor = vec4(c, f); }`,
+        void main() { float x = u.x - .5; float n = fbm(vec3(u.x * 5., u.y * 2.6 - t * 2.1, t * .5)); x += (n - .5) * u.y * .8;
+          // Narrow at the root, widest a third of the way up, and drawn out to a point.
+          float wide = .30 * smoothstep(-.12, .26, u.y) * pow(1. - u.y, .75);
+          float f = (1. - smoothstep(wide * .25, wide, abs(x))) * (1. - smoothstep(.3, .95, u.y + (n - .5) * .7)) * smoothstep(0., .05, u.y);
+          vec3 c = mix(vec3(1.9, .26, .03), vec3(3.6, 1.35, .16), smoothstep(.15, .55, f)); c = mix(c, vec3(4., 1.8, .5), smoothstep(.55, 1., f)); gl_FragColor = vec4(c, f); }`,
       })
     );
-    this.flame.position.set(HILL.x, top + 2.35, HILL.z);
+    this.flame.position.set(HILL.x, top + 1.62, HILL.z);
     this.world.add(this.flame);
     this.glow = new PointLight(new Color(1, 0.5, 0.18), 90, 22, 1.6);
-    this.glow.position.set(HILL.x, top + 2.4, HILL.z);
+    this.glow.position.set(HILL.x, top + 1.7, HILL.z);
     this.world.add(this.glow);
 
     /* ---------- the wild one ---------- */
-    const w = new Mesher(),
-      ginger = [0xc46a26, 0xa8521c, 0xe08c3c].map(paint);
-    w.add(new SphereGeometry(0.42, 10, 8), at(0, 0.5, 0), ginger[1]!);
-    for (let i = 0; i < 300; i++) {
-      const n = V(r() - 0.5, r() - 0.42, r() - 0.5).normalize(),
-        p = n
-          .clone()
-          .multiplyScalar(0.4)
-          .add(V(0, 0.5, 0));
-      const s = V(-n.z, 0, n.x).multiplyScalar(0.045),
-        tip = p
-          .clone()
-          .addScaledVector(n, 0.17)
-          .add(V(0, -0.09, 0));
-      w.tri(p.clone().sub(s), p.clone().add(s), tip, vary(ginger[i % 3]!, r, 0.2));
-    }
-    w.add(
-      new SphereGeometry(0.31, 12, 6, 0, 6.3, 0, 1.5),
-      at(0, 0.83, 0, 0, 0, 0.12).multiply(new Matrix4().makeScale(1, 0.42, 1)),
-      paint(0x1d3fa0)
-    );
-    w.add(new SphereGeometry(0.07, 7, 6), at(0, 0.99, 0), paint(0xd1262c));
-    w.add(new SphereGeometry(0.075, 9, 7), at(0, 0.5, 0.44), paint(0xe88a8a));
-    for (const s of [-1, 1]) {
-      w.add(new SphereGeometry(0.1, 9, 8), at(s * 0.15, 0.62, 0.35), paint(0xffffff));
-      w.add(new SphereGeometry(0.05, 7, 6), at(s * 0.15, 0.62, 0.43), paint(0x140c0c));
-      for (const z of [-0.14, 0.14])
-        w.add(chunk(0.1, 0.24, 0.1, 0.03, 0), at(s * 0.2, 0.1, z), paint(0x6b3416));
-    }
-    this.wild.add(new Mesh(w.build([], false), lit));
+    this.wild.add(new Mesh(wildOne(), lit));
     this.wild.scale.setScalar(1.35);
     this.world.add(this.wild);
 
@@ -379,4 +352,39 @@ export class Moor implements Beyond {
     this.bus.position.set(bx, moorHeight(bx, bz) - 0.1, bz);
     this.bus.rotation.z = Math.sin(t * 3.1) * 0.015;
   }
+}
+
+/** A wild haggis: ginger, tammie on, two of its legs shorter. */
+export function wildOne(): BufferGeometry {
+  const w = new Mesher(),
+    r = rng(77),
+    ginger = [0xc46a26, 0xa8521c, 0xe08c3c].map(paint);
+  w.add(new SphereGeometry(0.42, 10, 8), at(0, 0.5, 0), ginger[1]!);
+  for (let i = 0; i < 300; i++) {
+    const n = V(r() - 0.5, r() - 0.42, r() - 0.5).normalize(),
+      p = n
+        .clone()
+        .multiplyScalar(0.4)
+        .add(V(0, 0.5, 0));
+    const s = V(-n.z, 0, n.x).multiplyScalar(0.045),
+      tip = p
+        .clone()
+        .addScaledVector(n, 0.17)
+        .add(V(0, -0.09, 0));
+    w.tri(p.clone().sub(s), p.clone().add(s), tip, vary(ginger[i % 3]!, r, 0.2));
+  }
+  w.add(
+    new SphereGeometry(0.31, 12, 6, 0, 6.3, 0, 1.5),
+    at(0, 0.83, 0, 0, 0, 0.12).multiply(new Matrix4().makeScale(1, 0.42, 1)),
+    paint(0x1d3fa0)
+  );
+  w.add(new SphereGeometry(0.07, 7, 6), at(0, 0.99, 0), paint(0xd1262c));
+  w.add(new SphereGeometry(0.075, 9, 7), at(0, 0.5, 0.44), paint(0xe88a8a));
+  for (const s of [-1, 1]) {
+    w.add(new SphereGeometry(0.1, 9, 8), at(s * 0.15, 0.62, 0.35), paint(0xffffff));
+    w.add(new SphereGeometry(0.05, 7, 6), at(s * 0.15, 0.62, 0.43), paint(0x140c0c));
+    for (const z of [-0.14, 0.14])
+      w.add(chunk(0.1, 0.24, 0.1, 0.03, 0), at(s * 0.2, 0.1, z), paint(0x6b3416));
+  }
+  return w.build([], false);
 }

@@ -15,11 +15,12 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - The browser gates are new, and run under the content policy the site ships with. `pnpm gates` runs
   them all. Coverage stays at 100% for code that decides something; files that only draw or play
   sound are listed in `vite.config.ts` and run by the browser gates instead.
-- The page is about 270 KB in all, up from about 41 KB plus the painting. New limits are in
+- The page is about 283 KB in all, up from about 41 KB plus the painting. New limits are in
   `perf-budgets.json`.
 - **It takes well under half as many triangles to draw.** Each door is drawn only as far as its frame,
   shadows are redrawn when something moves, and lights that cannot reach a stone are not asked
   about it. The perf gate now holds the count.
+- The room is built in short steps, so the page can answer while it is.
 - New share card, and new documents for all of the above.
 
 ### Added
@@ -48,6 +49,14 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - Room is left for a notch and a home bar, and words are bigger on a big screen.
 - Without WebGL or JavaScript there is a picture of the room behind the ways in.
 - After 45 seconds with nobody touching it, the room draws half as often.
+- **Keepsakes.** The first time you come back from a game, something from it goes on the mantel: a
+  snow globe, a clockwork wild haggis, a small beige computer. With all three, the coo gets a crown.
+- **Days are kept**: lights at Yule, fireworks at Hogmanay, bunting for Burns Night and St Andrew's
+  Day. `?on=burns` shows one early.
+- Somebody who has been before is greeted.
+- The game is sent for while he is still rolling to its door, unless the visitor is saving data.
+- Stones are smooth instead of cut, and the edges of everything are cleaner.
+- A slow machine is remembered until the tab is closed, so it does not have to be found out twice.
 - A game that needs a mouse and a wide screen says so on a phone before you go in.
 - `build:all` fails if a door would open on nothing.
 

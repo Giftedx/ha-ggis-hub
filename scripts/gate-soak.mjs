@@ -27,6 +27,7 @@ const round = async () => {
     await run(page, 5.5);
     await page.getByRole('button', { name: /Back/ }).click();
     await run(page, 30); // Half a minute of the room by itself.
+    await page.evaluate(() => window.bothy.tick(0.016)); // Draw it, with anything new in it.
   }
 };
 

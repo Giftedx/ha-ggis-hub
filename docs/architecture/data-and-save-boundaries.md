@@ -89,7 +89,8 @@ read-modify-write the shared record so neither clobbers the other's section.
 
 `visits` counts loads, `lockedChaps` keeps the answers of a shut door turning over
 from one visit to the next, and `doorEntries` counts how often each door was used.
-The room itself does not read the record. It is the same shape the first hub wrote,
+A door that has been used has a keepsake on the mantel, and somebody with more than
+one visit is greeted (`src/app/almanac.ts`). It is the same shape the first hub wrote,
 so a returning visitor keeps theirs.
 
 Do not use WHS keys from the hub.

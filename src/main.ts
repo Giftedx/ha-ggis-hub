@@ -22,11 +22,14 @@ import {
   recordVisit,
 } from './app/progress.ts';
 import { createHubSettingsStore } from './app/settings.ts';
+import { OCCASIONS, greeting, occasionOn, type Occasion } from './app/almanac.ts';
 import { Coo } from './bothy/coo.ts';
 import { DOORS, type DoorPlan } from './bothy/plan.ts';
 import { Doors, SILL_Z, type Portal } from './bothy/doors.ts';
+import { bangs, hangUp } from './bothy/festive.ts';
 import { Fire, buildBeams } from './bothy/fire.ts';
 import { Haggis } from './bothy/haggis.ts';
+import { Keepsakes } from './bothy/keepsakes.ts';
 import { clamp, ease, lerp, smooth } from './bothy/kit.ts';
 import { buildOutside, time } from './bothy/outside.ts';
 import { Lens } from './bothy/post.ts';
@@ -53,7 +56,8 @@ const attic = ((): Storage | null => {
 const progress = createHubProgressStore(attic),
   settings = createHubSettingsStore(attic);
 progress.save(recordVisit(progress.load()));
-const LAST = 'ggis_hub_last_door';
+const LAST = 'ggis_hub_last_door',
+  PACE = 'ggis_hub_pace';
 const lastDoor = ((): string | null => {
   try {
     const v = sessionStorage.getItem(LAST);
@@ -62,6 +66,14 @@ const lastDoor = ((): string | null => {
   } catch {
     return null;
   }
+})();
+
+/** What day it is. `?on=burns` tries one out; a page held still for a picture has none. */
+const occasion = ((): Occasion | null => {
+  const asked = query.get('on');
+  if (asked !== null) return OCCASIONS.find((o) => o === asked) ?? null;
+  const now = new Date();
+  return query.has('still') ? null : occasionOn(now.getMonth() + 1, now.getDate());
 })();
 
 /* ---------- where a door goes: on the hub it is a path, anywhere else it is a link home ---------- */
@@ -88,6 +100,9 @@ const say = ((): ((text: string, secs?: number) => void) => {
   };
 })();
 
+/** Games already sent for. */
+const fetched = new Set<string>();
+
 const nav = $('doors');
 const chips = new Map<string, HTMLElement>();
 for (const d of DOORS) {
@@ -109,6 +124,43 @@ try {
   console.error(e);
   document.body.classList.add('flat');
   say('The bothy won’t draw on this machine, but the doors below still work.', 60);
+}
+
+/** The door he has just come out of for the first time, if there is one: that keepsake is still in his pocket. */
+function fresh(): string | null {
+  return lastDoor !== null && progress.load().doorEntries[lastDoor] === 1 ? lastDoor : null;
+}
+
+/** The first pad there is. A page inside another may not be allowed to ask. */
+function pads(): Gamepad | null {
+  try {
+    return navigator.getGamepads().find((p) => p) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** It takes a few seconds to roll through a door, which is long enough to have the game half there. */
+function fetchAhead(d: DoorPlan): void {
+  const link = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (!onHub || d.route === null || fetched.has(d.id) || link.connection?.saveData) return;
+  if (d.needsDesk && (touchy || innerWidth < 900)) return;
+  fetched.add(d.id);
+  const base = new URL(d.route, location.href);
+  void fetch(base)
+    .then((r) => (r.ok ? r.text() : ''))
+    .then((html) => {
+      const page = new DOMParser().parseFromString(html, 'text/html');
+      for (const e of page.querySelectorAll(
+        'script[src], link[rel=stylesheet], link[rel=modulepreload]'
+      )) {
+        const l = document.createElement('link');
+        l.rel = 'prefetch';
+        l.href = new URL((e.getAttribute('src') ?? e.getAttribute('href'))!, base).href;
+        document.head.append(l);
+      }
+    })
+    .catch(() => undefined);
 }
 
 /** Lets the browser paint, and answer a tap, before going on. */
@@ -141,13 +193,22 @@ async function start(): Promise<void> {
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = PCFShadowMap;
   gl.setClearColor(0x13090f);
-  let quality = query.has('q') ? clamp(Number(query.get('q')), 0, 2) : touchy ? 1 : 2;
+  let quality = query.has('q') ? clamp(Number(query.get('q')), 0, 2) : touchy ? 1 : 2,
+    scale = 1;
+  // What this machine could keep up with, if it has been here already since the tab was opened.
+  if (!query.has('q'))
+    try {
+      const [q, s] = (sessionStorage.getItem(PACE) ?? '').split(' ').map(Number);
+      if ((q === 0 || q === 1) && s && s > 0.4 && s <= 1) [quality, scale] = [q, s];
+    } catch {
+      /* fine */
+    }
 
   /* ---------- the set ---------- */
   const scene = new Scene();
   const camera = new PerspectiveCamera(40, 1, 0.1, 460);
   await breath();
-  const built = buildRoom(Math.min(8, gl.capabilities.getMaxAnisotropy()));
+  const built = await buildRoom(Math.min(8, gl.capabilities.getMaxAnisotropy()), breath);
   await breath();
   scene.add(built.group, buildOutside());
   const beams = buildBeams();
@@ -188,7 +249,10 @@ async function start(): Promise<void> {
     return { l, c, i };
   });
   const stir = new Stir(built.lanterns, built.plates, built.kettle);
-  scene.add(stir.dust, stir.spot);
+  const mantel = new Keepsakes();
+  mantel.set(Object.keys(progress.load().doorEntries).filter((id) => id !== fresh()));
+  scene.add(stir.dust, stir.spot, mantel.group);
+  if (occasion) scene.add(hangUp(occasion));
   /** The clock on the mantel is right, wherever you are. */
   const [hours, minutes] = built.hands;
   let second = -1;
@@ -452,6 +516,7 @@ async function start(): Promise<void> {
   /** Roll over to a door and knock on it, or go in. */
   const visit = (d: DoorPlan): void => {
     if (going) return;
+    fetchAhead(d);
     const p = wayOut(d, 1.9);
     goal = { x: p.x, z: p.z, then: d, stage: 0, t: 0 };
   };
@@ -488,7 +553,7 @@ async function start(): Promise<void> {
         w.z += d[1];
       }
     }
-    const pad = navigator.getGamepads().find((p) => p);
+    const pad = pads();
     if (pad) {
       const [gx = 0, gz = 0] = pad.axes;
       if (Math.hypot(gx, gz) > 0.18) {
@@ -548,6 +613,7 @@ async function start(): Promise<void> {
     document.body.classList.add('passing');
     $('say').classList.remove('on');
     sound.creak();
+    fetchAhead(d);
     progress.save(recordDoorEntry(progress.load(), d.id));
   };
   const remember = (d: DoorPlan): void => {
@@ -596,6 +662,7 @@ async function start(): Promise<void> {
     veil = 1;
     doors.pointed = null;
     canvas.focus({ preventScroll: true });
+    if (id) home(id, 0.9);
   };
   $('back').onclick = () => {
     const d = going?.d.id ?? null;
@@ -610,8 +677,7 @@ async function start(): Promise<void> {
   const lens = new Lens(gl, scene, camera, quality > 1 ? 4 : 2);
   let veil = 1,
     W = 1,
-    H = 1,
-    scale = 1;
+    H = 1;
   const resize = (): void => {
     W = Math.max(1, innerWidth);
     H = Math.max(1, innerHeight);
@@ -626,6 +692,18 @@ async function start(): Promise<void> {
   addEventListener('resize', resize);
   resize();
 
+  /** He is back from somewhere. The first time, he has something with him. */
+  const home = (id: string, secs: number): boolean => {
+    const d = DOORS.find((q) => q.id === id),
+      line = d && progress.load().doorEntries[id] ? mantel.bring(d.id, secs) : null;
+    if (line)
+      window.setTimeout(() => {
+        say(line, 5);
+      }, secs * 1000);
+    return !!line;
+  };
+  if (mantel.all) coo.crown();
+  const brought = lastDoor !== null && home(lastDoor, 1.2);
   const chapped = new Map<string, number>();
   const happen = (): void => {
     for (const h of room.happenings) {
@@ -643,6 +721,7 @@ async function start(): Promise<void> {
           stir.jolt(room.x, room.z, h.force, false);
           if (h.what === 'hearth') {
             stir.swing(h.force);
+            mantel.shake(h.force);
             sound.kettle(h.force);
           } else if (h.what === 'dresser') {
             stir.clatter(h.force);
@@ -821,6 +900,11 @@ async function start(): Promise<void> {
           else trying = false;
           fire.light.castShadow = false;
           resize();
+          try {
+            sessionStorage.setItem(PACE, `${quality} ${scale}`);
+          } catch {
+            /* fine */
+          }
         }
         slow = seen = 0;
         settled = 0.8;
@@ -836,7 +920,9 @@ async function start(): Promise<void> {
     drawn = false;
   sun.shadow.autoUpdate = fire.light.shadow.autoUpdate = false;
   const tick = (dt: number, draw = true): void => {
+    const then = time.value;
     time.value += calm ? dt * 0.4 : dt;
+    if (occasion === 'hogmanay' && bangs(then, time.value)) sound.thud();
     if (going) frameDoor(dt);
     else {
       const w = wishFor(dt);
@@ -853,6 +939,10 @@ async function start(): Promise<void> {
       g.quaternion.set(...t.q);
     });
     settle(room);
+    mantel.update(dt, (force) => {
+      sound.clink(force);
+      if (mantel.all) coo.crown();
+    });
     fire.update(dt);
     coo.update(dt, time.value, tmp.set(room.x, room.y + 0.6, room.z));
     for (const { l, c, i } of lamps) {
@@ -967,6 +1057,7 @@ async function start(): Promise<void> {
           tris: gl.info.render.triangles,
           calls: gl.info.render.calls,
           ready,
+          kept: mantel.kept,
           held: { ...gl.info.memory, programs: gl.info.programs?.length },
         }),
         camera,
@@ -986,7 +1077,10 @@ async function start(): Promise<void> {
   }
   window.setTimeout(
     () => {
-      if (!moved && !going)
+      if (moved || going || brought) return;
+      const hello = greeting(progress.load().visits, lastDoor ? null : occasion);
+      if (hello && !lastDoor) say(hello);
+      else
         say(
           touchy
             ? 'Drag to roll him about. Tap him to hop.'

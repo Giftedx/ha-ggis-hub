@@ -44,7 +44,7 @@ area is one flat colour. Colours live beside the shapes they belong to, in `src/
 - Wood has grain that runs along the plank, and rings on a cut end. Stone has lumps and pits. Both
   are worked out in the shader (`matter` in `src/bothy/kit.ts`) and fade out with distance, so
   that nothing shimmers from across the room.
-- Cut things have edges. Things made on a wheel or a lathe are round: pots, plates, logs, wheels.
+- Cut things have edges. Stones are worn, so light goes round theirs. Things made on a wheel or a lathe are round: pots, plates, logs, wheels.
 - Whatever stands on a floor darkens it where they meet. Without that, it floats.
 
 ## Type
@@ -77,6 +77,27 @@ enough to be gone into, and it must not be a picture on a card.
 | Roll 'n' Haggis | A summit in fresh snow, with the Chef and his net |
 | Wild Haggis Survivors | A moor at dusk: a domed hill, a burning cairn, a wild haggis going round it clockwise |
 | Just Five More Minutes | A bedroom at sunset in October 2004, with the game on a beige computer |
+
+## Coming back
+
+- The first time he comes home from a game there is something from it in his pocket. It drops onto
+  the mantel and stays: a snow globe with the Chef in it, a clockwork wild haggis that goes round
+  clockwise, a small beige computer with Mudwick on it. A bump against the hearth shakes the snow.
+- When all three are there, the coo gets a paper crown.
+- Somebody who has been before is greeted. Somebody new is told how to roll him.
+
+## Days
+
+A few days are kept, by the visitor's own calendar (`src/app/almanac.ts`). It is one thing hung from
+the big beam and a line to go with it, and the light does not change. `?on=andrew`, `yule`,
+`hogmanay` or `burns` shows a day early.
+
+| Days | What |
+|---|---|
+| 30 November | Saltires |
+| 18 December to 5 January | A string of coloured lights that come and go slowly |
+| 31 December to 2 January | The lights, and fireworks a long way off over the glen |
+| 25 January | Saltires and tartan by turns |
 
 ## Movement
 

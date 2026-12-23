@@ -281,6 +281,18 @@ export class Sound {
         i * 0.045 + Math.random() * 0.03
       );
   }
+  /** Something set down on the mantel. */
+  clink(force: number): void {
+    const v = Math.min(1, force / 4);
+    this.puff(900, 1.4, 0.16 * v, 0.05, 0, 'bandpass', this.hearth);
+    this.tone('sine', 1320, 1290, 0.07 * v, 0.3, 0, this.hearth);
+    this.tone('sine', 1980, 1950, 0.04 * v, 0.24, 0.02, this.hearth);
+  }
+  /** Up over the hill, and a while before it gets here. */
+  thud(): void {
+    this.tone('sine', 74, 40, 0.16, 0.5, 0, this.window);
+    this.puff(300, 0.7, 0.07, 0.5, 0.03, 'lowpass', this.window);
+  }
   /** An iron lid, shoogled. */
   kettle(force: number): void {
     const v = Math.min(1, force / 5);

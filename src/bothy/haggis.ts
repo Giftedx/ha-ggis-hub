@@ -6,6 +6,7 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  FrontSide,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -153,7 +154,8 @@ function bodyGeometry(): BufferGeometry {
 
 /** Patches of coarse cloth, each woven the other way from the ones beside it, with his name sewn on. */
 function cloth(map: CanvasTexture): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ map, roughness: 0.93 });
+  // Shadows are taken from the side the light is on, or there is a bright gap where he sits.
+  const m = new MeshStandardMaterial({ map, roughness: 0.93, shadowSide: FrontSide });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gHigh = { value: 1 };
     sh.vertexShader = sh.vertexShader
@@ -224,11 +226,12 @@ function knots(): BufferGeometry {
   return m.build([], false);
 }
 
-function crownGeometry(): BufferGeometry {
+/** A paper crown out of a cracker. */
+export function crownGeometry(hex = 0x1440a8): BufferGeometry {
   const m = new Mesher(),
     r = rng(8),
     n = 7,
-    blue = paint(0x1440a8);
+    blue = paint(hex);
   for (const inner of [false, true])
     for (let i = 0; i < n * 2; i++) {
       const a = (i / (n * 2)) * Math.PI * 2,

@@ -43,12 +43,13 @@ Everything you can see is made in code when the page opens: no models, no textur
 | `src/bothy/room.ts`, `outside.ts`, `fire.ts`, `coo.ts`, `haggis.ts` | The set and the cast |
 | `src/bothy/props.ts` | The neeps, the curling stone, and the dark under whatever stands on a floor |
 | `src/bothy/stir.ts` | What answers when something is bumped: lanterns, plates, dust |
+| `src/bothy/keepsakes.ts`, `festive.ts` | What he brings home from each game, and what is hung up on a few days of the year |
 | `src/bothy/audio.ts` | Every sound but the music, made as it is needed |
 | `src/bothy/post.ts` | The lens: glow, sunbeams and colour |
 | `src/bothy/doors.ts` | Draws the place behind each door through the doorway |
 | `src/bothy/summit.ts`, `moor.ts`, `bedroom.ts` | The three places |
 | `src/games/registry.ts` | The list of games. Change it to open, shut or add a door |
-| `src/app/` | Settings and visit history, kept in the visitor's own browser |
+| `src/app/` | Settings and visit history, kept in the visitor's own browser. `almanac.ts` knows which day is which |
 
 Drawing uses [three.js](https://threejs.org/). The reasons, and what was given up, are in [ADR-0010](docs/decisions/0010-3d-bothy.md). How it should look and sound is in [DESIGN.md](DESIGN.md).
 

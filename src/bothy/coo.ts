@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { Mesher, chunk, clamp, ease, lerp, noise, paint, rng, vary } from './kit.ts';
+import { crownGeometry } from './haggis.ts';
 import { at } from './room.ts';
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
@@ -26,6 +27,7 @@ export class Coo {
   private moo = 0;
   private yaw = 0;
   private pitch = 0;
+  private hat: Mesh | null = null;
 
   constructor() {
     const r = rng(404);
@@ -181,18 +183,18 @@ export class Coo {
       e.position.set(s * 0.2, 0.12, -0.12);
       this.head.add(e);
       const eye = new Mesh(
-        new SphereGeometry(0.043, 12, 10),
+        new SphereGeometry(0.05, 14, 11),
         new MeshStandardMaterial({ color: 0x120a08, roughness: 0.08 })
       );
       eye.position.set(s * 0.185, 0.03, 0.2);
       const glint = new Mesh(
-        new SphereGeometry(0.011, 6, 6),
+        new SphereGeometry(0.013, 8, 6),
         new MeshStandardMaterial({ color: 0, emissive: 0xffe2b8, emissiveIntensity: 2.4 })
       );
-      glint.position.set(s * 0.197, 0.055, 0.236);
+      glint.position.set(s * 0.197, 0.052, 0.243);
       const lid = new Mesh(
-        new SphereGeometry(0.049, 10, 8),
-        new MeshStandardMaterial({ color: 0x8f441b, roughness: 1 })
+        new SphereGeometry(0.055, 12, 9),
+        new MeshStandardMaterial({ color: 0x5e2c14, roughness: 1 })
       );
       lid.position.copy(eye.position);
       this.lids.push(lid);
@@ -252,6 +254,18 @@ export class Coo {
     this.group.scale.setScalar(1.18);
   }
 
+  /** Somebody has been through every door, and there was a spare. */
+  crown(): void {
+    if (this.hat) return;
+    const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    this.hat = new Mesh(crownGeometry(0xc23a2a), m);
+    this.hat.castShadow = true;
+    this.hat.scale.setScalar(0.62);
+    this.hat.position.set(0.03, 0.27, -0.03);
+    this.hat.rotation.set(-0.12, 0.3, -0.14);
+    this.head.add(this.hat);
+    this.startle = 1;
+  }
   greet(): void {
     this.moo = 1.5;
     this.startle = 1;
@@ -285,7 +299,7 @@ export class Coo {
     this.blink -= dt;
     if (this.blink < 0) this.blink = 1.5 + Math.random() * 4;
     const shut = this.blink < 0.16 || this.startle > 0.8;
-    for (const l of this.lids) l.position.y = 0.03 + (shut ? 0.006 : 0.045);
+    for (const l of this.lids) l.position.y = 0.03 + (shut ? 0.006 : 0.062);
     this.flick -= dt;
     if (this.flick < 0) this.flick = 1.4 + Math.random() * 5;
     this.ears.forEach((e, i) => {

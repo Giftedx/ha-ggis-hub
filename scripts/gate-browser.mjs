@@ -207,6 +207,49 @@ await report('browser', set, {
     });
     assert.match(heard, /On the button/);
   },
+  async 'the first time back from a game, he puts something from it on the mantel'() {
+    const page = await open({ ...WIDE, at: 'https://elsewhere.example/' });
+    const kept = () => page.evaluate(() => window.bothy.state().kept);
+    assert.deepEqual(await kept(), []);
+    const there = async (name) => {
+      await page.getByRole('link', { name }).click();
+      await run(page, 7.5);
+      await page.getByRole('button', { name: /Back/ }).click();
+      await run(page, 3);
+    };
+    await there('Wild Haggis');
+    assert.deepEqual(await kept(), ['wild-haggis-survivors']);
+    await page.getByText('He’s brought back a clockwork cousin.').waitFor();
+    await there(/Roll/);
+    await there(/Five More/);
+    assert.equal((await kept()).length, 3);
+    // And they are still there the next day, with a word for whoever has come back.
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('https://elsewhere.example/?still&q=0&on=burns');
+    await page.waitForFunction(() => window.bothy);
+    assert.equal((await kept()).length, 3);
+    await page.getByText('sonsie face').waitFor();
+    await run(page, 0.2);
+    await page.evaluate(() => window.bothy.tick(0.016)); // Draw the lot.
+  },
+  async 'a game is sent for while he is still on his way to it'() {
+    const page = await open(WIDE);
+    const asked = [];
+    page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+    await page.route('**/roll/', (r) =>
+      r.fulfill({
+        contentType: 'text/html',
+        body: '<title>A game</title><script type="module" src="./assets/game.js"></script>',
+      })
+    );
+    await page.route('**/roll/assets/game.js', (r) =>
+      r.fulfill({ contentType: 'text/javascript', body: '' })
+    );
+    assert.ok(!asked.includes('/roll/'), 'not before it is wanted');
+    await page.getByRole('link', { name: /Roll/ }).click();
+    await page.waitForRequest('**/roll/assets/game.js', { timeout: 20000 });
+    assert.equal(new URL(page.url()).pathname, '/');
+  },
   async 'it says what a game is on the way up to its door'() {
     const page = await open();
     await page.evaluate(() => Object.assign(window.bothy.room, { x: 4.2, z: -1.5 }));

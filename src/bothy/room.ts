@@ -88,12 +88,16 @@ export interface RoomParts {
   hands: [Mesh, Mesh];
 }
 
-export function buildRoom(maxAnisotropy: number): RoomParts {
+/** `breath` is taken between one wall and the next, so the page can answer while it is built. */
+export async function buildRoom(
+  maxAnisotropy: number,
+  breath: () => Promise<void>
+): Promise<RoomParts> {
   const r = rng(1807);
   const group = new Group();
-  const stone = new Mesher(),
+  const stone = new Mesher(RIM),
     floor = new Mesher(),
-    hearth = new Mesher(),
+    hearth = new Mesher(RIM),
     roof = new Mesher(),
     wood = new Mesher(),
     soft = new Mesher(),
@@ -106,16 +110,24 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   };
 
   /* ---------- walls ---------- */
-  const mossy =
-    (base: Color, damp: number) =>
-    (w: Vector3, n: Vector3): Color => {
-      const green =
-        smooth(0.56, 0.74, fbm(w.x * 0.9, w.y * 0.9, w.z * 0.9)) * damp * clamp(0.35 + n.y);
-      return base
-        .clone()
-        .lerp(MOSS, green * 0.75)
-        .multiplyScalar(0.92 + 0.16 * noise(w.x * 3, w.y * 3, w.z * 3));
+  const mossy = (base: Color, damp: number): ((w: Vector3, n: Vector3) => Color) => {
+    const known = new Map<Vector3, [green: number, light: number]>(),
+      out = new Color();
+    return (w, n) => {
+      let k = known.get(w);
+      if (!k) {
+        k = [
+          smooth(0.56, 0.74, fbm(w.x * 0.9, w.y * 0.9, w.z * 0.9)) * damp * 0.75,
+          0.92 + 0.16 * noise(w.x * 3, w.y * 3, w.z * 3),
+        ];
+        known.set(w, k);
+      }
+      return out
+        .copy(base)
+        .lerp(MOSS, k[0] * clamp(0.35 + n.y))
+        .multiplyScalar(k[1]);
     };
+  };
   const lay = (w: Wall, doorsAt: number[], opening: boolean, seed: number): void => {
     const q = rng(seed),
       M = wallMatrix(w);
@@ -276,9 +288,13 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
     false,
     23
   );
+  await breath();
   lay(WALLS.back, [], true, 31);
+  await breath();
   lay(WALLS.right, onWall(WALLS.right), false, 47);
   lay(WALLS.farRight, [], false, 59);
+
+  await breath();
 
   // Piers either side of the opening, and coping along the sill.
   for (const s of [-1, 1]) {
@@ -439,6 +455,7 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   }
 
   /* ---------- furniture ---------- */
+  await breath();
   furnish({ wood, soft, green, metal, glaze, r, block });
 
   const walls = blocks.slice(0, -1); // All but the hearth, which is a solid as well.
@@ -474,9 +491,12 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   const oak = matter({ kind: 'wood', grain: 0.62, rough: 0.74 });
   // Not `blocks`: what stands on the floor darkens it pixel by pixel, not corner by corner.
   put(floor, matter({ kind: 'stone', grain: 0.6, relief: 0.7, house: HOUSE }), 'none', walls);
+  await breath();
   put(stone, stoneMat, 'sun');
+  await breath();
   put(hearth, matter({ kind: 'stone', grain: 0.62, relief: 0.35 }), 'both');
   put(roof, oak, 'sun');
+  await breath();
   put(wood, oak, 'both');
   const cloth = matter({ grain: 0.3, scale: 16, rough: 1 });
   put(soft, cloth, 'both');
@@ -490,6 +510,8 @@ export function buildRoom(maxAnisotropy: number): RoomParts {
   group.add(rug(maxAnisotropy), plaid(maxAnisotropy));
   return { group, lanterns: lanterns(group), plates, kettle: kettle(group), hands: hands(group) };
 }
+/** Stones are worn: only their sharpest edges are left. As a cosine. */
+const RIM = 0.45;
 const MOSS = paint(0x6d7a34),
   ARCH = paint(0xa39182);
 

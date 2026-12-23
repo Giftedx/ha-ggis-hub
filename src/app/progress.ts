@@ -11,8 +11,8 @@ import {
 // docs and deferred until the hub had progress worth saving (ADR-0008). The
 // bothy now remembers three things about a visitor: how often they've come
 // by, how often they've chapped the locked door, and which doors they've
-// actually gone through. The room
-// itself never reads it.
+// actually gone through. What has been brought
+// home to the mantel is worked out from the last of these.
 
 export const HUB_PROGRESS_KEY = 'ggis_hub_save';
 

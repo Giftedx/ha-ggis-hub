@@ -39,6 +39,8 @@ export class Lens {
   private gl: WebGLRenderer;
   private scene: Scene;
   private camera: Camera;
+  /** The finished picture, before its edges are smoothed. */
+  private print = new WebGLRenderTarget(4, 4, { depthBuffer: false });
   private quad = new FullScreenQuad();
   private indoors = true;
   private at = new Vector3();
@@ -109,7 +111,30 @@ export class Lens {
       c *= 1. - smoothstep(.16, 1.05, dot(q, q) * 1.9) * edge;
       c = mix(c, vec3(.075, .035, .07), veil);
       c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 170.;
-      gl_FragColor = vec4(c, 1.);
+      gl_FragColor = vec4(c, dot(c, vec3(.3, .59, .11)));
+    }`
+  );
+  /**
+   * The film smooths edges before it is toned, so where something dark stands against the sun
+   * they are still steps. This finds what is left, and slides along it. The brightness of each
+   * pixel comes in its fourth number.
+   */
+  private tidy = screen(
+    { from: { value: null }, step: { value: new Vector2() } },
+    /* glsl */ `uniform sampler2D from; uniform vec2 step; varying vec2 u;
+    void main() {
+      vec4 m = texture2D(from, u);
+      float a = texture2D(from, u + vec2(-.5, -.5) * step).a, b = texture2D(from, u + vec2(.5, -.5) * step).a,
+        c = texture2D(from, u + vec2(-.5, .5) * step).a, d = texture2D(from, u + vec2(.5, .5) * step).a;
+      float lo = min(m.a, min(min(a, b), min(c, d))), hi = max(m.a, max(max(a, b), max(c, d)));
+      if (hi - lo > max(.045, hi * .11)) {
+        vec2 way = vec2((c + d) - (a + b), (a + c) - (b + d));
+        way = clamp(way / (min(abs(way.x), abs(way.y)) + max((a + b + c + d) * .03, .008)), -8., 8.) * step;
+        vec4 near = .5 * (texture2D(from, u - way / 6.) + texture2D(from, u + way / 6.));
+        vec4 wide = near * .5 + .25 * (texture2D(from, u - way * .5) + texture2D(from, u + way * .5));
+        m = wide.a < lo || wide.a > hi ? near : wide;
+      }
+      gl_FragColor = vec4(m.rgb, 1.);
     }`
   );
 
@@ -149,6 +174,9 @@ export class Lens {
         t.setSize(Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k)));
       };
     by(this.film, 1);
+    by(this.print, 1);
+    (this.tidy.uniforms.step!.value as Vector2).set(1 / w, 1 / h);
+    this.tidy.uniforms.from!.value = this.print.texture;
     this.down.forEach((t, i) => {
       by(t, 2 ** (i + 1));
     });
@@ -208,7 +236,8 @@ export class Lens {
     grade.uniforms.glow!.value = down[0]!.texture;
     grade.uniforms.beams!.value = this.beams[1].texture;
     grade.uniforms.edge!.value = this.indoors ? 0.62 : 0.3;
-    this.draw(grade, null);
+    this.draw(grade, this.print);
+    this.draw(this.tidy, null);
     gl.autoClear = autoClear;
   }
 }
