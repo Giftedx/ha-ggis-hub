@@ -24,6 +24,8 @@ export class Tunes {
     tune.volume = 0.38;
     for (const what of ['play', 'pause'] as const)
       tune.addEventListener(what, () => {
+        // Started from a lock screen, it is no longer for the page to start again.
+        if (what === 'play') this.cutShort = false;
         this.tell(what === 'play');
       });
     tune.onerror = () => {
