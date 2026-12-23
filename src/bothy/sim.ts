@@ -325,6 +325,9 @@ export class Room {
   }
 
   private things(dt: number): void {
+    const was = this.loose.map((t) =>
+      t.away > 0 ? { x: t.homeX, z: t.homeZ } : { x: t.x, z: t.z }
+    );
     for (const t of this.loose) {
       if (t.away > 0) {
         t.away -= dt;
@@ -425,6 +428,48 @@ export class Room {
         if (rel > 0.5) this.happenings.push({ kind: 'knock', what: 'both', force: rel });
       }
     }
+    // Pushed by him or by each other, they go nowhere that they do not fit. Then nor does he.
+    for (const [i, t] of this.loose.entries()) {
+      if (t.away > 0) continue;
+      const { x, z } = was[i]!;
+      const moved = t.x !== x || t.z !== z;
+      if (moved && this.sunk(t.x, t.z, t) > Math.max(0.01, this.sunk(x, z, t))) {
+        t.x = x;
+        t.z = z;
+        t.vx = t.vz = 0;
+      }
+      const [nx, nz, gap] = towards(t.x - this.x, t.z - this.z),
+        near = HAGGIS.hit + t.r;
+      if (gap >= near || Math.abs(t.y - this.y) >= 0.6) continue;
+      const into = Math.max(0, this.vx * nx + this.vz * nz);
+      this.vx -= nx * into;
+      this.vz -= nz * into;
+      // Straight back out of it. With something behind him, round it to the nearest place he fits.
+      for (let turn = 0; turn < 3.2; turn += 0.05) {
+        const spot = [turn, -turn]
+          .map((by) => Math.atan2(-nz, -nx) + by)
+          .map((way) => [t.x + Math.cos(way) * near, t.z + Math.sin(way) * near] as const)
+          .find(([x, z]) => this.sunk(x, z) <= 0.01);
+        if (spot === undefined) continue;
+        [this.x, this.z] = spot;
+        break;
+      }
+    }
+  }
+
+  /** How far he, or a loose thing, would be into a wall or something solid at (x, z). */
+  private sunk(x: number, z: number, t?: Loose): number {
+    const r = t?.r ?? HAGGIS.hit,
+      door = t === undefined ? null : Room.doorAt(x, z, r),
+      mouth = t !== undefined && Math.abs(x) < HEARTH.mouth;
+    let most = mouth && t.kind === 'stone' ? HEARTH.front + r - z : 0;
+    // An open door is not a wall, and a neep may go in the fire.
+    if (!mouth || t.kind === 'stone' || z >= HEARTH.front - 0.05)
+      for (const w of BOUNDS)
+        if (door === null || door.wall !== w || !this.open.has(door.id))
+          most = Math.max(most, r - (x - w.ax) * w.nx - (z - w.az) * w.nz);
+    for (const s of SOLIDS) most = Math.max(most, push(s, x, z, r)?.by ?? 0);
+    return t === undefined ? most : Math.max(most, push(NOOK, x, z, r)?.by ?? 0);
   }
 
   private bounce(t: Loose, nx: number, nz: number, by: number): void {
