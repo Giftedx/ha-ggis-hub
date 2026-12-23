@@ -49,6 +49,7 @@ export async function stage() {
     async open({ search = '?still&q=0', at = url, ready = true, init, ...context } = {}) {
       const ctx = await browser.newContext({ viewport: { width: 400, height: 640 }, ...context });
       const page = await ctx.newPage();
+      page.setDefaultTimeout(60_000); // Without a graphics card, a room can take 30 s to draw again.
       if (init) await page.addInitScript(init);
       await page.route('**/*', async (route) => {
         const asked = new URL(route.request().url());
