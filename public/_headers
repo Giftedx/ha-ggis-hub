@@ -38,6 +38,9 @@
 /roll/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/roll/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
 # Build-time provenance endpoint. Revalidate because manual Pages deployments can
 # roll forward/back independently of asset filenames.
 /__version

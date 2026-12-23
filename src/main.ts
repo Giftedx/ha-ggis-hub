@@ -332,8 +332,19 @@ async function start(): Promise<void> {
     chips.get(d.id)!.addEventListener('click', (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
-      visit(d);
+      if (hands.goal?.then === d && straightIn(d)) {
+        // Asked twice. They have seen him roll, and want to be there.
+        progress.save(recordDoorEntry(progress.load(), d.id));
+        remember(d);
+        location.assign(hrefOf(d));
+      } else visit(d);
     });
+  addEventListener('pointerdown', () => {
+    shot.hurry = going !== null;
+  });
+  addEventListener('keydown', (e) => {
+    if (going && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) shot.hurry = true;
+  });
   /* ---------- through the door ---------- */
   let going: { d: DoorPlan; done: boolean } | null = null;
   const farCam = new PerspectiveCamera();
@@ -747,14 +758,14 @@ async function start(): Promise<void> {
         : lastDoor
           ? null
           : greeting(progress.load().visits, occasion);
-      if (hello) say(hello);
-      else
-        say(
-          touchy
-            ? 'Roll him through a door to play. Drag to steer him, tap him to hop.'
-            : 'Roll him through a door to play. Arrow keys or WASD, and Space to hop.',
-          7
-        );
+      const how = touchy
+        ? 'Roll him through a door to play. Drag to steer him, tap him to hop.'
+        : 'Roll him through a door to play. Arrow keys or WASD, and Space to hop.';
+      say(hello ?? how, hello === null ? 7 : undefined);
+      // Still looking? Fair enough. But perhaps nobody has said that he moves.
+      window.setTimeout(() => {
+        if (!moved && !going && !hands.goal) say(how, 7);
+      }, 24_000);
     },
     shot.opening < 1 ? 4000 : 1300
   );

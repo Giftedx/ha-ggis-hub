@@ -32,7 +32,7 @@ follow. The last two are put into `index.html` when it is built, by `src/app/fro
 there before any script runs.
 
 A new game also needs a place on the wall in `plan.ts`, a place behind its door, a picture of that
-place for its button (`node scripts/shots.mjs docs look-…` takes them into `src/doors/`), an entry in
+place for its button (`node scripts/shots.mjs docs look` takes them into `src/doors/`), an entry in
 `scripts/game-mounts.mjs`, and rules in `public/_headers` and `public/_redirects`. Tests ask for the
 last two.
 

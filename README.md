@@ -28,21 +28,24 @@ Behind each open door is a real place from that door's game, not a picture of on
   </tr>
 </table>
 
-You do not have to play to get in. Every door is also a plain link at the bottom of the page, and the links work with a keyboard, with a screen reader, without WebGL and without JavaScript.
+You do not have to play to get in. Every door also has a signboard at the bottom of the page, with a look through it and a line on what the game is. They are plain links: they are there before the room is, and they work with a keyboard, with a screen reader, without WebGL and without JavaScript.
 
 ## How it works
 
-Everything you can see is made in code when the page opens: no models, no textures and no pictures are downloaded.
+The whole room is made in code when the page opens: no models and no textures are downloaded.
 
 | Where | What |
 |---|---|
-| `src/main.ts` | The page: starting up, camera, sound switches, and the way through a door |
+| `src/main.ts` | Starting up, one frame after another, and what each thing that happens leads to |
+| `src/page.ts` | The page round the picture: what the bothy says, the card behind a door, fetching a game ahead of him |
+| `src/app/front.ts` | The signboards, and the facts for search engines, put into `index.html` when it is built |
 | `src/hands.ts`, `src/tunes.ts` | Keys, taps, pointers and pads; and the music |
 | `src/bothy/plan.ts` | The floor plan: walls, solid things and doors, made from the game registry |
 | `src/bothy/sim.ts` | The physics: one haggis, some neeps, a curling stone. No drawing, no clock, no random numbers |
 | `src/bothy/steer.ts` | Which way he is asked to go, by keys or by a tap |
 | `src/bothy/dog.ts` | What Tattie does. `tattie.ts` draws her |
-| `src/bothy/view.ts` | Where the room is seen from, for a screen of any shape |
+| `src/bothy/view.ts` | Where the room is seen from, for a screen of any shape, and the opening |
+| `src/bothy/shot.ts`, `light.ts` | The camera that goes there, and the sun and lanterns |
 | `src/bothy/room.ts`, `outside.ts`, `fire.ts`, `coo.ts`, `haggis.ts`, `wireless.ts` | The set and the cast |
 | `src/bothy/props.ts` | The neeps, the curling stone, and the dark under whatever stands on a floor |
 | `src/bothy/stir.ts` | What answers when something is bumped: lanterns, plates, dust |
@@ -54,7 +57,7 @@ Everything you can see is made in code when the page opens: no models, no textur
 | `src/games/registry.ts` | The list of games. Change it to open, shut or add a door |
 | `src/app/` | Settings and visit history, kept in the visitor's own browser. `almanac.ts` knows which day is which, and `pace.ts` finds how fine a picture this machine can keep up with |
 
-Drawing uses [three.js](https://threejs.org/). The reasons, and what was given up, are in [ADR-0010](docs/decisions/0010-3d-bothy.md). How it should look and sound is in [DESIGN.md](DESIGN.md).
+Drawing uses [three.js](https://threejs.org/), less the parts this page never runs (`scripts/lean-three.ts`). The reasons, and what was given up, are in [ADR-0010](docs/decisions/0010-3d-bothy.md). How it should look and sound is in [DESIGN.md](DESIGN.md).
 
 The games are separate repositories. A deploy copies their builds in at `/wild/`, `/just-five-more-minutes/` and `/roll/`.
 

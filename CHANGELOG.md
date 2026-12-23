@@ -15,19 +15,37 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - The browser gates are new, and run under the content policy the site ships with. `pnpm gates` runs
   them all. Coverage stays at 100% for code that decides something; files that only draw or play
   sound are listed in `vite.config.ts` and run by the browser gates instead.
-- The page is about 291 KB in all, up from about 41 KB plus the painting. New limits are in
+- The page is about 285 KB in all, up from about 41 KB plus the painting. New limits are in
   `perf-budgets.json`.
 - **It takes well under half as many triangles to draw.** Each door is drawn only as far as its frame,
   shadows are redrawn when something moves, and lights that cannot reach a stone are not asked
   about it. The perf gate now holds the count.
 - The room is built in short steps, so the page can answer while it is.
 - Seen from across the room, each blade on the moor is one triangle. Close up they still bend.
-- Input, steering, pace and music have files of their own instead of all being in `src/main.ts`.
+- Input, steering, pace, music, camera, light and the page round the picture have files of their own
+  instead of all being in `src/main.ts`.
+- The build leaves out the parts of three.js that are never run here (`scripts/lean-three.ts`): 21 KB
+  less to download.
+- `pnpm run build:all` is one script, `scripts/build-all.mjs`, that works from one list of games.
+  It replaces the `build:` and `copy:` scripts for each game.
+- **The documents are about a tenth of what they were**, and say what is true now. The finished plans,
+  audits and reports are in git history. `docs:claims` now also fails on a link or a path that leads
+  nowhere.
+- The production check also looks at how each game's own page is cached.
+- The buttons for the doors are signboards, with a look through each door and a line on what the game
+  is. They, and the names of the games, are in the page before any script runs.
+- New icons, page title and description, and every game is described for search engines.
 - New share card, and new documents for all of the above.
 
 ### Added
 
 - **A third door: Roll 'n' Haggis**, at `/roll/`.
+- The page opens on its name, big and across the middle, until the room behind it is lit.
+- On a phone the opening goes past every door, because they do not fit in the picture afterwards. A
+  game that needs a computer says so on its signboard.
+- A second click on a signboard goes straight to the game, and a tap on the way through a door speeds
+  it up. Someone who has not moved after half a minute is told again how to.
+- An address that leads nowhere says so, and offers the doors.
 - The first visit opens on the sunrise and draws back into the room while the doors open. It hurries
   for anyone who touches something, and is left out for anyone who asks for less motion or has just
   come back from a game.

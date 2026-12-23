@@ -20,6 +20,8 @@ export class Shot {
   readonly gaze = new Vector3(0, 1.8, -2);
   /** How far through the opening it is; 1 once it is over. */
   opening = 1;
+  /** Somebody would like to be there already. */
+  hurry = false;
   private from = new Vector3();
   private look = new Vector3();
   private there = new Vector3();
@@ -68,6 +70,7 @@ export class Shot {
   /** He has gone in at a door, and the camera goes after him from where it is. */
   follow(): void {
     this.t = 0;
+    this.hurry = false;
     this.from.copy(this.eye);
     this.look.copy(this.gaze);
   }
@@ -76,6 +79,7 @@ export class Shot {
   through(way: Portal, room: Room, aspect: number, dt: number): number {
     const { plan: d, beyond } = way,
       { camera, calm, aim } = this;
+    if (this.hurry) dt *= 2.6;
     this.t += dt;
     const t = clamp(this.t / (calm ? PASSAGE.calm : PASSAGE.full));
     way.tip = lerp(beyond.tip, 0, smooth(0.25, 0.85, t));

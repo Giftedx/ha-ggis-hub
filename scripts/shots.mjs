@@ -1,6 +1,6 @@
 // Pictures of the bothy, for people to look at.
 //
-//   node scripts/shots.mjs docs [name]       the ones in docs/images/, and the two in public/
+//   node scripts/shots.mjs docs [name]       the ones in docs/images/, src/doors/ and public/
 //   node scripts/shots.mjs <folder> [name]   working stills, all of them or by name
 import { mkdirSync } from 'node:fs';
 import sharp from 'sharp';
@@ -123,7 +123,9 @@ const take = async (name, { view, at, up, door, t = 1, css, crop, near, to }) =>
   ).toFile(file);
   console.log(to ?? name);
 };
-const queue = Object.entries(SHOTS).filter(([name]) => only.length === 0 || only.includes(name));
+const queue = Object.entries(SHOTS).filter(
+  ([name]) => only.length === 0 || only.some((o) => name.startsWith(o))
+);
 await Promise.all(
   Array.from({ length: 4 }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await take(...next);

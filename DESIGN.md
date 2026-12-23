@@ -32,9 +32,10 @@ The page around the room uses few colours, set in `src/style.css`:
 | dim | `#e6cdb0` | Quieter words |
 | night | `#13090f` | Behind everything |
 | ember | `#ffb454` | Focus rings, switches that are on, the dot in the name |
-| heather | `#6d3a72` | Wild Haggis Survivors |
-| loch | `#2f5f86` | Roll 'n' Haggis |
-| pine | `#23695f` | Just Five More Minutes |
+| oak | `#4d251b` | The signboards |
+
+Each door's own paint goes round the picture on its signboard: ice blue, heather purple, and the
+cream gloss of a bedroom door.
 
 In the room, every surface varies a little from stone to stone and plank to plank. No large
 area is one flat colour. Colours live beside the shapes they belong to, in `src/bothy/`.
@@ -52,8 +53,19 @@ area is one flat colour. Colours live beside the shapes they belong to, in `src/
 - **Young Serif** for the name and the signs over the doors.
 - **Alegreya Sans** for everything else.
 
-Both are served from this site. Text on the page is 17 px or more, and 15 px in the doors on a phone. On a
-big screen all of it is a quarter bigger.
+Both are served from this site. What the bothy says is 17 px or more. Signboards have 18 px names and
+14.5 px lines, or 14 to 17 px and no line on a phone. On a big screen all of it is a quarter bigger.
+
+## The name, and the signboards
+
+- The page opens on the name, across the middle, and one line under it. It needs no script, so there is
+  never a blank page or a loading bar. When the room behind it is lit, the name moves to its corner.
+- There is a signboard at the foot of the page for each door: the wood of the signs on the wall, iron
+  nails, and an arched look through the door let into the end of it. It says what the game is. On a
+  phone, where the doors themselves are out of the picture, the arch stands on the board instead.
+- A board lifts, and its arch lights up, when he is near its door or when it is pointed at.
+- A game that needs a computer says so on its board, to anyone who is not at one.
+- `node scripts/shots.mjs docs look` retakes the pictures from the places themselves.
 
 ## The haggis
 
@@ -98,7 +110,8 @@ enough to be gone into, and it must not be a picture on a card.
   the mantel and stays: a snow globe with the Chef in it, a clockwork wild haggis that goes round
   clockwise, a small beige computer with Mudwick on it. A bump against the hearth shakes the snow.
 - When all three are there, the coo gets a paper crown.
-- Somebody who has been before is greeted. Somebody new is told how to roll him.
+- Somebody who has been before is greeted. Somebody new is told that the doors
+  are for going through, and how to roll him; and told again if nothing has moved after half a minute.
 
 ## Days
 
@@ -116,13 +129,15 @@ the big beam and a line to go with it, and the light does not change. `?on=andre
 ## Movement
 
 - The first time in, the picture starts on the sunrise and draws back over four seconds while the
-  doors open one after another. Touching anything hurries it. It is not shown with reduced motion,
+  doors open one after another. A phone is too narrow to see them, so there it goes past each door
+  first, and takes seven. Touching anything hurries it. It is not shown with reduced motion,
   or to someone coming back from a game.
 - The camera follows him a little, and never lets him out of the picture, whatever the shape of the
-  screen (`src/bothy/view.ts`). It goes through a door in about three seconds.
+  screen (`src/bothy/view.ts`). It goes through a door in about three seconds, or one if
+  they tap again. A second click on a signboard goes straight to the game.
 - With reduced motion set, the camera stays where it is and a door fades to the place behind it.
 - Things that are bumped move. Things that move settle.
-- What can be used shows it: a door swings wider when it, or its link, is pointed at or has focus. A
+- What can be used shows it: a door swings wider when it, or its signboard, is pointed at or has focus. A
   tap on the floor leaves a ring there for half a second.
 - The clock on the mantel has the visitor's own time.
 - Grass on the moor lies down where he is. Geese go over the glen about once a minute.
@@ -130,7 +145,6 @@ the big beam and a line to go with it, and the light does not change. `?on=andre
   them, and dust gets up where he lands hard.
 - There is a curling house painted on the flags. A stone that he sends into it gets a word, and
   the button gets a moo. Nobody is told about it.
-
 - A hard landing or a bump can be felt on a phone, or on a pad. Not with reduced motion.
 
 ## Sound
@@ -159,9 +173,10 @@ Going up to an open door says what the game is, once, in one line. The lines are
 
 ## Limits
 
-- Everything that can be done in the room can be done from the links.
+- Everything that can be done in the room can be done from the signboards.
 - Controls are at least 44 px high. Words meet WCAG AA contrast against what is behind them.
-- No downloaded pictures or models in the room. The one picture on the page, `public/bothy.jpg`, is a
-  still of the room, for anyone whose browser cannot draw it. Nobody else downloads it.
+- No downloaded pictures or models in the room. The page has a small picture on each signboard, and
+  `public/bothy.jpg`, a still of the room for anyone whose browser cannot draw it. Nobody else
+  downloads that one.
 - Words never cover him. If he is standing where they go, they go to the top.
 - Weights, and the most that one picture may take to draw, are in `perf-budgets.json`.

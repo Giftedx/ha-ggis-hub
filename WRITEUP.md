@@ -7,13 +7,14 @@ game. This page is about what is underneath.
 
 ## A room with no files in it
 
-The browser downloads about 193 KB of script, 75 KB of fonts and 2 KB of styles. There are no
-models, no textures and no pictures. The stones are laid one by one by a function that knows not
+The browser downloads about 193 KB of script, 75 KB of fonts and 3 KB of styles, and three small
+pictures for the signboards. There are no models and no textures. The stones are laid one by one by a function that knows not
 to stack joints. The tartan, the plates, the signs over the doors, the word stitched on the haggis
 and the game on the bedroom computer are all drawn by code as the page opens. So are the sounds.
 
-Most of that script is three.js. The room, three other worlds, the physics and the page fit in what
-is left.
+Most of that script is three.js, although the build leaves out what is never used here: headsets,
+reflections, the shaders of a dozen materials. The room, three other worlds, the physics and the page
+fit in what is left.
 
 ## Doors that go somewhere
 
@@ -33,8 +34,9 @@ a test holds it to that.
 
 ## Words first
 
-The name and the links are on the page in a tenth of a second. The room is then built in pieces with
-a pause between, so the page is never deaf. If the graphics are missing or anything fails, the links
+The name, as big as the screen allows, and a signboard for each game are on the page in about a tenth
+of a second, before any script has run. The room is then built behind them in pieces with a pause
+between, so the page is never deaf. When it is lit the name moves up to its corner. If the graphics are missing or anything fails, the links
 are still there, and they always were real links.
 
 ## Checks that open the page

@@ -106,6 +106,37 @@ await report('browser', set, {
   ...Object.fromEntries(
     DOORS.map((d) => [`the ${d[0]} door opens on ${d[2]}`, () => goesTo(...d)])
   ),
+  async 'anyone in a hurry can be: a second click goes straight there, and a tap speeds him in'() {
+    const page = await open(WIDE);
+    const roll = page.getByRole('link', { name: "Roll 'n' Haggis" });
+    await roll.click();
+    await run(page, 0.3);
+    await roll.click();
+    await page.waitForURL('**/roll/', { timeout: 20000 });
+    assert.equal((await saved(page, 'ggis_hub_save')).doorEntries['roll-n-haggis'], 1);
+    const slow = await open({ at: 'https://elsewhere.example/' });
+    await slow.evaluate(() => window.bothy.enter('wild-haggis-survivors'));
+    await run(slow, 0.2);
+    await slow.mouse.click(200, 200);
+    await run(slow, 1.3);
+    assert.equal(await slow.locator('#arrive').isVisible(), true);
+  },
+  async 'a page made four times bigger still fits, and says one thing at a time'() {
+    const page = await open({ viewport: { width: 320, height: 256 } });
+    const outside = await page.evaluate(() =>
+      [...document.querySelectorAll('h1, #doors > *, .tools button, #say')]
+        .filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+        })
+        .map((e) => e.textContent)
+    );
+    assert.deepEqual(outside, []);
+    const say = await page.locator('#say').boundingBox();
+    const name = await page.locator('h1').boundingBox();
+    const board = await page.locator('#doors > *').first().boundingBox();
+    assert.ok(say.y >= name.y + name.height && say.y + say.height <= board.y, 'words over words');
+  },
   async 'a shut door answers, and is remembered'() {
     const page = await open();
     const says = page.locator('#say');
@@ -253,8 +284,9 @@ await report('browser', set, {
       r.fulfill({ contentType: 'text/javascript', body: '' })
     );
     assert.ok(!asked.includes('/roll/'), 'not before it is wanted');
+    const sent = page.waitForRequest('**/roll/assets/game.js', { timeout: 20000 });
     await page.getByRole('link', { name: /Roll/ }).click();
-    await page.waitForRequest('**/roll/assets/game.js', { timeout: 20000 });
+    await sent;
     assert.equal(new URL(page.url()).pathname, '/');
   },
   async 'it says what a game is on the way up to its door'() {
