@@ -16,6 +16,8 @@ interface ProductionProbe {
   wildAssets: ProbeResponse[];
   justFiveMoreMinutes: ProbeResponse;
   justFiveMoreMinutesAssets: ProbeResponse[];
+  rollNHaggis: ProbeResponse;
+  rollNHaggisAssets: ProbeResponse[];
   version: ProbeResponse;
 }
 
@@ -37,7 +39,7 @@ interface ProductionModule {
   VERSION_URL: string;
   WILD_ROUTE_URL: string;
   collectProductionProbeFailures: (probe: ProductionProbe) => ProductionFailure[];
-  extractAssetPaths: (html: string) => string[];
+  extractAssetPaths: (html: string, page?: string) => string[];
   requiredProductionHeaders: RequiredHeader[];
 }
 
@@ -55,6 +57,7 @@ const {
   requiredProductionHeaders,
 } = production;
 
+const ROLL_ROUTE_URL = 'https://ha.ggis.xyz/roll/';
 const JUST_FIVE_MORE_MINUTES_ROUTE_URL = 'https://ha.ggis.xyz/just-five-more-minutes/';
 
 function requiredHeaders(): Record<string, string> {
@@ -110,6 +113,23 @@ function validVersionBody(): string {
         assetCount: 2,
         fingerprint: 'c'.repeat(64),
         indexSha256: 'd'.repeat(64),
+      },
+    },
+    rollNHaggis: {
+      route: '/roll/',
+      source: {
+        present: true,
+        commit: '89abcdef0123456789abcdef0123456789abcdef',
+        shortCommit: '89abcde',
+        branch: 'main',
+        dirty: false,
+        dirtyFiles: [],
+      },
+      build: {
+        mounted: true,
+        assetCount: 2,
+        fingerprint: 'e'.repeat(64),
+        indexSha256: 'f'.repeat(64),
       },
     },
   });
@@ -192,6 +212,23 @@ function validProbe(): ProductionProbe {
         body: 'console.log("jfmm")',
       },
     ],
+    rollNHaggis: {
+      url: ROLL_ROUTE_URL,
+      status: 200,
+      headers: hubHeaders,
+      // Built with relative links, which is how it can also be shown elsewhere.
+      body:
+        "<!doctype html><title>Roll 'n' Haggis</title>" +
+        '<script type="module" src="./assets/index-ROLL1234.js"></script>',
+    },
+    rollNHaggisAssets: [
+      {
+        url: 'https://ha.ggis.xyz/roll/assets/index-ROLL1234.js',
+        status: 200,
+        headers: immutableAssetHeaders,
+        body: 'console.log("roll")',
+      },
+    ],
     version: {
       url: VERSION_URL,
       status: 200,
@@ -222,7 +259,30 @@ describe('extractAssetPaths', () => {
   });
 });
 
+describe('extractAssetPaths, for a game with relative links', () => {
+  it('reads them from where the page is, and leaves other sites out', () => {
+    expect(
+      extractAssetPaths(
+        '<script src="./assets/index-ROLL1234.js"></script>' +
+          '<script src="https://example.com/assets/other-ABCD1234.js"></script>',
+        ROLL_ROUTE_URL
+      )
+    ).toEqual(['/roll/assets/index-ROLL1234.js']);
+  });
+});
+
 describe('collectProductionProbeFailures', () => {
+  it('notices a door that only leads back to the bothy', () => {
+    const probe = validProbe();
+    probe.rollNHaggis.body = probe.hub.body!;
+    probe.rollNHaggisAssets = [];
+
+    const ids = collectProductionProbeFailures(probe).map((failure) => failure.id);
+
+    expect(ids).toContain('roll-html-marker');
+    expect(ids).toContain('roll-no-hashed-assets');
+  });
+
   it('accepts current production contract: hub, apex redirect, headers, assets, mounted games, and /__version', () => {
     expect(collectProductionProbeFailures(validProbe())).toEqual([]);
   });

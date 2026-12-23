@@ -13,4 +13,12 @@ export const GAME_MOUNTS = [
     distDir: 'just-five-more-minutes',
     buildCommand: 'npm --prefix ../../experiments/just-five-more-minutes run build:hub',
   },
+  {
+    // The web version. The repository also holds the original, which is not for the web.
+    id: 'roll-n-haggis',
+    route: '/roll/',
+    sourceDir: '../roll-n-haggis/web',
+    distDir: 'roll',
+    buildCommand: 'npm --prefix ../roll-n-haggis/web run build',
+  },
 ];

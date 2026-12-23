@@ -63,7 +63,7 @@ falls back to defaults and must not block hub startup.
 ```
 
 `music.enabled` records the visitor's last explicit music preference. It does
-not grant autoplay permission: the music controller still starts paused and
+not grant autoplay permission: music still starts paused and
 waits for a fresh click before audio playback. `trackIndex` lets the hub
 resume the visitor's last selected hub track without fetching MP3 assets
 before opt-in. `sfx.enabled` is the chap-knock preference (ADR-0009): default
@@ -87,11 +87,10 @@ read-modify-write the shared record so neither clobbers the other's section.
 }
 ```
 
-Progress is host-side presentation history: visits drive the returning-visitor
-greeting, `lockedChaps` keeps the coming-soon door's retort rotation going
-across visits, and `doorEntries` switches a door's prompt to `AWA' BACK IN`.
-Nothing in this record enters the Rust sim — seeds, state hashes, and
-`.haggislog` replay are unaffected by it.
+`visits` counts loads, `lockedChaps` keeps the answers of a shut door turning over
+from one visit to the next, and `doorEntries` counts how often each door was used.
+The room itself does not read the record. It is the same shape the first hub wrote,
+so a returning visitor keeps theirs.
 
 Do not use WHS keys from the hub.
 

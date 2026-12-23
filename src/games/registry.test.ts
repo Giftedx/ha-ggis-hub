@@ -31,13 +31,10 @@ describe('game registry', () => {
     });
   });
 
-  it('keeps future doors non-launchable', () => {
-    const future = getGameById(HUB_GAME_REGISTRY, 'future-bothy');
-
-    expect(future).toMatchObject({
-      id: 'future-bothy',
-      status: 'coming-soon',
-      launch: { kind: 'none' },
+  it("keeps Roll 'n' Haggis launchable on the hub route", () => {
+    expect(getGameById(HUB_GAME_REGISTRY, 'roll-n-haggis')).toMatchObject({
+      status: 'playable',
+      launch: { kind: 'route', target: '/roll/' },
     });
   });
 
@@ -148,7 +145,7 @@ describe('game registry', () => {
         [
           { id: 'wild-haggis-survivors', status: 'launchable' },
           { id: 'just-five-more-minutes', status: 'launchable' },
-          { id: 'future-bothy', status: 'locked' },
+          { id: 'roll-n-haggis', status: 'launchable' },
         ],
         HUB_GAME_REGISTRY
       )
@@ -161,6 +158,7 @@ describe('game registry', () => {
         [
           { id: 'wild-haggis-survivors', status: 'launchable' },
           { id: 'just-five-more-minutes', status: 'launchable' },
+          { id: 'roll-n-haggis', status: 'launchable' },
           { id: 'missing-door', status: 'launchable' },
         ],
         HUB_GAME_REGISTRY
@@ -172,9 +170,13 @@ describe('game registry', () => {
         [
           { id: 'wild-haggis-survivors', status: 'launchable' },
           { id: 'just-five-more-minutes', status: 'launchable' },
+          { id: 'roll-n-haggis', status: 'launchable' },
           { id: 'future-bothy', status: 'launchable' },
         ],
-        HUB_GAME_REGISTRY
+        [
+          ...HUB_GAME_REGISTRY,
+          { id: 'future-bothy', title: 'Later', status: 'coming-soon', launch: { kind: 'none' } },
+        ]
       )
     ).toEqual(['Launchable room door "future-bothy" maps to non-playable registry entry']);
 
@@ -183,6 +185,7 @@ describe('game registry', () => {
         [
           { id: 'wild-haggis-survivors', status: 'locked' },
           { id: 'just-five-more-minutes', status: 'launchable' },
+          { id: 'roll-n-haggis', status: 'launchable' },
         ],
         HUB_GAME_REGISTRY
       )
@@ -190,8 +193,8 @@ describe('game registry', () => {
   });
 
   it('rejects a playable registry game that has no room door', () => {
-    expect(
-      validateRoomRegistryCoherence([{ id: 'future-bothy', status: 'locked' }], HUB_GAME_REGISTRY)
-    ).toContain('Playable registry game "wild-haggis-survivors" has no room door');
+    expect(validateRoomRegistryCoherence([], HUB_GAME_REGISTRY)).toContain(
+      'Playable registry game "wild-haggis-survivors" has no room door'
+    );
   });
 });

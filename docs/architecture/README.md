@@ -6,7 +6,7 @@ Related: [Documentation index](../README.md), [Stack decision record](../foundat
 
 ## What this section is for
 
-Architecture docs describe the system shape: how the Rust core, WASM boundary, TypeScript host, renderer, and deployment fit together. Most of the core architecture is now shipped. Docs marked `planned` describe surfaces that are still future work.
+Architecture docs describe the system shape: how the game registry, floor plan, physics, page and drawing fit together. Docs marked `planned` describe surfaces that are still future work.
 
 Foundation docs (`docs/foundation/`) state policy. ADRs (`docs/decisions/`) record specific choices. Architecture docs describe how those choices come together as a system.
 
@@ -15,13 +15,13 @@ Foundation docs (`docs/foundation/`) state policy. ADRs (`docs/decisions/`) reco
 | File | Status | Scope |
 |------|--------|-------|
 | [overview.md](overview.md) | implemented | Top-level system shape, ownership rules, repo layout. Read first. |
-| [runtime-boundaries.md](runtime-boundaries.md) | current; routing lifecycle planned | Game module / instance contracts, frame loop model, error handling. |
-| [data-and-save-boundaries.md](data-and-save-boundaries.md) | registry and settings shipped; progress save deferred | Game registry shape, hub settings persistence, planned hub save key, the Wild Haggis Survivors save boundary. |
-| [testing-strategy.md](testing-strategy.md) | current | Where unit, property, WASM-boundary, browser, visual, performance, and soak tests live. |
-| [evaluation-strategy.md](evaluation-strategy.md) | current | Evals beyond tests — core sim, browser UX, paint timing, a11y, visual drift, soak. |
+| [runtime-boundaries.md](runtime-boundaries.md) | current | Opening the page, each frame, going through a door, and when things fail. |
+| [data-and-save-boundaries.md](data-and-save-boundaries.md) | current | Game registry shape, hub settings and progress records, the Wild Haggis Survivors save boundary. |
+| [testing-strategy.md](testing-strategy.md) | current | What is tested where, and what nothing tests. |
+| [evaluation-strategy.md](evaluation-strategy.md) | current | How to judge whether a change made the hub better. |
 | [autopilot-system.md](autopilot-system.md) | active | How autonomous agents plan, build, review, run gates, and improve the project over time. |
 | [security-model.md](security-model.md) | implemented | Threat model, static-app rules, WASM-boundary input handling, deployment hardening. |
-| [observability-debugging.md](observability-debugging.md) | implemented | Dev-mode overlay (?debug URL param), production fallback posture. |
+| [observability-debugging.md](observability-debugging.md) | implemented | Address-bar switches, the `window.bothy` handle, what to look at when it fails. |
 
 ## Reading order
 

@@ -1,86 +1,45 @@
 # Testing Strategy
 
-Status: current architecture (all layers shipped; lab-perf + a11y + soak shipped 2026-05-24 hand-rolled)
-Scope: what gets tested where and why
-Related: [Quality gates](../foundation/07-quality-gates.md), [Technical bar](../foundation/07-quality-gates.md#technical-bar)
+Status: current
+Scope: what is tested where, and what is not
+Related: [Quality gates](../foundation/07-quality-gates.md), [Evaluation strategy](evaluation-strategy.md)
 
-## Implementation status
+## Unit tests (Vitest, `pnpm test`)
 
-The pyramid is fully realised as of 2026-05-24. The vitest suite, cargo workspace tests, eight chromium smokes (`scripts/smoke-door-launch.mjs`, `smoke-door-tap.mjs`, `smoke-pointer-drive.mjs`, `smoke-music-toggle.mjs`, `smoke-sfx-toggle.mjs`, `smoke-reduced-motion.mjs`, `smoke-locked-door.mjs`, `smoke-a11y.mjs`), determinism/replay smokes (`smoke-determinism.mjs` for same-seed state-hash equality and `smoke-replay-log.mjs` for browser `.haggislog` capture → WASM `replay_run` hash equality), a perceptual visual gate (`smoke-visual-gate.mjs` against `tests/golden/`), per-asset perf budgets (`scripts/perf-budgets.mjs`), a docs/report claim drift guard (`scripts/check-doc-claims.mjs`), a hand-rolled paint-timing gate (`scripts/smoke-paint-timing.mjs` reading the W3C Paint Timing API + a `hub:firstFrame` user-mark via Playwright; no Lighthouse dep), a hand-rolled accessibility gate (`scripts/smoke-a11y.mjs` running 29 WCAG 2.2 AA spot-checks via Playwright; no axe-core / pa11y dep), a memory-growth soak (`scripts/smoke-soak.mjs` running the RAF loop 15s, forcing GC via CDP before/after, asserting heap growth < 5 MB; no leak-detection dep), and deploy-headers assertions (`scripts/deploy-config.test.ts`). All orchestrated by `tools/haggis-eval` and run in CI.
+Everything that decides something, at 100% coverage:
 
-## Testing pyramid for this project
+- physics: he turns before he goes, stops at walls, comes to rest upright, bumps things, and
+  the same input always gives the same room
+- floor plan: every door can be reached, and nothing solid blocks one
+- game registry, saves and settings, with records written by older versions
+- headers, routes, build and deploy scripts
 
-```text
-Many: Rust unit/property tests for deterministic core              ✓ shipped
-Many: TypeScript unit tests for pure host logic                    ✓ shipped
-Some: WASM boundary tests                                          ✓ shipped
-Some: Playwright smoke/accessibility/console tests                 ✓ shipped (7 smokes incl. a11y gate)
-Few:  visual/performance/soak tests, focused on critical flows     ✓ visual + bundle-budgets + paint-timing + soak (memory-growth)
-```
+Files that only draw, play sound or listen to the page are left out of the figure and listed in
+`vite.config.ts` with the reason.
 
-## Rust core tests
+## Browser gates (Playwright, `pnpm gates`)
 
-Test:
+These open the built page, under the content policy it ships with.
 
-- movement bounds
-- diagonal normalization
-- fixed-tick determinism
-- door proximity
-- launch eligibility
-- registry validation
-- locked-door interaction kind and door index
-- all four world-boundary clamping directions (left/right/top/bottom)
+| Script | Checks |
+|---|---|
+| `scripts/gate-browser.mjs` | Every door, keys, taps, the phone warning, coming back, music and sound, less motion, no WebGL, and no errors in the console |
+| `scripts/gate-a11y.mjs` | The WCAG 2.2 AA criteria this page could fail |
+| `scripts/gate-visual.mjs` | The room, the room on a phone and each place, against `tests/golden/` |
+| `scripts/gate-soak.mjs` | Nothing is left in memory or on the graphics card after many trips |
+| `scripts/gate-perf.mjs` | Weight, time to words, time to first picture |
 
-Property tests (proptest) cover:
+They draw in software, so they give the same answer on any machine. `HAGGIS_ONLY=<words>` runs
+only the checks whose names match. `window.bothy` exists for them when the address has `?still`.
 
-- `sim`: bounds invariant under any seed + any input sequence; input signum round-trip for arbitrary i8; interaction hitbox geometry matches INTERACTION_CENTER_ABOVE_FEET prediction for arbitrary in-bounds positions
-- `replay`: replay matches direct execution for any seed + any set of input changes
-- `hash`: streaming vs one-shot equivalence for arbitrary byte sequences
-- `rng`: seeded-identical streams; bounded output
+The games are not built here. A stand-in page answers at each game's address.
 
-## TypeScript tests
+## Rust, C and WAT
 
-Test:
+`cargo test --workspace` and the coverage gate still cover the crates. See
+[WRITEUP.md](../../WRITEUP.md).
 
-- registry mapping
-- launch URL selection
-- input mapping
-- lifecycle helpers
-- error state helpers
-- reduced-motion preference handling
+## Not tested by anything
 
-## WASM tests
-
-Test:
-
-- module initializes
-- exported boundary accepts valid inputs
-- invalid inputs do not panic
-- snapshots are stable enough for host consumption
-
-## Browser tests
-
-Playwright smoke tests should assert:
-
-- page loads
-- no console errors
-- direct play button exists
-- canvas/renderer mounts or fallback appears
-- keyboard interaction works once implemented
-- reduced-motion/non-canvas fallback remains usable
-
-## Visual tests
-
-Use deterministic seeds, fixed viewport, and stable timing. Visual tests should cover only intentional stable states, not every animation frame.
-
-## Performance tests
-
-Measure:
-
-- first app render
-- WASM initialization
-- steady frame p95
-- bundle size
-- no obvious memory growth over soak
-
-Performance budgets are in [Quality gates](../foundation/07-quality-gates.md).
+- Frame rate on real phones and laptops. Someone has to hold one.
+- Whether it is any fun, or any good to look at.

@@ -10,10 +10,13 @@ export interface HubGameDefinition {
   readonly title: string;
   readonly status: HubGameStatus;
   readonly launch: HubGameLaunchTarget;
+  /** Unplayable without a mouse, a keyboard and a window at least 900 px wide. */
+  readonly needsDesk?: true;
 }
 
 export const WILD_HAGGIS_SURVIVORS_GAME_ID = 'wild-haggis-survivors';
 export const JUST_FIVE_MORE_MINUTES_GAME_ID = 'just-five-more-minutes';
+export const ROLL_N_HAGGIS_GAME_ID = 'roll-n-haggis';
 
 export const HUB_GAME_REGISTRY: readonly HubGameDefinition[] = [
   {
@@ -30,14 +33,15 @@ export const HUB_GAME_REGISTRY: readonly HubGameDefinition[] = [
     title: 'Just Five More Minutes',
     status: 'playable',
     launch: { kind: 'route', target: '/just-five-more-minutes/' },
+    needsDesk: true,
   },
   {
-    // Comin' wi' the next moon — placeholder for the next door in the
-    // bothy. Title is Scots-tinted lobby voice, not a final game name.
-    id: 'future-bothy',
-    title: "Comin' Wi' The Next Moon",
-    status: 'coming-soon',
-    launch: { kind: 'none' },
+    // To shut this door again, make it 'coming-soon' with launch 'none': the
+    // bothy then freezes it over and answers knocks instead.
+    id: ROLL_N_HAGGIS_GAME_ID,
+    title: "Roll 'n' Haggis",
+    status: 'playable',
+    launch: { kind: 'route', target: '/roll/' },
   },
 ];
 

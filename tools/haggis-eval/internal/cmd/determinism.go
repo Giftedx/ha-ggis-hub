@@ -4,16 +4,13 @@ import (
 	"github.com/aggis/ha-ggis-hub/tools/haggis-eval/internal/gate"
 )
 
-// Determinism runs the browser determinism/replay smoke pair. The first
-// smoke loads the hub twice with a fixed ?seed= URL param, applies an
-// identical scripted input sequence, then asserts the final state-hash
-// matches between runs. The second drives one exact-tick run, captures the
-// browser-written `.haggislog`, replays it through WASM `replay_run`, and
-// asserts the replay hash matches the live hash. Together they validate that
-// hub-core is deterministic and that the host input log is replay-grade.
+// Determinism checks that the same rolling about, hop for hop, leaves the
+// haggis and everything he has bumped in the same place. The room's physics are
+// in src/bothy/sim.ts and take no clock and no random numbers. The Rust core's
+// own replay tests run under `rust`.
 func Determinism() []gate.Result {
 	return []gate.Result{
-		gate.Run("determinism", "browser-replay-hash",
-			"node", "scripts/run-determinism-smoke.mjs"),
+		gate.Run("determinism", "same-input-same-room",
+			"pnpm", "exec", "vitest", "run", "src/bothy/sim.test.ts"),
 	}
 }

@@ -3,7 +3,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   build: {
     sourcemap: false,
-    target: 'es2022'
+    target: 'es2022',
+    // three.js is most of the bundle and there is nothing on the page without it.
+    chunkSizeWarningLimit: 900,
   },
   test: {
     environment: 'node',
@@ -17,12 +19,26 @@ export default defineConfig({
       exclude: [
         'src/**/*.test.ts',
         'src/**/*.d.ts',
-        // Browser-only entry point: imports DOM + WASM at module level,
-        // cannot be exercised in a node vitest env.
+        // Everything below draws, plays or listens: it needs a canvas, WebGL or
+        // WebAudio, so a node test can only pretend to run it. The browser smokes,
+        // the visual gate and the soak run it for real. Rules that decide
+        // anything (plan, sim, saves, registry) are not on this list. See ADR-0010.
         'src/main.ts',
-        // Auto-generated wasm bindings + thin loader shim (no authored logic).
-        'src/generated/**',
-        'src/wasm/generated-loader.ts',
+        ...[
+          'audio',
+          'bedroom',
+          'beyond',
+          'coo',
+          'doors',
+          'fire',
+          'haggis',
+          'kit',
+          'moor',
+          'outside',
+          'post',
+          'room',
+          'summit',
+        ].map((name) => `src/bothy/${name}.ts`),
       ],
       thresholds: {
         lines: 100,
@@ -31,6 +47,6 @@ export default defineConfig({
         branches: 100,
       },
       reporter: ['text', 'json'],
-    }
-  }
+    },
+  },
 });

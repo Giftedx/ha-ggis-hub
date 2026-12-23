@@ -27,6 +27,8 @@ This is a static browser app, so primary risks are:
 
 ## WASM-specific rules
 
+The hub page itself no longer runs WebAssembly. A mounted game does, so the policy still allows it, and these rules hold for `crates/hub-wasm`.
+
 - WASM boundary inputs are untrusted.
 - Invalid input should return controlled errors, not panic.
 - Debug panic hooks are development-only.

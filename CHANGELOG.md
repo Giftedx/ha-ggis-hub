@@ -4,11 +4,31 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ## [Unreleased]
 
+### Changed
+
+- **The hub is now a real 3D bothy.** The painting and the sprite are gone. You roll the haggis about
+  a room you could walk round, and what looks solid is solid. See
+  [ADR-0010](docs/decisions/0010-3d-bothy.md).
+- **Behind every open door is a place from that game**: a snowy summit with the Chef, a moor at dusk,
+  a bedroom in 2004. Going through a door goes there, and then into the game.
+- The room's rules moved from Rust to `src/bothy/sim.ts`. The Rust crates are still tested and no
+  longer shipped.
+- The browser gates are new, and run under the content policy the site ships with. `pnpm gates` runs
+  them all. Coverage stays at 100% for code that decides something; files that only draw or play
+  sound are listed in `vite.config.ts` and run by the browser gates instead.
+- The page is about 270 KB in all, up from about 41 KB plus the painting. New limits are in
+  `perf-budgets.json`.
+- New share card, and new documents for all of the above.
+
 ### Added
 
-- **A playable 3D bothy in `bothy/`, not deployed.** One room, a haggis that rolls, and one
-  open door with the moor really there behind it. Separate package and build; the live hub is
-  unchanged. See [ADR-0010](docs/decisions/0010-3d-bothy-first-slice.md).
+- **A third door: Roll 'n' Haggis**, at `/roll/`.
+- A game that needs a mouse and a wide screen says so on a phone before you go in.
+- `build:all` fails if a door would open on nothing.
+
+### Kept
+
+- Settings and visit history from the first hub are read unchanged.
 
 ## [0.3.0] — 2026-07-10 · The bothy remembers ye + audible chaps + CI restored to green
 
@@ -2206,7 +2226,7 @@ Closed the three art gaps flagged in WRITEUP.md against the locked Highland Dawn
 
 ### Added
 
-- **`src/render/canon-haggis.ts`** — new haggis drawer keyed to [`public/og.svg`](public/og.svg) canon: low ginger-brown oval body (~3.5:1 W:H, dominant mass), asymmetric cream mane mass over the face side, irregular strands cascading past the body outline (the canon's defining silhouette break), black face skin protruding past the body's face edge, snout protruding past the face, eye half-hidden by mane fringe, ear poking up through mane top, tail tuft on the back end, heather-purple ground shadow. Faces right by default (toward the WHS door); `facingLeft` mirrors. Body palette shifted slightly warmer than the OG card so the haggis reads in the dim bothy register where the OG sits on a bright neutral. Replaces `whs-haggis.ts` (deleted — the WHS classic sprite was a stand-in).
+- **`src/render/canon-haggis.ts`** — new haggis drawer keyed to `public/og.svg` canon: low ginger-brown oval body (~3.5:1 W:H, dominant mass), asymmetric cream mane mass over the face side, irregular strands cascading past the body outline (the canon's defining silhouette break), black face skin protruding past the body's face edge, snout protruding past the face, eye half-hidden by mane fringe, ear poking up through mane top, tail tuft on the back end, heather-purple ground shadow. Faces right by default (toward the WHS door); `facingLeft` mirrors. Body palette shifted slightly warmer than the OG card so the haggis reads in the dim bothy register where the OG sits on a bright neutral. Replaces `whs-haggis.ts` (deleted — the WHS classic sprite was a stand-in).
 
 ### Changed
 

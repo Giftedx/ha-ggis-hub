@@ -4,20 +4,15 @@ import (
 	"github.com/aggis/ha-ggis-hub/tools/haggis-eval/internal/gate"
 )
 
-// MultiBrowser runs the 6 core browser smokes (door-launch, door-tap,
-// pointer-drive, music-toggle, reduced-motion, locked-door) against Firefox and WebKit. The a11y smoke is
-// excluded: its 26 WCAG spot-checks use computed CSS and keyboard-focus
-// behaviour that is intentionally chromium-specific (WebKit tab-focus for
-// anchors is OS-dependent on macOS/Windows). Requires playwright install
-// firefox webkit.
+// MultiBrowser plays the page the same way in Firefox and WebKit. Requires
+// playwright install firefox webkit.
 func MultiBrowser() []gate.Result {
-	browsers := []string{"firefox", "webkit"}
-	out := make([]gate.Result, 0, len(browsers))
-	for _, b := range browsers {
+	out := []gate.Result{gate.Run("multi-browser", "build", "pnpm", "run", "build")}
+	for _, b := range []string{"firefox", "webkit"} {
 		out = append(out, gate.RunWithEnv(
 			"multi-browser", b,
 			map[string]string{"PLAYWRIGHT_BROWSER": b},
-			"node", "scripts/run-browser-smokes.mjs",
+			"node", "scripts/gate-browser.mjs",
 		))
 	}
 	return out

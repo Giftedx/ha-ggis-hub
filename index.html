@@ -7,18 +7,10 @@
     <title>ha.ggis Hub — a wee front door for haggis games</title>
     <meta name="description" content="ha + ggis = haggis. The playable front door to a wee family of haggis-themed Highland games." />
     <meta name="author" content="Michael McMillan" />
-    <meta name="theme-color" content="#3a2418" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#13090f" />
+    <meta name="color-scheme" content="dark" />
     <link rel="canonical" href="https://ha.ggis.xyz/" />
 
-    <link rel="preload" href="/fonts/old-standard-tt-latin-400i.woff2" as="font" type="font/woff2" crossorigin>
-    <!-- Preload the painted bothy art. Without this the backdrop only starts
-         downloading at the canvas's first render (after the WASM core boots),
-         so the procedural fallback bothy flashes on screen until it arrives.
-         Fetching at document parse means the painted art is ready for the
-         first paint instead. -->
-    <link rel="preload" href="/art/bothy-storybook-backdrop.webp" as="image" type="image/webp" fetchpriority="high" />
-    <link rel="preload" href="/art/wee-chieftain-idle.png" as="image" type="image/png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
@@ -28,23 +20,21 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ha.ggis Hub" />
     <meta property="og:title" content="ha.ggis Hub — a wee front door for haggis games" />
-    <meta property="og:description" content="ha + ggis = haggis. Walk The Wee Chieftain through the bothy and chap the door tae play." />
+    <meta property="og:description" content="ha + ggis = haggis. Roll a haggis round a Highland bothy and pick a door." />
     <meta property="og:url" content="https://ha.ggis.xyz/" />
     <meta property="og:locale" content="en_GB" />
-    <!-- PNG is the universal image; SVG remains the source of truth at
-         /og.svg (regenerate via `pnpm rasterize:og`). -->
-    <meta property="og:image" content="https://ha.ggis.xyz/og.png" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image" content="https://ha.ggis.xyz/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A low-poly crowned haggis mascot beside the title 'ha + ggis = haggis'. Warm peat-brown bothy at dawn." />
+    <meta property="og:image:alt" content="A haggis in a paper crown in a stone bothy at dawn, with three open doors and a fire lit." />
 
     <!-- Twitter / X — large image card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="ha.ggis Hub — a wee front door for haggis games" />
-    <meta name="twitter:description" content="ha + ggis = haggis. Walk The Wee Chieftain through the bothy and chap the door tae play." />
-    <meta name="twitter:image" content="https://ha.ggis.xyz/og.png" />
-    <meta name="twitter:image:alt" content="A low-poly crowned haggis mascot beside the title 'ha + ggis = haggis'. Warm peat-brown bothy at dawn." />
+    <meta name="twitter:description" content="ha + ggis = haggis. Roll a haggis round a Highland bothy and pick a door." />
+    <meta name="twitter:image" content="https://ha.ggis.xyz/og.jpg" />
+    <meta name="twitter:image:alt" content="A haggis in a paper crown in a stone bothy at dawn, with three open doors and a fire lit." />
 
     <!-- JSON-LD structured data — search + AI agents -->
     <script type="application/ld+json">
@@ -65,15 +55,36 @@
     </script>
   </head>
   <body>
-    <main id="app">
-      <noscript>
-        <p style="color:#f0e6c8;background:#1a0e08;padding:1rem;font-family:Georgia,serif">
-          The bothy needs JavaScript tae open the door. Awa' tae
-          <a href="/wild/" style="color:#e4a020">Wild Haggis Survivors</a>
-          direct in the meantime.
-        </p>
-      </noscript>
+    <main id="stage">
+      <canvas
+        id="view"
+        role="img"
+        aria-label="A stone bothy at dawn with a fire lit, three open doors, and a haggis in a paper crown"
+      ></canvas>
+      <header>
+        <h1>ha<i>·</i>ggis</h1>
+        <div class="tools">
+          <button id="sound" type="button" aria-pressed="true">Sound</button>
+          <button id="music" type="button" aria-pressed="false">Music</button>
+        </div>
+      </header>
+      <p id="say" role="status"></p>
+      <nav id="doors" aria-label="Doors"></nav>
+      <section id="arrive" hidden aria-labelledby="arrive-title">
+        <h2 id="arrive-title"></h2>
+        <p id="arrive-note" hidden></p>
+        <div>
+          <a id="play" class="go"></a><button id="back" type="button">Back to the bothy</button>
+        </div>
+      </section>
     </main>
+    <noscript>
+      <p class="plain">
+        The bothy needs JavaScript. The games are through here:
+        <a href="/roll/">Roll 'n' Haggis</a>, <a href="/wild/">Wild Haggis Survivors</a> and
+        <a href="/just-five-more-minutes/">Just Five More Minutes</a>.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

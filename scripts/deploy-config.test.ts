@@ -6,35 +6,18 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DOORS } from '../src/bothy/plan.js';
 
 const HEADERS_PATH = resolve(__dirname, '..', 'public', '_headers');
 const REDIRECTS_PATH = resolve(__dirname, '..', 'public', '_redirects');
 const INDEX_PATH = resolve(__dirname, '..', 'index.html');
-const DOOR_LAUNCH_SMOKE_PATH = resolve(__dirname, 'smoke-door-launch.mjs');
-const DOOR_TAP_SMOKE_PATH = resolve(__dirname, 'smoke-door-tap.mjs');
 
 describe('index.html fallback paths', () => {
   const html = readFileSync(INDEX_PATH, 'utf8');
 
-  it('keeps the no-JavaScript WHS fallback on the canonical /wild/ route', () => {
+  it('links every open door for visitors without JavaScript', () => {
     const noscript = html.match(/<noscript>[\s\S]*?<\/noscript>/i)?.[0] ?? '';
-    expect(noscript).toContain('href="/wild/"');
-    expect(noscript).not.toContain('wild-haggis-survivors.pages.dev');
-  });
-});
-
-describe('browser smoke route guards', () => {
-  it('only treats same-origin /wild/ as the current WHS launch request', () => {
-    const launchSmoke = readFileSync(DOOR_LAUNCH_SMOKE_PATH, 'utf8');
-    const tapSmoke = readFileSync(DOOR_TAP_SMOKE_PATH, 'utf8');
-    expect(`${launchSmoke}\n${tapSmoke}`).not.toContain('wild-haggis-survivors.pages.dev');
-  });
-
-  it('fulfills intercepted WHS navigation so passing smokes do not record browser error pages', () => {
-    const launchSmoke = readFileSync(DOOR_LAUNCH_SMOKE_PATH, 'utf8');
-    const tapSmoke = readFileSync(DOOR_TAP_SMOKE_PATH, 'utf8');
-    expect(`${launchSmoke}\n${tapSmoke}`).toContain('route.fulfill');
-    expect(`${launchSmoke}\n${tapSmoke}`).not.toContain('route.abort');
+    for (const door of DOORS) if (door.route) expect(noscript).toContain(`href="${door.route}"`);
   });
 });
 
@@ -101,9 +84,9 @@ describe('public/_headers', () => {
     expect(headers).toMatch(/\/__version[\s\S]*?Cache-Control: public, max-age=0, must-revalidate/);
   });
 
-  it('self-hosted font files get immutable cache so FOUT does not recur after first load', () => {
+  it("mounted Roll 'n' Haggis (/roll/) hashed assets get immutable cache", () => {
     expect(headers).toMatch(
-      /\/fonts\/\*[\s\S]*?Cache-Control: public, max-age=31536000, immutable/
+      /\/roll\/assets\/\*[\s\S]*?Cache-Control: public, max-age=31536000, immutable/
     );
   });
 
@@ -120,6 +103,12 @@ describe('public/_redirects', () => {
 
   it('has SPA fallback so deep links resolve to index.html', () => {
     expect(redirects).toMatch(/^\/\*\s+\/index\.html\s+200/m);
+  });
+
+  it('rewrites /roll/* to its shell, before the hub wildcard', () => {
+    const roll = redirects.search(/^\/roll\/\*\s+\/roll\/index\.html\s+200/m);
+    expect(roll).toBeGreaterThanOrEqual(0);
+    expect(roll).toBeLessThan(redirects.search(/^\/\*\s+\/index\.html\s+200/m));
   });
 
   it('rewrites /just-five-more-minutes/* to the JFMM shell, before the hub wildcard', () => {

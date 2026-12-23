@@ -162,17 +162,22 @@ hostname, so `ha.ggis.xyz/wild` cannot point at a second Pages project — the
 WHS is a sibling repo (`../wild-haggis-survivors`) built with Vite `base: '/wild/'`,
 so every asset/manifest/SW URL it emits is already `/wild/`-rooted. Just Five
 More Minutes is a sibling experiment (`../../experiments/just-five-more-minutes`)
-built with Vite `base: '/just-five-more-minutes/'`.
+built with Vite `base: '/just-five-more-minutes/'`. Roll 'n' Haggis is a sibling
+repo (`../roll-n-haggis`); its web version is in `web/` and uses relative URLs.
+Building it needs Rust with the `wasm32-unknown-unknown` target.
 
 ```bash
-# From ha-ggis-hub/. Builds the hub, WHS, and JFMM, then mounts both games.
+# From ha-ggis-hub/. Builds the hub and the three games, then mounts the games.
 pnpm run build:all
-#   = pnpm run build            (hub: wasm + vite + dist/__version)
+#   = pnpm run build            (hub: vite + dist/__version)
 #     pnpm run build:whs        (npm --prefix ../wild-haggis-survivors run build)
 #     pnpm run copy:whs         (scripts/copy-game-build.mjs → dist/wild/)
 #     pnpm run build:jfmm       (npm --prefix ../../experiments/just-five-more-minutes run build:hub)
 #     pnpm run copy:jfmm        (scripts/copy-game-build.mjs → dist/just-five-more-minutes/)
+#     pnpm run build:roll       (npm --prefix ../roll-n-haggis/web run build)
+#     pnpm run copy:roll        (scripts/copy-game-build.mjs → dist/roll/)
 #     node scripts/write-version-manifest.mjs  (rewrites dist/__version with mounted-game build hashes)
+#     node scripts/verify-dist.mjs --with-games  (fails if a door would open on nothing)
 
 # Then deploy the combined dist (interactive auth the first time):
 wrangler login
@@ -186,10 +191,15 @@ out there), build + deploy from GitHub Actions or locally with Wrangler instead.
 
 Routing/caching for the sub-paths lives in `public/_redirects`
 (`/wild/* → /wild/index.html 200` and `/just-five-more-minutes/* →
-/just-five-more-minutes/index.html 200`, both **before** the hub wildcard) and
+/just-five-more-minutes/index.html 200`, and the same for `/roll/`, all **before** the hub wildcard) and
 `public/_headers` (`/wild/assets/*` and `/just-five-more-minutes/assets/*`
 immutable, `/wild/sw.js` revalidate, `/__version` JSON + revalidate); both are
 locked by `scripts/deploy-config.test.ts`.
+
+All three doors are open in the new hub, so do not deploy it until each sibling
+checkout is on a branch that has the web game in it. To deploy sooner with a door
+shut, give that game `status: 'coming-soon'` and `launch: { kind: 'none' }` in
+`src/games/registry.ts`.
 
 ### Verify after manual deploy
 
@@ -205,7 +215,7 @@ pnpm run production:check
 The probe checks `https://ha.ggis.xyz/`, the `ggis.xyz` apex redirect preserving
 path/query, required security headers and CSP, immutable hashed hub + WHS + JFMM
 assets, source-map absence, `https://ha.ggis.xyz/wild/`,
-`https://ha.ggis.xyz/just-five-more-minutes/`, and
+`https://ha.ggis.xyz/just-five-more-minutes/`, `https://ha.ggis.xyz/roll/`, and
 `https://ha.ggis.xyz/__version`. If it fails on `/__version`, inspect the JSON
 with:
 

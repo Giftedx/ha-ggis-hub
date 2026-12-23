@@ -7,10 +7,13 @@
 // - dist/index.html exists
 // - dist/assets/ contains hashed chunks
 // - No .map files anywhere (source map policy)
-// - Bundle stays under sanity limit (~200KB total assets)
+// - With --with-games: every game the bothy has a door to is mounted. Without one, its door
+//   would lead back to the bothy.
+// Sizes are the perf gate's business (scripts/gate-perf.mjs).
 
 import { readFileSync, statSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { GAME_MOUNTS } from './game-mounts.mjs';
 
 const dist = resolve(process.cwd(), 'dist');
 const errors = [];
@@ -36,7 +39,7 @@ if (errors.length === 0) {
     existsSync(join(dist, 'favicon.png')),
     'dist/favicon.png missing — tab icon broken in production'
   );
-  must(existsSync(join(dist, 'og.png')), 'dist/og.png missing — social share card broken');
+  must(existsSync(join(dist, 'og.jpg')), 'dist/og.jpg missing — social share card broken');
   must(existsSync(join(dist, 'manifest.webmanifest')), 'dist/manifest.webmanifest missing');
   must(existsSync(join(dist, 'assets')), 'dist/assets/ missing');
 
@@ -49,21 +52,11 @@ if (errors.length === 0) {
       assets.some((f) => f.endsWith('.js')),
       'no .js chunk in dist/assets'
     );
-    must(
-      assets.some((f) => f.endsWith('.wasm')),
-      'no .wasm in dist/assets'
-    );
     // Vite hashes assets as `name-HASH.ext` (8+ char hash before ext).
-    const hashedPattern = /-[A-Za-z0-9_-]{8,}\.[a-z]+$/;
+    const hashedPattern = /-[A-Za-z0-9_-]{8,}\.[a-z][a-z0-9]*$/;
     must(
       assets.every((f) => hashedPattern.test(f)),
       `unhashed assets found (caching policy violation): ${assets.filter((f) => !hashedPattern.test(f)).join(', ')}`
-    );
-    const totalBytes = assets.reduce((sum, f) => sum + statSync(join(dist, 'assets', f)).size, 0);
-    const LIMIT = 200 * 1024;
-    must(
-      totalBytes <= LIMIT,
-      `assets total ${totalBytes} bytes exceeds sanity limit ${LIMIT} — investigate`
     );
   }
 
@@ -105,22 +98,17 @@ if (errors.length === 0) {
         typeof version.hub?.git?.dirty === 'boolean',
         'dist/__version missing boolean hub.git.dirty'
       );
-      must(
-        version.wildHaggisSurvivors?.route === '/wild/',
-        'dist/__version WHS route must be /wild/'
-      );
-      must(
-        typeof version.wildHaggisSurvivors?.build?.mounted === 'boolean',
-        'dist/__version missing boolean wildHaggisSurvivors.build.mounted'
-      );
-      must(
-        version.justFiveMoreMinutes?.route === '/just-five-more-minutes/',
-        'dist/__version JFMM route must be /just-five-more-minutes/'
-      );
-      must(
-        typeof version.justFiveMoreMinutes?.build?.mounted === 'boolean',
-        'dist/__version missing boolean justFiveMoreMinutes.build.mounted'
-      );
+      for (const [key, route] of Object.entries({
+        wildHaggisSurvivors: '/wild/',
+        justFiveMoreMinutes: '/just-five-more-minutes/',
+        rollNHaggis: '/roll/',
+      })) {
+        must(version[key]?.route === route, `dist/__version ${key} route must be ${route}`);
+        must(
+          typeof version[key]?.build?.mounted === 'boolean',
+          `dist/__version missing boolean ${key}.build.mounted`
+        );
+      }
     }
   }
 
@@ -129,7 +117,7 @@ if (errors.length === 0) {
     const headers = readFileSync(join(dist, '_headers'), 'utf8');
     must(
       /Content-Security-Policy:.*'wasm-unsafe-eval'/.test(headers),
-      'CSP missing wasm-unsafe-eval (WASM init will fail in production)'
+      'CSP missing wasm-unsafe-eval (a game that needs it would fail in production)'
     );
     must(headers.includes('Strict-Transport-Security'), 'HSTS header missing');
     must(
@@ -140,6 +128,12 @@ if (errors.length === 0) {
       /\/__version[\s\S]*?Cache-Control: public, max-age=0, must-revalidate/.test(headers),
       '/__version revalidation cache header missing'
     );
+  }
+}
+
+if (process.argv.includes('--with-games')) {
+  for (const { id, distDir } of GAME_MOUNTS) {
+    must(existsSync(join(dist, distDir, 'index.html')), `${id} is not mounted at dist/${distDir}/`);
   }
 }
 

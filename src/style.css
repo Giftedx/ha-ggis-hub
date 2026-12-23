@@ -1,348 +1,322 @@
-/* Old Standard TT — self-hosted latin subset, v22.
-   Source: Google Fonts (fonts.google.com/specimen/Old+Standard+TT).
-   License: SIL Open Font License 1.1 (OFL-1.1). */
 @font-face {
-  font-family: 'Old Standard TT';
-  font-style: normal;
+  font-family: 'Young Serif';
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/old-standard-tt-latin-400.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('@fontsource/young-serif/files/young-serif-latin-400-normal.woff2') format('woff2');
 }
-
 @font-face {
-  font-family: 'Old Standard TT';
-  font-style: italic;
-  font-weight: 400;
+  font-family: 'Alegreya Sans';
+  font-weight: 500;
   font-display: swap;
-  src: url('/fonts/old-standard-tt-latin-400i.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2') format('woff2');
 }
-
 @font-face {
-  font-family: 'Old Standard TT';
-  font-style: normal;
+  font-family: 'Alegreya Sans';
   font-weight: 700;
   font-display: swap;
-  src: url('/fonts/old-standard-tt-latin-700.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-                 U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191-2193,
-                 U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2') format('woff2');
 }
-
 :root {
-  color-scheme: light dark;
-  /* Hub Dawn Bothy tokens — locked in docs/decisions/0006-hub-visual-direction-highland-dawn-bothy.md.
-     The hub has its OWN palette/typography; it does NOT adopt WHS's DESIGN.md tokens. */
-  --hub-peat-brown:     #3a2418;
-  --hub-oat-tan:        #c4a878;
-  --hub-tatties-cream:  #f0e6c8;
-  --hub-neeps-orange:   #e4a020;
-  --hub-heather-purple: #7a4a9c;
-  --hub-dawn-pink:      #f4c8b8;
-  --hub-whisky-amber:   #c8842a;
-  --hub-bracken-green:  #5a7a5a;
-  --hub-cairn-stone:    #b8a878;
-  --hub-ember-red:      #c44218;
-  --hub-ink-deep:       #1a0e08;
-
-  color: var(--hub-tatties-cream);
-  background: var(--hub-peat-brown);
-  font-family: 'Old Standard TT', Georgia, "Iowan Old Style", "Apple Garamond",
-               Baskerville, "Times New Roman", serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  color-scheme: dark;
+  --ink: #fff1d6;
+  --dim: #e6cdb0;
+  --night: #13090f;
+  --ember: #ffb454;
+  --heather: #6d3a72;
 }
-
 * {
   box-sizing: border-box;
+  margin: 0;
 }
-
 html,
 body {
+  height: 100%;
+  background: var(--night);
+  color: var(--ink);
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  font:
+    500 17px/1.35 'Alegreya Sans',
+    'Segoe UI',
+    sans-serif;
+}
+/* A fire already lit, for as long as the bothy takes to build. */
+#stage {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(60% 42% at 50% 62%, #7a3414 0%, #3a1716 45%, #13090f 100%);
+}
+#view {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--hub-ink-deep);
-}
-
-#app {
-  position: fixed;
-  inset: 0;
-}
-
-.scene {
-  position: absolute;
-  inset: 0;
   display: block;
-  background: var(--hub-peat-brown);
-  /* Contain ::before's negative z-index fill within this element. */
-  isolation: isolate;
-}
-
-.scene-canvas {
-  display: block;
-  /* 3:2 playfield is centred on the viewport. On widescreens the extra
-     area is the deep peat-brown frame (bothy as a framed picture). On
-     portrait / tall viewports the letterbox bars are filled by a blurred
-     blow-up of the backdrop (.scene::before) so the scene fills the phone
-     instead of floating in dead brown. Transparent so that fill shows. */
-  width: 100vw;
-  height: 100vh;
-  object-fit: contain;
-  background: transparent;
-  image-rendering: auto;
-}
-
-/* Portrait / tall viewports (narrower than the 3:2 playfield): a 3:2 painted
-   room cannot fill a tall phone without cropping the side-wall doors or
-   distorting the painting, so fill the top/bottom letterbox with a blurred,
-   dimmed blow-up of the backdrop. The crisp room sits centred over it; the
-   phone reads as full of scene. Widescreen (aspect >= 3:2) keeps the clean
-   framed border, so the landscape visual golden is unaffected. */
-@media (max-aspect-ratio: 3 / 2) {
-  .scene::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: url('/art/bothy-storybook-backdrop.webp') center center / cover no-repeat;
-    filter: blur(28px) brightness(0.5) saturate(0.85);
-    transform: scale(1.12);
-    pointer-events: none;
-  }
-}
-
-.scene-brand {
-  position: fixed;
-  left: 1.2rem;
-  bottom: 0.85rem;
-  margin: 0;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
-  font-style: italic;
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  opacity: 0.55;
-  text-shadow: 0 1px 8px var(--hub-ink-deep);
-  pointer-events: none;
-  z-index: 2;
+  touch-action: none;
+  outline: none;
+  -webkit-user-select: none;
   user-select: none;
 }
-
-.scene-direct {
-  position: fixed;
-  right: 1.2rem;
-  bottom: 0.85rem;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
-  font-style: italic;
-  font-size: 0.72rem;
-  font-weight: 500;
-  text-decoration: none;
-  letter-spacing: 0.04em;
-  opacity: 0.55;
-  text-shadow: 0 1px 8px var(--hub-ink-deep);
-  pointer-events: auto;
-  transition: color 200ms ease, opacity 200ms ease;
-  z-index: 2;
-}
-
-.scene-direct:hover,
-.scene-direct:focus-visible {
-  color: var(--hub-neeps-orange);
-  opacity: 0.92;
-}
-
-/* Keyboard focus indicator. Colour-shift alone isn't enough — WCAG
-   2.4.7 wants a visible non-colour signal too, so the outline is
-   explicit. Lantern-warm neeps-orange ring matches the hover/focus
-   text colour so the indicator reads as part of the bothy palette. */
-.scene-direct:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-.scene-music,
-.scene-sfx {
-  position: fixed;
-  top: 0.85rem;
-  right: 1.2rem;
-  margin: 0;
-  padding: 0.34rem 0.52rem 0.38rem;
-  color: var(--hub-cairn-stone);
-  background: rgba(26, 14, 8, 0.74);
-  border: 1px solid rgba(184, 168, 120, 0.34);
-  border-radius: 3px;
-  font: inherit;
-  font-size: 0.72rem;
-  font-style: italic;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  opacity: 0.68;
-  cursor: pointer;
-  z-index: 2;
-  transition: color 200ms ease, border-color 200ms ease, opacity 200ms ease;
-}
-
-/* Sounds pill sits left of the music pill. State lives in its text
-   ("sounds on" / "sounds aff") — no persistent highlight, because a
-   default-on control lit orange all session would shout. */
-.scene-sfx {
-  right: 6.1rem;
-}
-
-.scene-music:hover,
-.scene-music:focus-visible,
-.scene-music.is-playing,
-.scene-sfx:hover,
-.scene-sfx:focus-visible {
-  color: var(--hub-neeps-orange);
-  border-color: rgba(228, 160, 32, 0.66);
-  opacity: 0.95;
-}
-
-.scene-music:focus-visible,
-.scene-sfx:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
-}
-
-.scene-music:disabled {
-  cursor: not-allowed;
-  opacity: 0.38;
-}
-
-.scene-fallback {
-  /* Screen-reader-only by default — charter playable path is discoverable
-     without a visible tutorial plate. Semantic content + direct link stay
-     in the DOM for WCAG fallback path; link expands on keyboard focus. */
+header {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-  color: var(--hub-tatties-cream);
-  background: var(--hub-ink-deep);
-  font-family: inherit;
-  font-size: 0.78rem;
-  line-height: 1.35;
-  letter-spacing: 0.01em;
-  z-index: 2;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
   pointer-events: none;
 }
-
-.scene-fallback h2,
-.scene-fallback p {
-  margin: 0;
+h1 {
+  font:
+    400 27px/1 'Young Serif',
+    Georgia,
+    serif;
+  text-shadow: 0 2px 10px #0009;
 }
-
-.scene-fallback h2 {
-  color: var(--hub-cairn-stone);
-  font-size: 0.82rem;
-  font-style: italic;
-  letter-spacing: 0.04em;
+h1 i {
+  font-style: normal;
+  color: var(--ember);
+  padding: 0 0.06em;
 }
-
-.scene-fallback p + p {
-  margin-top: 0.35rem;
-}
-
-.scene-fallback a {
-  color: var(--hub-neeps-orange);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+button,
+a {
+  font: inherit;
+  color: inherit;
   pointer-events: auto;
+  cursor: pointer;
 }
-
-.scene-fallback a:focus,
-.scene-fallback a:focus-visible {
-  position: fixed;
-  top: 0.9rem;
-  left: 1.2rem;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 0.55rem 0.7rem 0.6rem;
-  overflow: visible;
-  clip: auto;
-  white-space: normal;
-  max-width: min(21rem, calc(100vw - 2.4rem));
-  background: var(--hub-ink-deep);
-  border: 1px solid rgba(184, 168, 120, 0.28);
-  border-radius: 3px;
-  z-index: 3;
+.tools {
+  display: flex;
+  gap: 6px;
 }
-
-.scene-fallback a:focus-visible {
-  outline: 2px solid var(--hub-neeps-orange);
-  outline-offset: 3px;
-  border-radius: 2px;
+.tools button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--dim);
+  text-shadow: 0 1px 5px #000c;
 }
-
-.scene-status {
-  position: fixed;
-  top: 0.9rem;
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
-  color: var(--hub-tatties-cream);
-  font-family: inherit;
-  font-size: 0.9rem;
-  font-style: italic;
-  letter-spacing: 0.02em;
+.tools button::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+.tools button[aria-pressed='true']::before {
+  background: var(--ember);
+  border-color: var(--ember);
+}
+.tools button:hover {
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--ember);
+  outline-offset: 2px;
+}
+#doors {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 12px calc(16px + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
-  z-index: 2;
-  opacity: 0.78;
 }
-
-.scene-status:empty {
+#doors > * {
+  min-height: 46px;
+  padding: 0 17px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 9px;
+  text-decoration: none;
+  background: #1c0e17d9;
+  color: var(--dim);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.2s;
+}
+#doors > *:hover {
+  background: #321a2a;
+  color: var(--ink);
+}
+#doors > .open {
+  background: var(--heather);
+  color: #fff;
+}
+#doors > .open:hover {
+  filter: brightness(1.22);
+}
+#doors > .roll-n-haggis {
+  background: #2f5f86;
+}
+#doors > .just-five-more-minutes {
+  background: #23695f;
+}
+#doors > .near {
+  transform: translateY(-5px);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--ember);
+}
+#say {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  width: max-content;
+  max-width: min(620px, calc(100% - 32px));
+  transform: translate(-50%, 8px);
+  padding: 9px 17px;
+  border-radius: 9px;
+  background: #1c0e17e0;
+  font-size: 19px;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+  pointer-events: none;
+}
+#say.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#arrive {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 20px max(9vh, 40px);
+  text-align: center;
+  animation: rise 0.7s both;
+  pointer-events: none;
+}
+#arrive h2 {
+  font:
+    400 clamp(34px, 6.4vw, 74px)/1.02 'Young Serif',
+    Georgia,
+    serif;
+  text-shadow:
+    0 3px 26px #1b0418,
+    0 1px 3px #1b0418;
+  text-wrap: balance;
+  margin-bottom: 22px;
+}
+#arrive p {
+  margin: -10px 0 20px;
+  font-size: 20px;
+  text-shadow:
+    0 1px 8px #1b0418,
+    0 0 2px #1b0418;
+}
+#arrive div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+#arrive a,
+#arrive button {
+  min-height: 50px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 10px;
+  font-size: 19px;
+  text-decoration: none;
+  background: #1c0e17d9;
+}
+#arrive .go {
+  background: var(--ember);
+  color: #2a1206;
+  font-weight: 700;
+}
+#arrive .go:hover {
+  background: #ffc678;
+}
+.passing header,
+.passing #doors {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
+}
+[hidden] {
+  display: none !important;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.plain {
+  padding: 24px;
+  max-width: 60ch;
+}
+.plain a {
+  color: var(--ember);
+}
+body.flat {
+  overflow: auto;
+}
+body.flat #view,
+body.flat .tools {
   display: none;
 }
-
-@media (max-width: 420px) {
-  .scene-fallback a:focus,
-  .scene-fallback a:focus-visible {
-    top: 0.65rem;
-    left: 0.7rem;
-    max-width: calc(100vw - 1.4rem);
-    padding: 0.45rem 0.55rem;
-    font-size: 0.72rem;
-    line-height: 1.25;
+@media (max-width: 640px) {
+  #doors {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  #doors > * {
+    flex: 1 1 0;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 6px;
+    font-size: 15px;
+    line-height: 1.1;
+    min-height: 50px;
+  }
+  #say {
+    bottom: 90px;
+    font-size: 18px;
+  }
+  header {
+    padding: 10px 12px 10px 16px;
   }
 }
-
-/* Dev-mode diagnostics overlay — visible only when ?debug=1 is in the URL.
-   Monospace, top-right, pointer-events off so it never blocks interaction. */
-.debug-overlay {
-  position: fixed;
-  top: 0.7rem;
-  right: 0.8rem;
-  margin: 0;
-  padding: 0.45rem 0.7rem;
-  background: rgba(26, 14, 8, 0.88);
-  color: var(--hub-tatties-cream);
-  font-family: 'Menlo', 'Consolas', 'Courier New', monospace;
-  font-size: 0.72rem;
-  line-height: 1.55;
-  letter-spacing: 0.01em;
-  pointer-events: none;
-  z-index: 10;
-  border: 1px solid rgba(184, 168, 120, 0.2);
-  border-radius: 3px;
-  white-space: pre;
-  user-select: none;
+@media (max-height: 460px) {
+  #say {
+    bottom: 74px;
+  }
+  #doors {
+    padding-bottom: 8px;
+  }
+  header {
+    padding-block: 4px;
+  }
+  #arrive {
+    padding-bottom: 20px;
+  }
+  #arrive h2 {
+    margin-bottom: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #arrive {
+    animation: none;
+  }
+  #say,
+  #doors > * {
+    transition: none;
+  }
 }

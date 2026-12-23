@@ -36,15 +36,15 @@ The TypeScript/Vite browser shell responsible for DOM, routing, input capture, r
 
 ## Core
 
-The Rust crate (`hub-core`) that owns deterministic state and rules, such as movement, door proximity, registry validation, and future save/replay logic.
+The Rust crate (`hub-core`) that ran the first hub: movement, door proximity, state hashing and replay. Still tested, no longer part of the page ([ADR-0010](decisions/0010-3d-bothy.md)).
 
 ## WASM wrapper
 
-The thin WebAssembly boundary (`hub-wasm`) that exposes the Rust core to the TypeScript host via wasm-bindgen.
+The thin WebAssembly boundary (`hub-wasm`) that exposed the Rust core to the first hub. Still tested, no longer part of the page.
 
 ## Renderer
 
-The browser rendering implementation. The first-slice renderer is Canvas2D per [ADR-0005](decisions/0005-canvas2d-first-room-renderer.md), but future renderer replacements may be PixiJS, custom WebGL2, or later WebGPU if a new ADR justifies them. Rendering must not own gameplay truth.
+What draws the bothy: three.js on WebGL2, set up in `src/main.ts` ([ADR-0010](decisions/0010-3d-bothy.md)). It shows what `src/bothy/sim.ts` decides and decides nothing itself.
 
 ## Registry
 

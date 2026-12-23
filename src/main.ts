@@ -1,67 +1,934 @@
 import './style.css';
-import { createAppModel } from './app/app';
-import { createShell } from './app/shell';
-import { createMusicController } from './app/music';
-import { createHubProgressStore } from './app/progress';
-import { createHubSettingsStore } from './app/settings';
-import { createChapKnockPlayer, createSfxController } from './app/sfx';
-import { createGameLifecycleHost } from './engine/lifecycle';
-import { createBothyGameModule } from './hub/bothy-module';
+import {
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  PCFShadowMap,
+  PerspectiveCamera,
+  PointLight,
+  Quaternion,
+  Raycaster,
+  Scene,
+  SphereGeometry,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  NoToneMapping,
+  Plane,
+  Mesh,
+  MeshStandardMaterial,
+  TorusGeometry,
+  Group,
+  CylinderGeometry,
+  LatheGeometry,
+} from 'three';
+import {
+  createHubProgressStore,
+  recordDoorEntry,
+  recordLockedChap,
+  recordVisit,
+} from './app/progress.ts';
+import { createHubSettingsStore } from './app/settings.ts';
+import { Coo } from './bothy/coo.ts';
+import { DOORS, type DoorPlan } from './bothy/plan.ts';
+import { Doors, SILL_Z, type Portal } from './bothy/doors.ts';
+import { Fire, buildBeams } from './bothy/fire.ts';
+import { Haggis } from './bothy/haggis.ts';
+import { Mesher, chunk, clamp, ease, lerp, matter, paint, rng, smooth, vary } from './bothy/kit.ts';
+import { buildOutside, time } from './bothy/outside.ts';
+import { Lens } from './bothy/post.ts';
+import { at, buildRoom } from './bothy/room.ts';
+import { HAGGIS, Room, type Wish } from './bothy/sim.ts';
+import { Sound } from './bothy/audio.ts';
 
-const appRoot = document.querySelector<HTMLElement>('#app');
+const $ = (id: string): HTMLElement => document.getElementById(id)!;
+const query = new URLSearchParams(location.search);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touchy = matchMedia('(pointer: coarse)').matches;
 
-if (appRoot === null) {
-  throw new Error('Expected #app root element to exist.');
-}
-
-void start(appRoot);
-
-async function start(root: HTMLElement): Promise<void> {
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let model: ReturnType<typeof createAppModel>;
+/* ---------- what the bothy remembers (same record as the current hub) ---------- */
+const attic = ((): Storage | null => {
   try {
-    model = createAppModel();
-  } catch (error: unknown) {
-    console.error(error);
-    return;
-  }
-
-  const shell = createShell(model);
-  const settingsStore = createHubSettingsStore(getLocalStorage());
-  createMusicController({
-    button: shell.musicButton,
-    audio: shell.musicAudio,
-    tracks: model.music.tracks,
-    settings: settingsStore,
-  });
-  const sfx = createSfxController({ button: shell.sfxButton, settings: settingsStore });
-  const chapKnock = createChapKnockPlayer({ isEnabled: () => sfx.enabled() });
-  root.replaceChildren(shell.scene);
-
-  const host = createGameLifecycleHost(shell.scene);
-  try {
-    await host.launch(
-      createBothyGameModule(shell, {
-        progressStore: createHubProgressStore(getLocalStorage()),
-        playChapKnock: () => {
-          chapKnock.play();
-        },
-      }),
-      {
-        launchSource: 'route',
-        reducedMotion,
-      }
-    );
-  } catch (error: unknown) {
-    shell.status.textContent = 'the bothy wouldnae load — try the corner link';
-    console.error(error);
-  }
-}
-
-function getLocalStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
+    return localStorage;
   } catch {
-    return undefined;
+    return null;
   }
+})();
+const progress = createHubProgressStore(attic),
+  settings = createHubSettingsStore(attic);
+progress.save(recordVisit(progress.load()));
+const LAST = 'ggis_hub_last_door';
+const lastDoor = ((): string | null => {
+  try {
+    const v = sessionStorage.getItem(LAST);
+    sessionStorage.removeItem(LAST);
+    return v;
+  } catch {
+    return null;
+  }
+})();
+
+/* ---------- where a door goes: on the hub it is a path, anywhere else it is a link home ---------- */
+const onHub = /^(ha\.ggis\.xyz|(.+\.)?ha-ggis-hub\.pages\.dev|localhost|127\.0\.0\.1)$/.test(
+  location.hostname
+);
+const hrefOf = (d: DoorPlan): string => `${onHub ? '' : 'https://ha.ggis.xyz'}${d.route ?? '/'}`;
+/** A copy of the bothy shown somewhere else can link home, but not to a game that is not there yet. */
+const NOT_LIVE_YET: readonly string[] = onHub ? [] : ['roll-n-haggis'];
+
+const say = ((): ((text: string, secs?: number) => void) => {
+  const p = $('say');
+  let off = 0;
+  return (text, secs = 2.2 + text.length * 0.045) => {
+    p.textContent = text;
+    p.classList.add('on');
+    clearTimeout(off);
+    off = window.setTimeout(() => {
+      p.classList.remove('on');
+    }, secs * 1000);
+  };
+})();
+
+const nav = $('doors');
+const chips = new Map<string, HTMLElement>();
+for (const d of DOORS) {
+  const e = document.createElement(d.route ? 'a' : 'button');
+  if (e instanceof HTMLAnchorElement) {
+    e.href = hrefOf(d);
+    e.className = `open ${d.id}`;
+  } else e.type = 'button';
+  e.textContent = d.short;
+  if (!d.route) e.setAttribute('aria-label', `${d.short}, door shut for now`);
+  nav.append(e);
+  chips.set(d.id, e);
+}
+
+try {
+  await start();
+} catch (e) {
+  // No WebGL, or something broke while building. The links still work.
+  console.error(e);
+  document.body.classList.add('flat');
+  say('The bothy won’t draw on this machine, but the doors below still work.', 60);
+}
+
+/** Lets the browser paint, and answer a tap, before going on. */
+function breath(): Promise<void> {
+  return new Promise((go) => {
+    const next = (): void => {
+      window.setTimeout(go, 0);
+    };
+    if (document.hidden) next();
+    else requestAnimationFrame(next);
+  });
+}
+
+async function start(): Promise<void> {
+  const canvas = $('view') as HTMLCanvasElement;
+  await Promise.all([
+    document.fonts.load('40px "Young Serif"'),
+    document.fonts.load('700 40px "Alegreya Sans"'),
+    document.fonts.load('500 40px "Alegreya Sans"'),
+  ]).catch(() => undefined);
+  await breath(); // The name, the doors and the links are on the page before anything is built.
+  const began = performance.now();
+  const gl = new WebGLRenderer({
+    canvas,
+    antialias: false,
+    preserveDrawingBuffer: query.has('still'),
+    powerPreference: 'high-performance',
+  });
+  gl.toneMapping = NoToneMapping;
+  gl.shadowMap.enabled = true;
+  gl.shadowMap.type = PCFShadowMap;
+  gl.setClearColor(0x13090f);
+  let quality = query.has('q') ? clamp(Number(query.get('q')), 0, 2) : touchy ? 1 : 2;
+
+  /* ---------- the set ---------- */
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(40, 1, 0.1, 460);
+  await breath();
+  const built = buildRoom(Math.min(8, gl.capabilities.getMaxAnisotropy()));
+  await breath();
+  scene.add(built.group, buildOutside());
+  const beams = buildBeams();
+  scene.add(beams);
+  const fire = new Fire(quality > 1);
+  scene.add(fire.group);
+  const doors = await Doors.hang(quality, breath);
+  await breath();
+  scene.add(doors.group);
+  const coo = new Coo();
+  scene.add(coo.group);
+
+  scene.add(new HemisphereLight(new Color(0.78, 0.62, 0.95), new Color(0.62, 0.34, 0.22), 0.62));
+  const sun = new DirectionalLight(new Color(1, 0.6, 0.31), 5.2);
+  sun.position.set(-3.4, 8.4, -17);
+  sun.target.position.set(0.4, 0, 0);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(quality > 1 ? 2048 : 1024);
+  Object.assign(sun.shadow.camera, {
+    left: -9.5,
+    right: 9.5,
+    bottom: -6,
+    top: 7,
+    near: 4,
+    far: 30,
+  });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.03;
+  sun.shadow.radius = 3;
+  // What the walls get back from the hills behind the audience.
+  const soft = new DirectionalLight(new Color(1, 0.76, 0.8), 1.0);
+  soft.position.set(3, 4, 12);
+  scene.add(sun, sun.target, soft);
+  const lamps = built.candles.map((c, i) => {
+    const l = new PointLight(new Color(1, 0.56, 0.22), 7, 6.5, 1.7);
+    l.position.copy(c.position).add(new Vector3(0, 0.05, 0.2));
+    scene.add(l);
+    return { l, c, i };
+  });
+
+  /* ---------- the cast ---------- */
+  const room = new Room(),
+    haggis = new Haggis(),
+    twin = new Haggis();
+  scene.add(haggis.root);
+  const props = room.loose.map((t) => {
+    const g = t.kind === 'neep' ? neep(t.homeX * 100) : stone();
+    g.children.forEach((c) => {
+      c.castShadow = c.receiveShadow = true;
+    });
+    scene.add(g);
+    return g;
+  });
+  const wayOut = (d: DoorPlan, by: number): Vector3 =>
+    new Vector3(d.x + d.wall.nx * by, 0, d.z + d.wall.nz * by);
+  const comeBack = (id: string | null): void => {
+    const d = DOORS.find((q) => q.id === id);
+    if (!d) return;
+    const p = wayOut(d, 1.1);
+    room.x = p.x;
+    room.z = p.z;
+    room.vx = d.wall.nx * 4.2;
+    room.vz = d.wall.nz * 4.2;
+    room.yaw = d.yaw;
+    room.roll = -4.2;
+  };
+  comeBack(lastDoor);
+
+  /* ---------- sound ---------- */
+  const sound = new Sound();
+  const tune = new Audio();
+  tune.preload = 'none';
+  tune.volume = 0.38;
+  const TUNES = ['scotland-the-brave', 'flower-of-scotland'];
+  let playing = settings.load().music.trackIndex % TUNES.length;
+  const load = (): void => {
+    tune.src = `${import.meta.env.BASE_URL}music/${TUNES[playing]!}.mp3`;
+  };
+  // One after the other, round and round.
+  tune.onended = () => {
+    playing = (playing + 1) % TUNES.length;
+    load();
+    void tune.play().catch(() => undefined);
+  };
+  const soundBtn = $('sound') as HTMLButtonElement,
+    musicBtn = $('music') as HTMLButtonElement;
+  sound.on = settings.load().sfx.enabled;
+  soundBtn.setAttribute('aria-pressed', String(sound.on));
+  soundBtn.onclick = () => {
+    sound.wake();
+    sound.on = !sound.on;
+    soundBtn.setAttribute('aria-pressed', String(sound.on));
+    settings.save({ ...settings.load(), sfx: { enabled: sound.on } });
+    if (sound.on) sound.knock();
+  };
+  musicBtn.onclick = async () => {
+    if (!tune.src) load();
+    if (tune.paused)
+      await tune.play().catch(() => {
+        say('The piper’s not in.');
+      });
+    else tune.pause();
+    musicBtn.setAttribute('aria-pressed', String(!tune.paused));
+    settings.save({ ...settings.load(), music: { trackIndex: playing, enabled: !tune.paused } });
+  };
+  for (const k of ['pointerdown', 'keydown'] as const)
+    addEventListener(
+      k,
+      () => {
+        sound.wake();
+      },
+      { capture: true }
+    );
+
+  /* ---------- input ---------- */
+  const keys = new Set<string>();
+  let hop = false,
+    held = false,
+    moved = false,
+    padHop = false;
+  let goal: { x: number; z: number; then?: DoorPlan; stage: number; t: number } | null = null;
+  const pointer = new Vector2(),
+    ray = new Raycaster(),
+    floor = new Plane(new Vector3(0, 1, 0), 0),
+    spot = new Vector3();
+  let downAt = 0,
+    downX = 0,
+    downY = 0;
+  const DIR: Record<string, [number, number]> = {
+    ArrowUp: [0, -1],
+    KeyW: [0, -1],
+    ArrowDown: [0, 1],
+    KeyS: [0, 1],
+    ArrowLeft: [-1, 0],
+    KeyA: [-1, 0],
+    ArrowRight: [1, 0],
+    KeyD: [1, 0],
+  };
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const onButton = e.target instanceof Element && e.target.closest('button, a');
+    if (DIR[e.code]) {
+      keys.add(e.code);
+      goal = null;
+      e.preventDefault();
+    } else if (e.code === 'Space' && !onButton) {
+      hop = !e.repeat;
+      e.preventDefault();
+    } else if ((e.code === 'Enter' || e.code === 'KeyE') && !onButton && !e.repeat) {
+      const d = nearest();
+      if (d) visit(d);
+    }
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  const letGo = (): void => {
+    keys.clear();
+    held = false;
+  };
+  addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      letGo();
+      sound.rest();
+      if (!tune.paused) tune.pause();
+      musicBtn.setAttribute('aria-pressed', 'false');
+    }
+  });
+  const aim = (e: PointerEvent): void => {
+    pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    ray.setFromCamera(pointer, camera);
+  };
+  /** Where on the floor a finger means, even if it is pointing at a wall. */
+  const onFloor = (): Vector3 => {
+    if (!ray.ray.intersectPlane(floor, spot) || spot.z < -5) {
+      const k = (-3 - ray.ray.origin.z) / ray.ray.direction.z;
+      spot.copy(ray.ray.origin).addScaledVector(ray.ray.direction, k);
+    }
+    spot.set(clamp(spot.x, -7.4, 7.4), 0, clamp(spot.z, -3.4, 3.4));
+    return spot;
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (going || !e.isPrimary) return;
+    canvas.setPointerCapture(e.pointerId);
+    aim(e);
+    downAt = performance.now();
+    downX = e.clientX;
+    downY = e.clientY;
+    held = true;
+    goal = null;
+    onFloor();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (held && e.isPrimary) {
+      aim(e);
+      onFloor();
+    }
+  });
+  const up = (e: PointerEvent): void => {
+    if (!held || !e.isPrimary) return;
+    held = false;
+    if (performance.now() - downAt > 260 || Math.hypot(e.clientX - downX, e.clientY - downY) > 14)
+      return;
+    aim(e);
+    const me = new Vector3(room.x, HAGGIS.short + 0.15, room.z);
+    if (ray.ray.distanceToPoint(me) < 0.85) {
+      hop = true;
+      return;
+    }
+    for (const d of DOORS) {
+      const c = new Vector3(d.x, 1.3, d.z),
+        hit = new Vector3();
+      const wall = new Plane().setFromNormalAndCoplanarPoint(
+        new Vector3(d.wall.nx, 0, d.wall.nz),
+        c
+      );
+      if (
+        ray.ray.intersectPlane(wall, hit) &&
+        Math.abs((hit.x - d.x) * d.wall.dx + (hit.z - d.z) * d.wall.dz) < 1.1 &&
+        hit.y > -0.1 &&
+        hit.y < 3.3
+      ) {
+        visit(d);
+        return;
+      }
+    }
+    if (ray.ray.distanceToPoint(coo.group.position.clone().add(new Vector3(0, 0.1, 0.2))) < 0.62) {
+      greet();
+      return;
+    }
+    goal = { x: onFloor().x, z: spot.z, stage: 1, t: 0 };
+  };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', () => {
+    held = false;
+  });
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  const nearest = (reach = 2.3): DoorPlan | null =>
+    DOORS.map((d) => ({ d, r: Math.hypot(room.x - d.x, room.z - d.z) }))
+      .filter((q) => q.r < reach)
+      .sort((a, b) => a.r - b.r)[0]?.d ?? null;
+  /** Roll over to a door and knock on it, or go in. */
+  const visit = (d: DoorPlan): void => {
+    if (going) return;
+    const p = wayOut(d, 1.9);
+    goal = { x: p.x, z: p.z, then: d, stage: 0, t: 0 };
+  };
+  for (const d of DOORS)
+    chips.get(d.id)!.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      visit(d);
+    });
+  const greet = (): void => {
+    coo.greet();
+    sound.moo();
+    say('Coo.', 1.8);
+  };
+
+  const wishFor = (dt: number): Wish => {
+    const w: Wish = { x: 0, z: 0, hop };
+    hop = false;
+    for (const k of keys) {
+      const d = DIR[k];
+      if (d) {
+        w.x += d[0];
+        w.z += d[1];
+      }
+    }
+    const pad = navigator.getGamepads().find((p) => p);
+    if (pad) {
+      const [gx = 0, gz = 0] = pad.axes;
+      if (Math.hypot(gx, gz) > 0.18) {
+        w.x += gx;
+        w.z += gz;
+        goal = null;
+      }
+      if (pad.buttons[0]?.pressed && !padHop) w.hop = true;
+      padHop = !!pad.buttons[0]?.pressed;
+    }
+    const len = Math.hypot(w.x, w.z);
+    if (len > 1) {
+      w.x /= len;
+      w.z /= len;
+    }
+    if (held && performance.now() - downAt > 110) {
+      const dx = spot.x - room.x,
+        dz = spot.z - room.z,
+        d = Math.hypot(dx, dz);
+      const k = clamp((d - 0.35) / 1.6);
+      if (k > 0) {
+        w.x = (dx / d) * k;
+        w.z = (dz / d) * k;
+      }
+    }
+    if (goal) {
+      goal.t += dt;
+      const dx = goal.x - room.x,
+        dz = goal.z - room.z,
+        d = Math.hypot(dx, dz);
+      if (d < (goal.then ? 0.55 : 0.3) || goal.t > 4.5) {
+        if (goal.then && goal.stage === 0)
+          goal = { x: goal.then.x, z: goal.then.z, then: goal.then, stage: 1, t: 0 };
+        else goal = null;
+      } else {
+        const k = goal.then && goal.stage === 1 ? 0.8 : clamp(d / 1.5, 0.25, 1);
+        w.x = (dx / d) * k;
+        w.z = (dz / d) * k;
+      }
+    }
+    return w;
+  };
+
+  /* ---------- through the door ---------- */
+  let going: { d: DoorPlan; t: number; from: Vector3; look: Vector3; done: boolean } | null = null;
+  const gaze = new Vector3(0, 1.8, -2),
+    eye = new Vector3(0, 3.1, 12.4);
+  const farCam = new PerspectiveCamera();
+  const enter = (d: DoorPlan): void => {
+    if (going) return;
+    going = { d, t: 0, from: eye.clone(), look: gaze.clone(), done: false };
+    goal = null;
+    held = false;
+    document.body.classList.add('passing');
+    $('say').classList.remove('on');
+    sound.creak();
+    progress.save(recordDoorEntry(progress.load(), d.id));
+  };
+  const remember = (d: DoorPlan): void => {
+    try {
+      sessionStorage.setItem(LAST, d.id);
+    } catch {
+      /* fine */
+    }
+  };
+  const arrive = (d: DoorPlan): void => {
+    const early = NOT_LIVE_YET.includes(d.id),
+      small = d.needsDesk && (touchy || innerWidth < 900);
+    if (onHub && !small) {
+      remember(d);
+      location.assign(hrefOf(d));
+      return;
+    }
+    $('arrive-title').textContent = d.title;
+    const note = $('arrive-note'),
+      a = $('play') as HTMLAnchorElement;
+    note.textContent = early
+      ? 'This one opens when the new bothy goes live.'
+      : small
+        ? 'It needs a mouse, a keyboard and a wide screen.'
+        : '';
+    note.hidden = note.textContent === '';
+    a.hidden = early;
+    a.href = hrefOf(d);
+    a.textContent = small ? 'Go anyway' : 'Play it on ha.ggis.xyz';
+    a.onclick = () => {
+      remember(d);
+    };
+    $('arrive').hidden = false;
+    (early ? $('back') : a).focus({ preventScroll: true });
+  };
+  const reset = (id: string | null): void => {
+    going = null;
+    $('arrive').hidden = true;
+    document.body.classList.remove('passing');
+    Object.assign(room, { passing: false, y: 0, vy: 0, vx: 0, vz: 0, grounded: true });
+    for (const p of doors.portals.values()) p.tip = p.beyond.tip;
+    lens.look(scene, camera);
+    comeBack(id);
+    eye.set(room.x * 0.3, 3.1, 12.4);
+    gaze.set(room.x * 0.2, 1.8, -2);
+    veil = 1;
+    canvas.focus({ preventScroll: true });
+  };
+  $('back').onclick = () => {
+    const d = going?.d.id ?? null;
+    reset(d);
+  };
+  // The browser's Back button can bring this page back exactly as it was left.
+  addEventListener('pageshow', (e) => {
+    if (e.persisted && going) reset(going.d.id);
+  });
+
+  /* ---------- the lens ---------- */
+  const lens = new Lens(gl, scene, camera, quality > 1 ? 4 : 2);
+  let veil = 1,
+    W = 1,
+    H = 1,
+    scale = 1;
+  const resize = (): void => {
+    W = Math.max(1, innerWidth);
+    H = Math.max(1, innerHeight);
+    gl.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][quality]!) * scale);
+    gl.setSize(W, H, false);
+    lens.resize(W, H);
+    const b = gl.getDrawingBufferSize(new Vector2());
+    doors.resize(b.x, b.y, quality > 1 ? 1 : 0.75);
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+  };
+  addEventListener('resize', resize);
+  resize();
+
+  const chapped = new Map<string, number>();
+  const happen = (): void => {
+    for (const h of room.happenings) {
+      switch (h.kind) {
+        case 'hop':
+          sound.hop();
+          break;
+        case 'land':
+          sound.land(h.force);
+          if (h.force > 5 && Math.hypot(room.x - 1.7, room.z + 3.2) < 1.8) coo.jump();
+          break;
+        case 'bump':
+          sound.bump(h.force);
+          break;
+        case 'knock':
+          if (h.what === 'neep') sound.neep(h.force);
+          else sound.stone(h.force);
+          break;
+        case 'burn':
+          sound.burn();
+          fire.feed();
+          coo.jump();
+          say('Neeps are done.', 2);
+          break;
+        case 'hot':
+          sound.bump(3);
+          say('Careful. That’s how haggis gets cooked.');
+          break;
+        case 'chap': {
+          sound.knock(h.door.id === 'just-five-more-minutes' ? 1.25 : 0.9);
+          doors.chap(h.door.id);
+          const n = chapped.get(h.door.id) ?? 0;
+          chapped.set(h.door.id, n + 1);
+          say(h.door.says[n % h.door.says.length]!);
+          progress.save(recordLockedChap(progress.load()));
+          goal = null;
+          break;
+        }
+        case 'enter':
+          enter(h.door);
+          break;
+      }
+    }
+    room.happenings.length = 0;
+  };
+
+  const shot = new Vector3(),
+    aimAt = new Vector3(),
+    tmp = new Vector3(),
+    face = new Quaternion();
+  const frameRoom = (dt: number, snap: boolean): void => {
+    const aspect = W / H;
+    const tall = smooth(1.25, 0.6, aspect);
+    camera.fov = lerp(39, 47, tall);
+    camera.updateProjectionMatrix();
+    const dist = lerp(12.6, 11.4, tall),
+      half = Math.tan((camera.fov * Math.PI) / 360) * (dist + 1.2) * aspect;
+    const span = Math.max(0, 7.9 - half);
+    // Wide screens see the whole room and only lean; narrow ones follow him about.
+    const follow = clamp(room.x, -span, span);
+    aimAt.set(
+      follow * 0.98 + room.x * 0.05,
+      lerp(1.95, 1.8, tall) + room.y * 0.08,
+      -2 + room.z * 0.06
+    );
+    shot.set(
+      follow * 0.86 + room.x * 0.09,
+      lerp(3.15, 3.35, tall) + room.y * 0.05,
+      dist + room.z * 0.1
+    );
+    if (!calm) {
+      shot.x += Math.sin(time.value * 0.23) * 0.07;
+      shot.y += Math.sin(time.value * 0.31) * 0.035;
+    }
+    const k = snap ? 1 : 1 - Math.exp(-3.2 * dt);
+    eye.lerp(shot, k);
+    gaze.lerp(aimAt, k);
+    camera.position.copy(eye);
+    camera.lookAt(gaze);
+  };
+  const local = (d: DoorPlan, u: number, y: number, n: number, out: Vector3): Vector3 =>
+    out.set(d.x + d.wall.dx * u + d.wall.nx * n, y, d.z + d.wall.dz * u + d.wall.nz * n);
+
+  const frameDoor = (dt: number): void => {
+    const g = going!,
+      d = g.d,
+      way = doors.portals.get(d.id)!,
+      { walk, shots, ground } = way.beyond,
+      T = calm ? 0.9 : 3.1;
+    g.t += dt;
+    const t = clamp(g.t / T);
+    way.tip = lerp(way.beyond.tip, 0, smooth(0.25, 0.85, t));
+    // He keeps rolling, on into the place.
+    const n = (room.x - d.x) * d.wall.nx + (room.z - d.z) * d.wall.nz,
+      u = (room.x - d.x) * d.wall.dx + (room.z - d.z) * d.wall.dz;
+    const tu = n > -0.6 ? 0 : walk.u,
+      tn = walk.n,
+      du = tu - u,
+      dn = tn - n,
+      far = Math.hypot(du, dn);
+    const go = far > 0.4 ? clamp(far / 2.5, 0.2, 0.68) : 0;
+    const wx = (du * d.wall.dx + dn * d.wall.nx) / far,
+      wz = (du * d.wall.dz + dn * d.wall.nz) / far;
+    room.step(dt, { x: wx * go, z: wz * go, hop: false });
+    room.x += d.wall.dx * (n > -0.7 ? -u * Math.min(1, dt * 7) : 0);
+    room.z += d.wall.dz * (n > -0.7 ? -u * Math.min(1, dt * 7) : 0);
+    if (n < SILL_Z) {
+      const z = n - SILL_Z;
+      room.y =
+        ground(u, z) * Math.cos(way.tip) +
+        z * Math.sin(way.tip) +
+        0.2 * smooth(0, -2, z) * Math.min(1, ground(u, z) * 9);
+    }
+    // The camera follows him in.
+    const e = t * t * (3 - 2 * t);
+    if (calm) {
+      camera.position.copy(g.from);
+      camera.lookAt(g.look);
+      lens.veil = smooth(0.2, 1, t);
+    } else {
+      const [a, b, c] = shots.from.map((s) => local(d, ...s, new Vector3())) as [
+        Vector3,
+        Vector3,
+        Vector3,
+      ];
+      bez(g.from, a, b, c, e, camera.position);
+      const [l1, l2, l3] = shots.to.map((s) => local(d, ...s, new Vector3())) as [
+        Vector3,
+        Vector3,
+        Vector3,
+      ];
+      bez(g.look, l1, l2, l3, Math.min(1, e * 1.12), tmp);
+      camera.lookAt(tmp);
+      camera.fov = ease(camera.fov, W / H < 0.8 ? shots.fov + 16 : shots.fov, 1.6, dt);
+      camera.updateProjectionMatrix();
+    }
+    if (!g.done && g.t > T * (onHub ? 0.92 : 0.97)) {
+      g.done = true;
+      arrive(d);
+    }
+  };
+
+  /* ---------- run ---------- */
+  let last = performance.now(),
+    slow = 0,
+    seen = 0,
+    settled = 0,
+    before = Infinity,
+    trying = !query.has('q');
+  const frame = (now: number): void => {
+    const raw = (now - last) / 1000,
+      dt = Math.min(0.05, raw);
+    last = now;
+    tick(dt);
+    // Step down if this machine is struggling. Never back up: flicker is worse than softness.
+    // And stop once it makes no odds: a phone saving its battery holds everything to 30.
+    if (trying && !going && !document.hidden && raw < 0.4 && (settled += raw) > 2) {
+      slow += raw;
+      seen++;
+      if (seen === 50) {
+        const mean = slow / seen;
+        if (mean < 1 / 42) before = Infinity;
+        else if (mean > before * 0.93) trying = false;
+        else {
+          before = mean;
+          if (quality > 0) quality--;
+          else if (scale > 0.6) scale *= 0.8;
+          else trying = false;
+          fire.light.castShadow = false;
+          resize();
+        }
+        slow = seen = 0;
+        settled = 0.8;
+      }
+    }
+    requestAnimationFrame(frame);
+  };
+  let beat = 0,
+    drawn = false;
+  sun.shadow.autoUpdate = fire.light.shadow.autoUpdate = false;
+  const tick = (dt: number, draw = true): void => {
+    time.value += calm ? dt * 0.4 : dt;
+    if (going) frameDoor(dt);
+    else {
+      const w = wishFor(dt);
+      if (!moved && (w.x || w.z || w.hop)) moved = true;
+      room.step(dt, w);
+      frameRoom(dt, false);
+    }
+    happen();
+    haggis.update(room, dt);
+    room.loose.forEach((t, i) => {
+      const g = props[i]!;
+      g.visible = t.away <= 0;
+      g.position.set(t.x, t.y + (t.kind === 'neep' ? t.r * 0.92 : 0), t.z);
+      g.quaternion.set(...t.q);
+    });
+    fire.update(dt);
+    coo.update(dt, time.value, tmp.set(room.x, room.y + 0.6, room.z));
+    for (const { l, c, i } of lamps) {
+      const f = 0.86 + 0.16 * Math.sin(time.value * 9 + i * 4) * Math.sin(time.value * 5.3 + i);
+      l.intensity = 3 * f;
+      c.scale.y = 1.9 * f;
+    }
+    sound.update(
+      dt,
+      Math.hypot(room.loose[4]!.vx, room.loose[4]!.vz),
+      room.grounded ? room.speed : 0
+    );
+    const near = nearest();
+    for (const [id, c] of chips) c.classList.toggle('near', near?.id === id);
+
+    // His double on the far side, so there is no seam as he crosses.
+    const way = nearestWay(),
+      f = way.frame;
+    if (twin.root.parent !== way.beyond.scene) way.beyond.scene.add(twin.root);
+    f.updateWorldMatrix(true, false);
+    twin.copy(haggis);
+    twin.root.position.copy(haggis.root.position).applyMatrix4(tmpM.copy(f.matrixWorld).invert());
+    twin.root.quaternion.copy(face.copy(f.quaternion).invert());
+    twin.root.visible = twin.root.position.z < 2;
+
+    doors.update(dt, haggis.root.position, going?.d.id ?? null);
+    camera.updateMatrixWorld();
+    veil = Math.max(0, veil - dt * 1.1);
+    if (!(calm && going)) lens.veil = veil * veil;
+    doors.through(way, camera, farCam);
+    const across = tmp.setFromMatrixPosition(farCam.matrixWorld);
+    if (!draw) return;
+    // Shadows are only redrawn when something that throws one has moved.
+    const stirring =
+      room.speed > 0.01 ||
+      !room.grounded ||
+      Math.abs(room.yawV) > 0.01 ||
+      Math.abs(room.squash - 1) > 0.002 ||
+      room.loose.some((t) => t.away <= 0 && Math.hypot(t.vx, t.vz) + t.y > 0.01);
+    const redraw = stirring || beat++ % 6 === 0;
+    sun.shadow.needsUpdate = redraw;
+    fire.light.shadow.needsUpdate = redraw && fire.light.castShadow;
+    if (going && across.z < SILL_Z + 0.12) {
+      doors.stir(way, across, haggis.root.position, dt);
+      lens.look(way.beyond.scene, farCam);
+    } else {
+      doors.render(gl, camera, haggis.root.position, dt);
+      lens.look(scene, camera);
+    }
+    lens.render(dt);
+    if (!drawn) {
+      drawn = true;
+      performance.mark('hubFirstFrame');
+    }
+  };
+  const nearestWay = (): Portal =>
+    doors.portals.get(going?.d.id ?? '') ??
+    [...doors.portals.values()].reduce((a, b) =>
+      Math.hypot(room.x - a.plan.x, room.z - a.plan.z) <
+      Math.hypot(room.x - b.plan.x, room.z - b.plan.z)
+        ? a
+        : b
+    );
+  frameRoom(0, true);
+  void doors.ready(gl, camera);
+  const ready = Math.round(performance.now() - began);
+  if (query.has('still')) {
+    gl.info.autoReset = false;
+    Object.assign(window, {
+      bothy: {
+        room,
+        tick,
+        visit,
+        greet,
+        enter: (id: DoorPlan['id']) => {
+          const d = DOORS.find((q) => q.id === id)!,
+            p = wayOut(d, HAGGIS.hit);
+          Object.assign(room, { x: p.x, z: p.z, vx: d.wall.nx * -4, vz: d.wall.nz * -4 });
+          room.passing = true;
+          enter(d);
+        },
+        state: () => ({
+          going: going !== null,
+          quality,
+          tris: gl.info.render.triangles,
+          calls: gl.info.render.calls,
+          ready,
+          held: { ...gl.info.memory, programs: gl.info.programs?.length },
+        }),
+        camera,
+      },
+    });
+  } else
+    requestAnimationFrame((t) => {
+      last = t;
+      frame(t);
+    });
+  window.setTimeout(() => {
+    if (!moved && !going)
+      say(
+        touchy
+          ? 'Drag to roll him about. Tap him to hop.'
+          : 'Arrow keys or WASD to roll. Space to hop.',
+        7
+      );
+  }, 1300);
+}
+
+function bez(a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: number, out: Vector3): void {
+  const s = 1 - t;
+  out
+    .set(0, 0, 0)
+    .addScaledVector(a, s * s * s)
+    .addScaledVector(b, 3 * s * s * t)
+    .addScaledVector(c, 3 * s * t * t)
+    .addScaledVector(d, t * t * t);
+}
+const tmpM = at(0, 0, 0);
+
+function neep(seed: number): Group {
+  const g = new Group(),
+    m = new Mesher(),
+    r = rng(seed);
+  const purple = paint(0x8a3f6e),
+    cream = paint(0xe8d5a4);
+  const ball = new SphereGeometry(0.23, 14, 10);
+  ball.scale(1, 0.92, 1);
+  m.add(ball, at(0, 0, 0), (p) =>
+    cream
+      .clone()
+      .lerp(purple, clamp((p.y + 0.02 + 0.02 * Math.sin(Math.atan2(p.x, p.z) * 5)) * 12))
+      .multiplyScalar(0.9 + 0.1 * r())
+  );
+  m.add(new CylinderGeometry(0.03, 0.001, 0.13, 6), at(0, -0.25, 0), cream);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9,
+      l = 0.12 + r() * 0.09,
+      c = vary(paint(0x7b9a3e), r, 0.3);
+    m.add(
+      chunk(0.035, l, 0.014, 0.006, 0, 0, 1, 2, 1),
+      at(Math.cos(a) * 0.045, 0.19 + l / 2, Math.sin(a) * 0.045, -a, 0, -0.35),
+      c
+    );
+  }
+  g.add(new Mesh(m.build([], false), matter({ grain: 0.2, scale: 14, rough: 0.6 })));
+  return g;
+}
+
+function stone(): Group {
+  const g = new Group();
+  const m = new Mesher();
+  m.add(
+    new LatheGeometry(
+      [
+        [0.001, 0],
+        [0.2, 0],
+        [0.3, 0.04],
+        [0.355, 0.12],
+        [0.355, 0.17],
+        [0.3, 0.25],
+        [0.2, 0.28],
+        [0.001, 0.285],
+      ].map(([x, y]) => new Vector2(x, y)),
+      30
+    ),
+    at(0, 0, 0),
+    (p) =>
+      paint(0x7d868e)
+        .lerp(paint(0x4b5159), Math.random() * 0.7)
+        .multiplyScalar(p.y > 0.12 && p.y < 0.17 ? 1.25 : 1)
+  );
+  const granite = new Mesh(m.build([], false), matter({ grain: 0.3, scale: 30, rough: 0.6 }));
+  const red = new MeshStandardMaterial({ color: 0xb3202c, roughness: 0.35 });
+  const post = new Mesh(new CylinderGeometry(0.03, 0.045, 0.11, 10), red),
+    bar = new Mesh(new TorusGeometry(0.11, 0.03, 8, 16, 2.4), red);
+  post.position.y = 0.33;
+  bar.position.set(-0.055, 0.31, 0);
+  bar.rotation.z = 0.62;
+  g.add(granite, post, bar);
+  return g;
 }

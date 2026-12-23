@@ -1,23 +1,25 @@
 {
   "name": "ha-ggis-hub",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.12.1",
-  "description": "Playable Rust/WASM haggis games lobby for ha.ggis.xyz.",
+  "description": "A 3D Highland bothy: the front door to the haggis games at ha.ggis.xyz.",
   "engines": {
     "node": ">=22 <26",
     "pnpm": ">=10 <11"
   },
   "scripts": {
     "build:wasm": "wasm-pack build crates/hub-wasm --target web --out-dir ../../src/generated/hub-wasm --release",
-    "build": "node scripts/run-pnpm-sequence.mjs build:wasm && vite build && node scripts/write-version-manifest.mjs",
+    "build": "vite build && node scripts/write-version-manifest.mjs",
     "build:verified": "node scripts/run-pnpm-sequence.mjs build && node scripts/verify-dist.mjs",
     "build:whs": "npm --prefix ../wild-haggis-survivors run build",
     "copy:whs": "node scripts/copy-game-build.mjs wild-haggis-survivors",
     "build:jfmm": "npm --prefix ../../experiments/just-five-more-minutes run build:hub",
     "copy:jfmm": "node scripts/copy-game-build.mjs just-five-more-minutes",
-    "build:all": "node scripts/run-pnpm-sequence.mjs build build:whs copy:whs build:jfmm copy:jfmm && node scripts/write-version-manifest.mjs",
+    "build:roll": "npm --prefix ../roll-n-haggis/web run build",
+    "copy:roll": "node scripts/copy-game-build.mjs roll-n-haggis",
+    "build:all": "node scripts/run-pnpm-sequence.mjs build build:whs copy:whs build:jfmm copy:jfmm build:roll copy:roll && node scripts/write-version-manifest.mjs && node scripts/verify-dist.mjs --with-games",
     "production:check": "node scripts/check-production.mjs",
     "test": "vitest run",
     "docs:claims": "node scripts/check-doc-claims.mjs",
@@ -25,16 +27,15 @@
     "lint": "eslint src/ scripts/ vite.config.ts --max-warnings=0",
     "fmt:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.mjs\" \"scripts/**/*.ts\"",
     "verify": "node scripts/run-pnpm-sequence.mjs docs:claims typecheck lint fmt:check test build:verified",
-    "rasterize:og": "node scripts/rasterize-og.mjs",
-    "rasterize:favicon": "node scripts/rasterize-favicon.mjs",
-    "rasterize:brand": "node scripts/run-pnpm-sequence.mjs rasterize:og rasterize:favicon",
     "rasterize:music": "node scripts/render-wario-share-audio.mjs",
-    "visual:capture": "node scripts/run-visual-gate.mjs capture",
-    "visual:verify": "node scripts/run-visual-gate.mjs verify",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "gates": "node scripts/run-gates.mjs",
+    "visual:capture": "node scripts/gate-visual.mjs capture",
+    "stills": "node scripts/shots.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.19.19",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^4.1.7",
     "eslint": "10.4.0",
     "playwright": "^1.60.0",
@@ -44,5 +45,10 @@
     "typescript-eslint": "8.59.4",
     "vite": "8.0.16",
     "vitest": "4.1.7"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/young-serif": "^5.3.1",
+    "three": "^0.188.0"
   }
 }

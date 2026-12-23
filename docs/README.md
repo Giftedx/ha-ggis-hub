@@ -14,7 +14,7 @@ This is the canonical index for ha.ggis Hub documentation.
 
 ## Current documentation status
 
-The repository is end-to-end functional. Rust workspace (`hub-core`, `hub-wasm`, `hub-hardlang`) drives deterministic movement, door proximity, FNV-1a state hashing, and the C/WAT hard-language showcases. TypeScript host owns lifecycle, input (keyboard + pointer-drive), registry, launch seams, and a Canvas2D bothy renderer with painted WebP backdrop, painted Wee Chieftain sprite, procedural fallback art, and interactive overlays. Wild Haggis Survivors is mounted at `/wild/`; Just Five More Minutes is mounted at `/just-five-more-minutes/`. Two-tier CI (`.github/workflows/ci.yml`): `pnpm verify` on PR now starts with docs/report claim drift checks; the full `haggis-eval all` release gate runs on push to main, emitting an FNV-signed tamper-evident JSON report (keyless FNV-1a, not cryptographic signing). Deployment headers, manifest, OG card, mounted-game rewrites, and SPA redirects live under `public/`.
+The hub is a 3D bothy ([ADR-0010](decisions/0010-3d-bothy.md)). `src/main.ts` runs the page; `src/bothy/` holds the room, the haggis and the place behind each door; `src/app/` holds the saves and settings; `src/games/registry.ts` lists the games. The games are mounted at `/wild/`, `/just-five-more-minutes/` and `/roll/`. The Rust crates are still tested and are no longer part of the page. `pnpm verify` is the fast check and `haggis-eval all` is the full one, which emits an FNV-signed tamper-evident JSON report (keyless FNV-1a, not cryptographic signing).
 
 ## Recommended reading order
 
@@ -23,7 +23,7 @@ The list below is the full sequence. The root [`README.md`](../README.md) highli
 Foundation (read in numeric order):
 
 1. [Project charter](foundation/00-project-charter.md) — identity, non-negotiables, WHS boundary, and product vision
-2. [Stack decision record](foundation/05-stack-decision-record.md) — Rust/WASM core + TypeScript host + replaceable renderer
+2. [Stack decision record](foundation/05-stack-decision-record.md) — what the hub is built with and why
 3. [Quality gates](foundation/07-quality-gates.md) — technical bar, gate tiers, budgets, and release definition
 4. [Quality manifesto](foundation/11-quality-manifesto.md) — uncompromising bar, language taste, engineering principles, autopilot rules
 5. [Craft commitments](foundation/12-craft-commitments.md) — hand-rolled primitives, hard-language artifacts, and dependency policy
@@ -62,7 +62,7 @@ Decisions and plans:
 The foundation set was pruned on 2026-05-23 from 13 numbered docs to 5 canonical ones. Distilled content from the absorbed docs lives inside the keepers; the originals are preserved under `docs/archive/` for provenance.
 
 - [00 Project charter](foundation/00-project-charter.md) — identity, non-negotiables, WHS boundary, and product vision (absorbs former `03-product-vision`)
-- [05 Stack decision record](foundation/05-stack-decision-record.md) — Rust/WASM core + TypeScript host + replaceable renderer (former `04-architecture-options` moved to [`docs/research/`](research/2026-05-23-architecture-options-evaluation.md))
+- [05 Stack decision record](foundation/05-stack-decision-record.md) — 3D room in TypeScript, Rust core kept beside it (former `04-architecture-options` moved to [`docs/research/`](research/2026-05-23-architecture-options-evaluation.md))
 - [07 Quality gates](foundation/07-quality-gates.md) — technical bar, gate tiers, initial budgets, release blockers, first-release requirements, preview-vs-production, rollback posture (absorbs former `02-technical-bar` and `09-release-definition`; `10-first-perfect-slice` archived — acceptance criteria live here)
 - [11 Quality manifesto](foundation/11-quality-manifesto.md) — uncompromising bar, language taste, hand-rolled craft, autopilot philosophy, the 10 engineering principles, and the autopilot rules (absorbs former `01-engineering-principles` and `08-agent-operating-mode`)
 - [12 Craft commitments](foundation/12-craft-commitments.md) — hand-rolled primitives catalogue, hard-language commitments, and the dependency policy (absorbs former `06-dependency-policy`)
@@ -97,12 +97,12 @@ Archived foundation docs (provenance only — content distilled into the keepers
 - [ADR-0002: Renderer evaluation plan](decisions/0002-renderer-evaluation-plan.md) — superseded by ADR-0005
 - [ADR-0003: WHS integration strategy](decisions/0003-whs-integration-strategy.md) — accepted (Option B: `/wild/` mount shipped; Option A external URL preserved as first-release history)
 - [ADR-0004: Language and craft philosophy](decisions/0004-language-and-craft-philosophy.md) — accepted
-- [ADR-0005: Canvas2D renderer for first room](decisions/0005-canvas2d-first-room-renderer.md) — accepted
+- [ADR-0005: Canvas2D renderer for first room](decisions/0005-canvas2d-first-room-renderer.md) — superseded by ADR-0010
 - [ADR-0006: Highland-dawn-bothy visual direction](decisions/0006-hub-visual-direction-highland-dawn-bothy.md) — accepted
 - [ADR-0007: Hub settings persistence](decisions/0007-hub-settings-persistence.md) — accepted
 - [ADR-0008: Hub progress save](decisions/0008-hub-progress-save.md) — accepted
 - [ADR-0009: Chap knock SFX and the sound-policy split](decisions/0009-chap-knock-sfx.md) — accepted
-- [ADR-0010: A 3D bothy, tried as a separate slice first](decisions/0010-3d-bothy-first-slice.md) — proposed
+- [ADR-0010: The hub is a 3D bothy](decisions/0010-3d-bothy.md) — accepted
 
 ### Plans
 
@@ -140,7 +140,7 @@ Per-slice audit reports are superseded by the `haggis-eval` FNV-signed tamper-ev
 
 ## Historical executable foundation snapshot (2026-05-23)
 
-These files exist now and form the current executable foundation:
+These files formed the executable foundation on that date. Most are gone since ADR-0010:
 
 - `.gitignore`
 - `.gitattributes`
@@ -187,7 +187,7 @@ The original "missing by design" set has either shipped or been deliberately rej
 
 - `eslint.config.js` — shipped; `pnpm verify` runs ESLint alongside `tsc --strict`, Vitest, Vite build, and dist verification.
 - `.prettierrc` — shipped; `pnpm fmt:check` (`prettier --check "src/**/*.ts" "scripts/**/*.mjs"`) runs as part of `pnpm verify`. Config: `singleQuote: true, trailingComma: "es5", printWidth: 100`. Generated files and dist excluded via `.prettierignore`.
-- `playwright.config.ts` — not chosen; smoke scripts under `scripts/` use `chromium.launch()` directly without a config file.
+- `playwright.config.ts` — not chosen; the gates under `scripts/` use `chromium.launch()` directly without a config file.
 - `wrangler.toml` — only needed if GitHub Actions + Wrangler is chosen over native Cloudflare Pages build. Not chosen.
 
 The "current executable foundation files" list above is a 2026-05-23 snapshot and is not maintained per-commit — run `git ls-files` for the full tree.

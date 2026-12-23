@@ -64,6 +64,9 @@ https://ha.ggis.xyz/wild/
 
 https://ha.ggis.xyz/just-five-more-minutes/
   -> mounted Just Five More Minutes launch path
+
+https://ha.ggis.xyz/roll/
+  -> mounted Roll 'n' Haggis launch path
 ```
 
 The WHS mount strategy is closed by [ADR-0003](../decisions/0003-whs-integration-strategy.md): Option B is shipped under `/wild/`.
@@ -93,7 +96,7 @@ A visitor should immediately understand:
 
 1. the domain joke
 2. there is a playable living-haggis mascot
-3. there are doors leading to playable games — WHS and Just Five More Minutes are open, while future doors can answer as coming-soon
+3. there are doors leading to playable games — Wild Haggis Survivors, Just Five More Minutes and Roll 'n' Haggis are open, while future doors can answer as coming-soon
 4. the project is bespoke and carefully built
 5. this place visibly belongs to the same world as the games inside — recognised through the haggis joke, setting, and voice, not by being a visual copy of any one game
 
@@ -148,10 +151,10 @@ Direct path:
 
 Fallback path:
 
-1. visitor cannot or does not use canvas/game controls
+1. visitor cannot or does not use the 3D room
 2. visitor still has semantic HTML links and readable instructions
 
-As more games ship, each gets its own additional door. The lobby scene scales by adding portals, not by replacing the lobby concept. Just Five More Minutes is already mounted as the second playable door.
+As more games ship, each gets its own additional door. The lobby scene scales by adding portals, not by replacing the lobby concept. Just Five More Minutes is the second playable door and Roll 'n' Haggis the third.
 
 ### Not product goals yet
 

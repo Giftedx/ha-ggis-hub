@@ -1,77 +1,42 @@
 # Runtime Boundaries
 
-Status: current architecture (static mounted-game routes shipped; in-hub module routing deferred)
-Scope: lifecycle and data-flow boundaries between core, host, renderer, and game modules
+Status: current
+Scope: what happens from opening the page to leaving through a door
 Related: [Architecture overview](overview.md), [Data and save boundaries](data-and-save-boundaries.md)
 
-## Game module contract
+## Opening
 
-Current TypeScript interface in `src/engine/game-module.ts`:
+1. The HTML has the name and a link to each game. They work before any script runs.
+2. The script loads the fonts, lets the browser paint, then builds the room in pieces with a
+   pause between them, so the page can answer a tap while it works.
+3. The first frame is drawn. The places behind the doors are prepared in the background after
+   that, so that going through a door does not stutter.
 
-```ts
-export type GameLaunchSource = 'direct-play' | 'door' | 'route';
+If WebGL is missing or building fails, the page drops the canvas, says so, and leaves the
+links.
 
-export interface GameMountOptions {
-  readonly launchSource: GameLaunchSource;
-  readonly reducedMotion: boolean;
-}
+## Each frame
 
-export interface GameModule {
-  readonly id: string;
-  readonly title: string;
-  preload?(): Promise<void>;
-  mount(target: HTMLElement, options: GameMountOptions): Promise<GameInstance>;
-}
+1. Read the keys, or the last place tapped, as one wish: a direction and whether to hop.
+2. Move the physics on by the time that has passed, in small fixed steps, and never by more
+   than a few of them. A tab that was hidden does not catch up.
+3. Put everything where the physics say.
+4. Draw the place behind each open door that can be seen, then the room with those in its
+   doorways.
 
-export interface GameInstance {
-  pause(): void;
-  resume(): void;
-  destroy(): void | Promise<void>;
-  serialize?(): unknown;
-  restore?(state: unknown): void;
-}
-```
+If frames are slow for a while, the page draws fewer pixels, then drops to simpler effects.
 
-## Lifecycle invariants
+## Going through a door
 
-- `mount` starts resources.
-- `pause` stops simulation advancement but keeps enough state to resume.
-- `resume` continues from the same state.
-- `destroy` releases RAF loops, listeners, renderer resources, object URLs, and WASM-owned handles.
-- Current: `src/hub/bothy-module.ts` mounts the first-room bothy through `GameLifecycleHost`; `src/main.ts` only boots the shell and launches the module.
-- Current: `src/engine/lifecycle.ts` owns one active `GameInstance`, preloads before mount, destroys replacement instances safely, and treats pause/resume/repeated destroy as safe no-ops when nothing is mounted.
-- Current: `src/engine/input.ts` maps Arrow/WASD key state into compact tick-aligned axes and removes listeners on sampler destruction.
-- Current: `document.visibilitychange` resets the fixed-step accumulator and the frame timer when the tab returns from hidden, preventing a burst of catch-up ticks (without the reset, 5 minutes hidden leaves ~300 seconds in the accumulator, causing ~37 seconds of 8-tick-per-frame burst).
-- Current: launchable doors navigate to static mounted routes (`/wild/` and `/just-five-more-minutes/`) with `location.assign`; the page unload tears down the bothy.
-- Planned: if a future game is mounted as an in-hub module without a page navigation, route changes must call `destroy` on the bothy instance before mounting the replacement.
+- A door opens on `route` games from the registry. A game with no route has a shut door that
+  answers a knock.
+- On ha.ggis.xyz, going through ends in the game. Anywhere else, such as a preview, it ends on
+  a card that links to the live game, or says that the game is not live yet.
+- A game marked `needsDesk` asks first on a phone or a narrow window. The visitor may go
+  anyway.
+- Coming back with the browser's Back button puts the haggis outside the door he left by.
 
-## Frame loop model
+## Games
 
-Current first-room model:
-
-```text
-requestAnimationFrame
-  -> collect input snapshot
-  -> advance fixed simulation ticks up to cap
-  -> obtain render snapshot
-  -> render snapshot
-```
-
-Rules:
-
-- Gameplay truth uses fixed ticks.
-- Rendering may interpolate but cannot mutate gameplay truth.
-- Input is sampled into compact snapshots.
-- WASM calls are coarse, not per entity.
-- Current: `src/hub/room.ts` owns the first-room controller, samples host input once per frame, advances the player through `HubCoreWorld`, asks the core for door interaction, and renders an immutable room snapshot.
-- Current: `src/render/canvas-room.ts` is the accepted Canvas2D renderer from [ADR-0005](../decisions/0005-canvas2d-first-room-renderer.md); it presents snapshots and owns no gameplay truth.
-- Current: `src/wasm/generated-loader.ts` initializes the wasm-bindgen package generated under `src/generated/hub-wasm/` for the browser build.
-
-## Error handling
-
-Failures must produce controlled states:
-
-- WASM initialization failure -> readable fallback with direct links.
-- Renderer failure -> readable fallback with direct links.
-- Game launch URL missing -> disabled/locked prompt, not crash.
-- Unexpected runtime exception -> error boundary and console diagnostics in development.
+Each game is its own repository, page and storage. The hub links to it and never reads or
+writes its data. Each game links back to `/`.

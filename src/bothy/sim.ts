@@ -1,0 +1,451 @@
+// The room's physics: one haggis, some neeps and a curling stone. No rendering in here.
+//
+// The haggis is an egg lying on its side. It can only roll about its long axis, so to go
+// somewhere it first has to swing round until that axis lies across the way it wants to go.
+// It is bottom-heavy: left alone it rocks back and forth and comes to rest right way up.
+import { BOUNDS, DOOR, DOORS, HEARTH, SOLIDS, type DoorPlan, type Solid } from './plan.ts';
+
+export const HAGGIS = { long: 0.74, short: 0.5, hit: 0.56 };
+const GRAVITY = 17;
+const TAU = Math.PI * 2;
+
+export interface Wish {
+  x: number;
+  z: number;
+  hop: boolean;
+}
+
+export interface Loose {
+  kind: 'neep' | 'stone';
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  r: number;
+  mass: number;
+  /** Rolling, kept as an orientation quaternion. */
+  q: [number, number, number, number];
+  /** Seconds left before a burnt neep is replaced. */
+  away: number;
+  homeX: number;
+  homeZ: number;
+}
+
+export type Happening =
+  | { kind: 'hop' }
+  | { kind: 'land'; force: number }
+  | { kind: 'bump'; force: number }
+  | { kind: 'chap'; door: DoorPlan }
+  | { kind: 'knock'; what: Loose['kind'] | 'both'; force: number }
+  | { kind: 'burn' }
+  | { kind: 'hot' }
+  | { kind: 'enter'; door: DoorPlan };
+
+const wrap = (a: number): number => a - TAU * Math.round(a / TAU);
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+export class Room {
+  x = 0;
+  y = 0;
+  z = 1.5;
+  vx = 0;
+  vy = 0;
+  vz = 0;
+  /** Direction of the long axis: 0 means it lies left to right and the name faces the audience. */
+  yaw = 0;
+  yawV = 0;
+  /** Angle rolled about the long axis; 0 is name-outwards. */
+  roll = 0;
+  /** Vertical squash: 1 is at rest, below 1 is flattened. */
+  squash = 1;
+  squashV = 0;
+  grounded = true;
+  idle = 0;
+  loose: Loose[] = [];
+  happenings: Happening[] = [];
+  /** Doors that will let you through. */
+  open = new Set<string>(DOORS.filter((d) => d.route !== null).map((d) => d.id));
+  /** On his way through a door: walls and furniture no longer apply. */
+  passing = false;
+  private quiet = 0;
+
+  constructor() {
+    const neep = (x: number, z: number): Loose => ({
+      kind: 'neep',
+      x,
+      y: 0,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      r: 0.23,
+      mass: 0.35,
+      q: [0, 0, 0, 1],
+      away: 0,
+      homeX: x,
+      homeZ: z,
+    });
+    this.loose = [
+      neep(-3.3, -1.7),
+      neep(3.4, 0.6),
+      neep(4.1, 1.3),
+      neep(-5.4, 1.9),
+      {
+        kind: 'stone',
+        x: -2.4,
+        y: 0,
+        z: 2.5,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        r: 0.36,
+        mass: 1.6,
+        q: [0, 0, 0, 1],
+        away: 0,
+        homeX: -2.4,
+        homeZ: 2.5,
+      },
+    ];
+  }
+
+  get speed(): number {
+    return Math.hypot(this.vx, this.vz);
+  }
+
+  step(dt: number, wish: Wish): void {
+    const n = Math.max(1, Math.ceil(dt / (1 / 120)));
+    for (let i = 0; i < n; i++) this.tick(dt / n, wish, i === 0 && wish.hop);
+  }
+
+  private tick(dt: number, wish: Wish, hop: boolean): void {
+    this.quiet = Math.max(0, this.quiet - dt);
+    const want = Math.min(1, Math.hypot(wish.x, wish.z));
+    this.idle = want > 0.05 || !this.grounded ? 0 : this.idle + dt;
+
+    // Which way is forwards for a body that lies along `yaw`.
+    const fx = Math.sin(this.yaw),
+      fz = Math.cos(this.yaw);
+    let along = this.vx * fx + this.vz * fz;
+    let across = this.vx * fz - this.vz * fx;
+
+    if (want > 0.05) {
+      // Swing round to whichever end of the axis is nearer, then roll.
+      const aim = Math.atan2(wish.x, wish.z);
+      let turn = wrap(aim - this.yaw);
+      if (Math.abs(turn) > Math.PI / 2) turn = wrap(turn + Math.PI);
+      this.yawV += (turn * 150 - this.yawV * 19) * dt;
+      const ux = wish.x / Math.hypot(wish.x, wish.z),
+        uz = wish.z / Math.hypot(wish.x, wish.z);
+      const grip = this.grounded ? 1 : 0.3;
+      const top = 6.4 * want;
+      // Push towards the wanted speed as one shove, not one per axis, or leaning on an
+      // angled wall would slide him along it.
+      const ex = ux * top - this.vx,
+        ez = uz * top - this.vz,
+        push = (18.75 * grip * dt) / Math.max(1, Math.hypot(ex, ez));
+      this.vx += ex * push;
+      this.vz += ez * push;
+      along = this.vx * fx + this.vz * fz;
+    } else if (this.grounded) {
+      // Gravity on a bottom-heavy egg, plus a bit of friction. The rocking is real:
+      // the body travels as it rocks, because it is rolling without slipping.
+      const slow = Math.abs(along) < 2.2 ? 1 : 0;
+      along += -Math.sin(this.roll) * 5.2 * slow * dt;
+      along *= Math.exp(-(slow ? 1.5 : 1.9) * dt);
+      across *= Math.exp(-7 * dt);
+      const face = this.speed < 1.6 ? wrap(-this.yaw) * 13 : 0;
+      this.yawV += (face - this.yawV * 5.2) * dt;
+      this.vx = along * fx + across * fz;
+      this.vz = along * fz - across * fx;
+    }
+    this.yaw += this.yawV * dt;
+    if (this.grounded) this.roll += (along / HAGGIS.short) * dt;
+    // Leaning on a wall it would stick half over, so let it slip the last of the way.
+    if (this.idle > 0.6) this.roll -= Math.sin(this.roll) * 1.1 * dt;
+    if (!this.grounded) this.roll += (along / HAGGIS.short) * dt * 0.8;
+
+    if (hop && this.grounded) {
+      this.vy = 6.1;
+      this.grounded = false;
+      this.squashV += 5;
+      this.happenings.push({ kind: 'hop' });
+    }
+    if (!this.grounded) {
+      this.vy -= GRAVITY * dt;
+      this.y += this.vy * dt;
+      if (this.y <= 0) {
+        const force = -this.vy;
+        this.y = 0;
+        this.grounded = true;
+        this.squashV -= force * 1.15;
+        this.vy = 0;
+        this.happenings.push({ kind: 'land', force });
+      }
+    }
+    this.squashV += ((1 - this.squash) * 260 - this.squashV * 13) * dt;
+    this.squash = clamp(this.squash + this.squashV * dt, 0.55, 1.4);
+
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    if (this.passing) return;
+    this.walls(want > 0.3 ? wish : null);
+    this.solids();
+    this.things(dt);
+  }
+
+  /** The door whose opening the point (x, z) is squarely in front of, if any. */
+  static doorAt(x: number, z: number, reach: number): DoorPlan | null {
+    for (const d of DOORS) {
+      const px = x - d.x,
+        pz = z - d.z;
+      const out = px * d.wall.nx + pz * d.wall.nz;
+      const side = Math.abs(px * d.wall.dx + pz * d.wall.dz);
+      if (side < DOOR.half && out < reach) return d;
+    }
+    return null;
+  }
+
+  private bump(force: number): void {
+    if (force < 1.2 || this.quiet > 0) return;
+    this.quiet = 0.3;
+    this.squashV += force * 0.55;
+    this.happenings.push({ kind: 'bump', force });
+  }
+
+  private walls(wish: Wish | null): void {
+    const r = HAGGIS.hit;
+    for (const w of BOUNDS) {
+      const out = (this.x - w.ax) * w.nx + (this.z - w.az) * w.nz;
+      if (out >= r) continue;
+      const d = Room.doorAt(this.x, this.z, r + 0.02);
+      if (d !== null && d.wall === w) {
+        const inward = wish !== null && wish.x * w.nx + wish.z * w.nz < -0.25;
+        if (this.open.has(d.id)) {
+          if (inward || this.vx * w.nx + this.vz * w.nz < -1.5) {
+            this.passing = true;
+            this.happenings.push({ kind: 'enter', door: d });
+            return;
+          }
+        } else if (this.quiet <= 0 && this.vx * w.nx + this.vz * w.nz < -1.3) {
+          this.quiet = 1.5;
+          this.happenings.push({ kind: 'chap', door: d });
+        }
+      }
+      const into = this.vx * w.nx + this.vz * w.nz;
+      this.x += w.nx * (r - out);
+      this.z += w.nz * (r - out);
+      if (into < 0) {
+        this.vx -= w.nx * into * 1.35;
+        this.vz -= w.nz * into * 1.35;
+        this.bump(-into);
+      }
+    }
+  }
+
+  private solids(): void {
+    for (const s of SOLIDS) {
+      const hit = push(s, this.x, this.z, HAGGIS.hit);
+      if (hit === null) continue;
+      this.x += hit.nx * hit.by;
+      this.z += hit.nz * hit.by;
+      const into = this.vx * hit.nx + this.vz * hit.nz;
+      if (into < 0) {
+        this.vx -= hit.nx * into * 1.35;
+        this.vz -= hit.nz * into * 1.35;
+        this.bump(-into);
+      }
+    }
+    // The fire itself. No.
+    const edge = HEARTH.front + HAGGIS.hit * 0.9;
+    if (this.z < edge && Math.abs(this.x) < HEARTH.mouth) {
+      if (this.vz < -0.8 && this.quiet <= 0) {
+        this.quiet = 1;
+        this.happenings.push({ kind: 'hot' });
+      }
+      this.z = edge;
+      this.vz = Math.max(this.vz, 2.6);
+    }
+  }
+
+  private things(dt: number): void {
+    for (const t of this.loose) {
+      if (t.away > 0) {
+        t.away -= dt;
+        if (t.away <= 0) {
+          t.away = 0;
+          t.x = t.homeX;
+          t.z = t.homeZ;
+          t.y = 4.2;
+          t.vx = t.vy = t.vz = 0;
+        }
+        continue;
+      }
+      const slide = t.kind === 'stone' ? 0.42 : 1.05;
+      const v = Math.hypot(t.vx, t.vz);
+      if (t.y <= 0.001 && v > 0) {
+        const left = Math.max(0, v - slide * (t.kind === 'stone' ? 1 : 0.55 + v * 0.4) * dt) / v;
+        t.vx *= left;
+        t.vz *= left;
+      }
+      t.vy -= GRAVITY * dt;
+      t.x += t.vx * dt;
+      t.y += t.vy * dt;
+      t.z += t.vz * dt;
+      if (t.y < 0) {
+        if (t.vy < -1.4) this.happenings.push({ kind: 'knock', what: t.kind, force: -t.vy * 0.5 });
+        t.y = 0;
+        t.vy = t.vy < -1.4 ? -t.vy * (t.kind === 'neep' ? 0.42 : 0.12) : 0;
+      }
+      spin(t, dt);
+
+      // A neep that goes in the fire feeds it.
+      if (t.kind === 'neep' && t.z < HEARTH.front - 0.05 && Math.abs(t.x) < HEARTH.mouth) {
+        if (t.z < HEARTH.front - 0.4) {
+          t.away = 5;
+          this.happenings.push({ kind: 'burn' });
+          continue;
+        }
+      } else {
+        for (const w of BOUNDS) {
+          const out = (t.x - w.ax) * w.nx + (t.z - w.az) * w.nz;
+          if (out < t.r) this.bounce(t, w.nx, w.nz, t.r - out);
+        }
+      }
+      for (const s of SOLIDS) {
+        const hit = push(s, t.x, t.z, t.r);
+        if (hit !== null) this.bounce(t, hit.nx, hit.nz, hit.by);
+      }
+      if (t.kind === 'stone' && t.z < HEARTH.front + t.r && Math.abs(t.x) < HEARTH.mouth) {
+        this.bounce(t, 0, 1, HEARTH.front + t.r - t.z);
+      }
+
+      const [nx, nz, gap] = towards(t.x - this.x, t.z - this.z),
+        near = HAGGIS.hit + t.r;
+      if (gap < near && Math.abs(t.y - this.y) < 0.6) {
+        const rel = (this.vx - t.vx) * nx + (this.vz - t.vz) * nz;
+        t.x += nx * (near - gap);
+        t.z += nz * (near - gap);
+        if (rel > 0) {
+          const mine = 1,
+            j = (rel * 1.5) / (1 / mine + 1 / t.mass);
+          t.vx += (nx * j) / t.mass;
+          t.vz += (nz * j) / t.mass;
+          this.vx -= nx * j;
+          this.vz -= nz * j;
+          if (t.kind === 'neep' && rel > 1.5) t.vy = Math.min(3.8, rel * 0.6);
+          if (rel > 0.7) this.happenings.push({ kind: 'knock', what: t.kind, force: rel });
+        }
+      }
+    }
+    for (let i = 0; i < this.loose.length; i++) {
+      for (let j = i + 1; j < this.loose.length; j++) {
+        const a = this.loose[i]!,
+          b = this.loose[j]!;
+        if (a.away > 0 || b.away > 0) continue;
+        const [nx, nz, gap] = towards(b.x - a.x, b.z - a.z),
+          near = a.r + b.r;
+        if (gap >= near || Math.abs(a.y - b.y) > near) continue;
+        const m = a.mass + b.mass;
+        a.x -= nx * (near - gap) * (b.mass / m);
+        a.z -= nz * (near - gap) * (b.mass / m);
+        b.x += nx * (near - gap) * (a.mass / m);
+        b.z += nz * (near - gap) * (a.mass / m);
+        const rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+        if (rel <= 0) continue;
+        const k = (rel * 1.8) / (1 / a.mass + 1 / b.mass);
+        a.vx -= (nx * k) / a.mass;
+        a.vz -= (nz * k) / a.mass;
+        b.vx += (nx * k) / b.mass;
+        b.vz += (nz * k) / b.mass;
+        if (rel > 0.5) this.happenings.push({ kind: 'knock', what: 'both', force: rel });
+      }
+    }
+  }
+
+  private bounce(t: Loose, nx: number, nz: number, by: number): void {
+    t.x += nx * by;
+    t.z += nz * by;
+    const into = t.vx * nx + t.vz * nz;
+    if (into >= 0) return;
+    t.vx -= nx * into * 1.6;
+    t.vz -= nz * into * 1.6;
+    if (into < -0.8) this.happenings.push({ kind: 'knock', what: t.kind, force: -into });
+  }
+}
+
+/** Which way something lies, and how far. Two things in one place still need a way apart. */
+function towards(dx: number, dz: number): [nx: number, nz: number, far: number] {
+  const far = Math.hypot(dx, dz);
+  return far > 0 ? [dx / far, dz / far, far] : [1, 0, 0];
+}
+
+/** Push a circle out of something solid. */
+export function push(
+  s: Solid,
+  x: number,
+  z: number,
+  r: number
+): { nx: number; nz: number; by: number } | null {
+  const dx = x - s.x,
+    dz = z - s.z;
+  if (s.kind === 'round') {
+    const [nx, nz, d] = towards(dx, dz);
+    return d < s.r + r ? { nx, nz, by: s.r + r - d } : null;
+  }
+  const c = Math.cos(s.yaw),
+    n = Math.sin(s.yaw);
+  const lx = dx * c - dz * n,
+    lz = dx * n + dz * c;
+  const qx = clamp(lx, -s.hx, s.hx),
+    qz = clamp(lz, -s.hz, s.hz);
+  let ox = lx - qx,
+    oz = lz - qz,
+    d = Math.hypot(ox, oz),
+    by = r - d;
+  if (d >= r) return null;
+  if (d < 1e-6) {
+    // Centre is inside: leave by the nearest side.
+    if (s.hx - Math.abs(lx) < s.hz - Math.abs(lz)) {
+      ox = Math.sign(lx) || 1;
+      oz = 0;
+      by = r + s.hx - Math.abs(lx);
+    } else {
+      ox = 0;
+      oz = Math.sign(lz) || 1;
+      by = r + s.hz - Math.abs(lz);
+    }
+    d = 1;
+  }
+  ox /= d;
+  oz /= d;
+  return { nx: ox * c + oz * n, nz: -ox * n + oz * c, by };
+}
+
+function spin(t: Loose, dt: number): void {
+  if (t.kind === 'stone') {
+    // Curling stones turn slowly about the vertical as they run.
+    const a = Math.min(1.4, Math.hypot(t.vx, t.vz)) * dt * 0.5;
+    t.q = mul([0, Math.sin(a), 0, Math.cos(a)], t.q);
+    return;
+  }
+  const v = Math.hypot(t.vx, t.vz);
+  if (v < 1e-3) return;
+  const a = (v / t.r) * dt * 0.5,
+    s = Math.sin(a);
+  t.q = mul([(t.vz / v) * s, 0, (-t.vx / v) * s, Math.cos(a)], t.q);
+}
+
+function mul(a: Loose['q'], b: Loose['q']): Loose['q'] {
+  const [ax, ay, az, aw] = a,
+    [bx, by, bz, bw] = b;
+  const q: Loose['q'] = [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+  const l = Math.hypot(...q);
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+}

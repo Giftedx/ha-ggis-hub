@@ -1,0 +1,1174 @@
+// The bothy: every stone, slab, plank and plate. Built once when the page opens.
+import {
+  CanvasTexture,
+  Color,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  IcosahedronGeometry,
+  LatheGeometry,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  Quaternion,
+  RepeatWrapping,
+  Shape,
+  ShapeGeometry,
+  SphereGeometry,
+  SRGBColorSpace,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+} from 'three';
+import { BACK_Z, DOOR, DOORS, HEARTH, OPENING, SOLIDS, WALLS, roofY, type Wall } from './plan.ts';
+import {
+  Mesher,
+  chunk,
+  clamp,
+  fbm,
+  lerp,
+  matter,
+  noise,
+  paint,
+  rng,
+  smooth,
+  vary,
+  type Block,
+} from './kit.ts';
+
+const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+const UP = V(0, 1, 0);
+export const at = (x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1): Matrix4 =>
+  new Matrix4().compose(
+    V(x, y, z),
+    new Quaternion()
+      .setFromAxisAngle(UP, ry)
+      .multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), rx))
+      .multiply(new Quaternion().setFromAxisAngle(V(0, 0, 1), rz)),
+    V(s, s, s)
+  );
+
+/** Wall space: x along the wall, y up, z into the room. */
+export const wallMatrix = (w: Wall): Matrix4 =>
+  new Matrix4().makeBasis(V(w.dx, 0, w.dz), UP, V(w.nx, 0, w.nz)).setPosition(w.ax, 0, w.az);
+
+const STONE = [0x9b8c80, 0x8a7d78, 0xa8957f, 0x7b7276, 0xb3a28c, 0x93827a, 0x6f686f].map(paint);
+const OAK = paint(0x6b4024),
+  OLD_OAK = paint(0x46291a),
+  PINE = paint(0xa87443),
+  MORTAR = paint(0x3a3032);
+const pick = <T>(a: readonly T[], r: () => number): T => a[Math.floor(r() * a.length)]!;
+
+export interface RoomParts {
+  group: Group;
+  candles: Mesh[];
+  blocks: Block[];
+}
+
+export function buildRoom(maxAnisotropy: number): RoomParts {
+  const r = rng(1807);
+  const group = new Group();
+  const stone = new Mesher(),
+    wood = new Mesher(),
+    soft = new Mesher(),
+    metal = new Mesher(),
+    glaze = new Mesher();
+  const blocks: Block[] = [];
+  const block = (m: Matrix4, hx: number, hy: number, hz: number): void => {
+    blocks.push({ m, hx, hy, hz });
+  };
+
+  /* ---------- walls ---------- */
+  const mossy =
+    (base: Color, damp: number) =>
+    (w: Vector3, n: Vector3): Color => {
+      const green =
+        smooth(0.56, 0.74, fbm(w.x * 0.9, w.y * 0.9, w.z * 0.9)) * damp * clamp(0.35 + n.y);
+      return base
+        .clone()
+        .lerp(MOSS, green * 0.75)
+        .multiplyScalar(0.92 + 0.16 * noise(w.x * 3, w.y * 3, w.z * 3));
+    };
+  const lay = (w: Wall, doorsAt: number[], opening: boolean, seed: number): void => {
+    const q = rng(seed),
+      M = wallMatrix(w);
+    const skip = (v: number, v2: number): [number, number][] => {
+      const out: [number, number][] = [];
+      for (const u of doorsAt) {
+        const R = DOOR.half + 0.32;
+        const half =
+          v < DOOR.spring ? R : v < DOOR.spring + R ? Math.sqrt(R * R - (v - DOOR.spring) ** 2) : 0;
+        if (half > 0.05) out.push([u - half, u + half]);
+      }
+      if (opening) {
+        const c = w.len / 2;
+        if (v2 > OPENING.sill + 0.05) out.push([c - OPENING.half, c + OPENING.half]);
+        else if (v < HEARTH.mouthTop) out.push([c - HEARTH.mouth - 0.1, c + HEARTH.mouth + 0.1]);
+      }
+      return out.sort((a, b) => a[0] - b[0]);
+    };
+    const topAt = (u: number): number => roofY(w.ax + w.dx * u) + 0.12;
+    let v = -0.05;
+    while (v < 6.4) {
+      let h = lerp(0.25, 0.46, q());
+      if (opening && v < OPENING.sill && v + h > OPENING.sill - 0.16) h = OPENING.sill - v;
+      const gaps = skip(v + 0.02, v + h);
+      let u = -0.2 - q() * 0.3;
+      while (u < w.len + 0.1) {
+        let len = lerp(0.36, 0.86, q()) * (h > 0.36 ? 1.1 : 0.85);
+        const inGap = gaps.find((g) => u >= g[0] - 0.12 && u < g[1]);
+        if (inGap) {
+          u = inGap[1];
+          continue;
+        }
+        const next = gaps.find((g) => g[0] > u && g[0] < u + len + 0.16);
+        if (next) len = next[0] - u;
+        const mid = u + len / 2;
+        if (v < topAt(mid)) {
+          const g = chunk(len - 0.035, h - 0.035, 0.42, 0.075, 0.055, q() * 90);
+          const base = vary(pick(STONE, q), q, 0.13);
+          stone.add(
+            g,
+            M.clone().multiply(
+              at(mid, v + h / 2, -0.17 + q() * 0.07, (q() - 0.5) * 0.05, 0, (q() - 0.5) * 0.035)
+            ),
+            mossy(base, opening || v > 2.4 ? 1 : 0.5)
+          );
+        }
+        u += len;
+      }
+      v += h;
+    }
+    // Mortar, which is also what stops the sun coming through the cracks.
+    const s = 0.16;
+    for (let a = -0.3; a < w.len + 0.3; a += s) {
+      for (let b = 0; b < topAt(a) + 0.1; b += s) {
+        const cu = a + s / 2,
+          cv = b + s / 2;
+        let hole = false;
+        for (const u of doorsAt) {
+          const R = DOOR.half + 0.12;
+          if (
+            Math.abs(cu - u) < R &&
+            (cv < DOOR.spring || Math.hypot(cu - u, cv - DOOR.spring) < R)
+          )
+            hole = true;
+        }
+        if (opening) {
+          const c = Math.abs(cu - w.len / 2);
+          if (
+            (c < OPENING.half - 0.05 && cv > OPENING.sill - 0.1) ||
+            (c < HEARTH.mouth + 0.05 && cv < HEARTH.mouthTop + 0.05)
+          )
+            hole = true;
+        }
+        if (hole) continue;
+        const m = (x: number, y: number): Vector3 => V(x, y, -0.13).applyMatrix4(M);
+        stone.quad(m(a, b), m(a + s, b), m(a + s, b + s), m(a, b + s), MORTAR);
+      }
+    }
+    // Dressed stones round each door.
+    for (const u of doorsAt) {
+      const R = DOOR.half + 0.17;
+      for (const side of [-1, 1]) {
+        let y = 0;
+        for (let i = 0; y < DOOR.spring - 0.05; i++) {
+          const h = Math.min(DOOR.spring - y, lerp(0.34, 0.5, q())),
+            wide = i % 2 ? 0.36 : 0.44;
+          stone.add(
+            chunk(wide, h - 0.03, 0.62, 0.06, 0.035, q() * 90),
+            M.clone().multiply(at(u + side * (DOOR.half - 0.02 + wide / 2), y + h / 2, -0.12)),
+            vary(ARCH, q, 0.1)
+          );
+          y += h;
+        }
+      }
+      const n = 9;
+      for (let i = 0; i < n; i++) {
+        const a = Math.PI * ((i + 0.5) / n),
+          key = i === (n - 1) / 2;
+        stone.add(
+          chunk(
+            (Math.PI * R) / n - 0.025,
+            key ? 0.46 : 0.37,
+            key ? 0.72 : 0.62,
+            0.06,
+            0.035,
+            q() * 90
+          ),
+          M.clone().multiply(
+            at(
+              u + Math.cos(a) * (R + (key ? 0.04 : 0)),
+              DOOR.spring + Math.sin(a) * (R + (key ? 0.04 : 0)),
+              -0.12,
+              0,
+              0,
+              a - Math.PI / 2
+            )
+          ),
+          vary(ARCH, q, 0.1)
+        );
+      }
+      // Two worn steps.
+      stone.add(
+        chunk(2.0, 0.09, 0.42, 0.04, 0.03, q() * 90, 5, 2, 2),
+        M.clone().multiply(at(u, 0.02, 0.12)),
+        vary(ARCH, q, 0.08)
+      );
+    }
+    const mid = w.len / 2;
+    if (opening) {
+      for (const sgn of [-1, 1])
+        block(M.clone().multiply(at(mid + sgn * (OPENING.half + 0.3), 3, -0.35)), 0.28, 3, 0.3);
+      block(M.clone().multiply(at(mid, OPENING.sill / 2, -0.35)), mid, OPENING.sill / 2, 0.3);
+    } else {
+      block(M.clone().multiply(at(mid, 3, -0.4)), mid + 0.2, 3, 0.3);
+    }
+  };
+  const onWall = (w: Wall): number[] => DOORS.filter((d) => d.wall === w).map((d) => d.u);
+  lay(WALLS.farLeft, [], false, 11);
+  lay(
+    WALLS.left,
+    onWall(WALLS.left).map((u) => u),
+    false,
+    23
+  );
+  lay(WALLS.back, [], true, 31);
+  lay(WALLS.right, onWall(WALLS.right), false, 47);
+  lay(WALLS.farRight, [], false, 59);
+
+  // Piers either side of the opening, and coping along the sill.
+  for (const s of [-1, 1]) {
+    let y = OPENING.sill - 0.1;
+    for (let i = 0; y < 5.6; i++) {
+      const h = lerp(0.34, 0.52, r()),
+        w = i % 2 ? 0.5 : 0.62;
+      stone.add(
+        chunk(w, h - 0.03, 0.78, 0.09, 0.07, r() * 90),
+        at(
+          s * (OPENING.half - 0.04 + w / 2 - 0.12),
+          y + h / 2,
+          BACK_Z - 0.06,
+          0,
+          0,
+          (r() - 0.5) * 0.04
+        ),
+        mossy(vary(pick(STONE, r), r, 0.12), 1.1)
+      );
+      y += h;
+    }
+  }
+  for (let x = -OPENING.half; x < OPENING.half; ) {
+    const w = lerp(0.32, 0.6, r());
+    if (Math.abs(x + w / 2) > HEARTH.half - 0.1) {
+      stone.add(
+        chunk(w - 0.03, 0.2, 0.7, 0.08, 0.07, r() * 90),
+        at(x + w / 2, OPENING.sill + 0.04 + r() * 0.05, BACK_Z - 0.08, (r() - 0.5) * 0.1),
+        mossy(vary(pick(STONE, r), r, 0.12), 1.6)
+      );
+    }
+    x += w;
+  }
+
+  /* ---------- hearth ---------- */
+  for (const s of [-1, 1]) {
+    let y = 0;
+    for (let i = 0; y < 1.24; i++) {
+      const h = Math.min(1.26 - y, lerp(0.26, 0.38, r()));
+      const split = i % 2 ? 0.46 : 0.3,
+        whole = 0.76;
+      stone.add(
+        chunk(split - 0.03, h - 0.03, 1.1, 0.06, 0.05, r() * 90),
+        at(s * (HEARTH.mouth + split / 2), y + h / 2, -3.5),
+        vary(pick(STONE, r), r, 0.12)
+      );
+      stone.add(
+        chunk(whole - split - 0.03, h - 0.03, 1.06, 0.06, 0.05, r() * 90),
+        at(s * (HEARTH.mouth + split + (whole - split) / 2), y + h / 2, -3.5),
+        vary(pick(STONE, r), r, 0.12)
+      );
+      y += h;
+    }
+  }
+  // Flat arch over the fire.
+  for (let i = 0; i < 7; i++) {
+    const a = (i - 3) / 3;
+    stone.add(
+      chunk(0.27, 0.34, 1.04, 0.05, 0.03, r() * 90),
+      at(a * 0.79, 1.11 - a * a * 0.07, -3.5, 0, 0, -a * 0.2),
+      vary(ARCH, r, 0.1)
+    );
+  }
+  // Firebox, sooty.
+  const soot = (p: Vector3): Color => paint(0x3c2a24).lerp(paint(0x120d0e), clamp(p.y * 0.9));
+  const fb = (a: Vector3, b: Vector3, c: Vector3, d: Vector3): void => {
+    stone.quad(a, b, c, d, soot);
+  };
+  const m = HEARTH.mouth,
+    bz = -4.45;
+  fb(V(-m, 0, bz), V(m, 0, bz), V(m, 1.3, bz), V(-m, 1.3, bz));
+  fb(V(-m, 0, -3), V(-m, 0, bz), V(-m, 1.3, bz), V(-m, 1.3, -3));
+  fb(V(m, 0, bz), V(m, 0, -3), V(m, 1.3, -3), V(m, 1.3, bz));
+  fb(V(-m, 1.28, bz), V(m, 1.28, bz), V(m, 1.28, -3), V(-m, 1.28, -3));
+  stone.add(
+    chunk(2.0, 0.07, 0.62, 0.03, 0.03, 3, 6, 1, 2),
+    at(0, 0.02, -2.86),
+    vary(ARCH, r, 0.05)
+  );
+  // Mantel: one great oak beam.
+  wood.add(chunk(3.9, 0.22, 1.06, 0.05, 0.06, 5, 14, 2, 4), at(0, 1.4, -3.5), grainy(OAK, 0));
+  block(at(0, 0.65, -3.5), 1.62, 0.65, 0.5);
+
+  /* ---------- floor ---------- */
+  flagstones(stone, r);
+
+  /* ---------- roof ---------- */
+  for (const s of [-1, 1]) {
+    const tilt = Math.atan(0.44);
+    const width = 0.34;
+    for (let i = 0; i < 30; i++) {
+      const x = 0.1 + i * width * Math.cos(tilt);
+      if (x > 9) break;
+      const y = roofY(x) + 0.2;
+      wood.add(
+        chunk(width + 0.03, 0.05, 6.6, 0.02, 0.02, i * 7, 1, 1, 9),
+        at(s * x, y + (i % 2) * 0.02, -1.45, 0, 0, -s * tilt),
+        grainy(vary(OLD_OAK, r, 0.22), 2)
+      );
+    }
+    for (let k = 0; k < 5; k++) {
+      const z = -4.05 + k * 1.42,
+        len = 10.2;
+      const cx = (len / 2) * Math.cos(tilt);
+      wood.add(
+        chunk(len, 0.24, 0.2, 0.04, 0.07, k * 3 + s, 16, 2, 2),
+        at(s * cx, roofY(cx) + 0.02, z, 0, 0, -s * tilt),
+        grainy(vary(OAK, r, 0.1), 0)
+      );
+    }
+    for (const x of [2.5, 5.1])
+      wood.add(
+        chunk(0.17, 0.17, 6.4, 0.035, 0.05, x, 2, 2, 12),
+        at(s * x, roofY(x) + 0.13, -1.4, 0, 0, -s * tilt),
+        grainy(OAK, 2)
+      );
+  }
+  for (const s of [-1, 1]) {
+    const e = (x: number, z: number): Vector3 => V(s * x, roofY(x) + 0.27, z);
+    wood.quad(e(0, 1.8), e(9.5, 1.8), e(9.5, -4.7), e(0, -4.7), paint(0x140a0a));
+    wood.quad(e(0, -4.7), e(9.5, -4.7), e(9.5, 1.8), e(0, 1.8), paint(0x140a0a));
+  }
+  wood.add(chunk(0.26, 0.3, 6.6, 0.05, 0.06, 2, 2, 2, 14), at(0, 6.62, -1.4), grainy(OAK, 2));
+  wood.add(
+    chunk(7.4, 0.32, 0.34, 0.06, 0.1, 8, 22, 2, 2),
+    at(0, 4.72, BACK_Z + 0.32),
+    grainy(OAK, 0)
+  );
+  for (const s of [-1, 1])
+    wood.add(
+      chunk(1.7, 0.2, 0.2, 0.04, 0.05, 4 + s, 6, 2, 2),
+      at(s * 3.05, 4.05, BACK_Z + 0.34, 0, 0, -s * 0.95),
+      grainy(OAK, 0)
+    );
+
+  // Where the house is cut away for the audience: dark above, a bargeboard along the edge.
+  for (const s of [-1, 1]) {
+    const cut = new Mesh(
+      new ShapeGeometry(
+        new Shape([
+          new Vector2(0, roofY(0) + 0.28),
+          new Vector2(s * 16, roofY(16) + 0.28),
+          new Vector2(s * 16, 16),
+          new Vector2(0, 16),
+        ])
+      ),
+      new MeshBasicMaterial({ color: 0x160a12, side: DoubleSide })
+    );
+    cut.position.z = 1.86;
+    const side = new Mesh(new PlaneGeometry(9, 12), cut.material);
+    side.position.set(s * 13.2, 2, 4.4);
+    group.add(cut, side);
+    wood.add(
+      chunk(11, 0.3, 0.09, 0.03, 0.05, s, 16, 2, 1),
+      at(s * 5.0, roofY(5) + 0.14, 1.9, 0, 0, -s * Math.atan(0.44)),
+      grainy(OAK, 0)
+    );
+  }
+
+  /* ---------- furniture ---------- */
+  furnish({ wood, soft, metal, glaze, stone, r, block });
+
+  for (const s of SOLIDS) {
+    if (s.kind === 'round') block(at(s.x, 0.4, s.z), s.r * 0.75, 0.4, s.r * 0.75);
+    else block(at(s.x, 0.4, s.z, s.yaw), s.hx * 0.95, 0.4, s.hz * 0.95);
+  }
+
+  const put = (mesher: Mesher, mat: MeshStandardMaterial): Mesh => {
+    const o = new Mesh(mesher.build(blocks), mat);
+    o.castShadow = o.receiveShadow = true;
+    group.add(o);
+    return o;
+  };
+  const stoneMat = matter({ grain: 0.42, scale: 5 });
+  stoneMat.side = DoubleSide;
+  put(stone, stoneMat);
+  put(wood, matter({ grain: 0.4, scale: 3.4, rough: 0.8 }));
+  put(soft, matter({ grain: 0.3, scale: 16, rough: 1 }));
+  put(metal, matter({ grain: 0.25, scale: 12, rough: 0.42, metal: 0.75 }));
+  put(glaze, matter({ grain: 0.12, scale: 6, rough: 0.28 }));
+
+  group.add(rug(maxAnisotropy), plaid(maxAnisotropy));
+  return { group, candles: lanterns(group), blocks };
+}
+const MOSS = paint(0x6d7a34),
+  ARCH = paint(0xa39182);
+
+/** Colour that runs along a plank: 0 = along x, 2 = along z, 1 = up. */
+export const grainy =
+  (base: Color, axis: 0 | 1 | 2) =>
+  (p: Vector3): Color => {
+    const s = [9, 9, 9];
+    s[axis] = 0.8;
+    const k = noise(p.x * s[0]!, p.y * s[1]!, p.z * s[2]!);
+    return base.clone().multiplyScalar(0.72 + k * 0.6);
+  };
+
+/* ------------------------------------------------------------------ */
+
+function flagstones(out: Mesher, r: () => number): void {
+  // Voronoi cells on a loose grid, each cut into its own slab with a worn edge.
+  const sites: Vector2[] = [];
+  const step = 1.02;
+  for (let i = -10; i <= 10; i++)
+    for (let j = -5; j <= 8; j++) {
+      sites.push(
+        new Vector2(
+          (i + (j & 1) * 0.5 + (r() - 0.5) * 0.85) * step,
+          (j + (r() - 0.5) * 0.85) * step * 0.86
+        )
+      );
+    }
+  const tones = [0x9c7f6b, 0x8b7468, 0xaa8a6d, 0x7d6c69, 0xa07a5e, 0x927e74].map(paint);
+  for (const s of sites) {
+    let poly = [
+      new Vector2(s.x - 2, s.y - 2),
+      new Vector2(s.x + 2, s.y - 2),
+      new Vector2(s.x + 2, s.y + 2),
+      new Vector2(s.x - 2, s.y + 2),
+    ];
+    for (const o of sites) {
+      if (o === s || o.distanceToSquared(s) > 9) continue;
+      const n = new Vector2().subVectors(o, s),
+        mid = new Vector2().addVectors(o, s).multiplyScalar(0.5);
+      const side = (p: Vector2): number => (p.x - mid.x) * n.x + (p.y - mid.y) * n.y;
+      const next: Vector2[] = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i]!,
+          b = poly[(i + 1) % poly.length]!,
+          da = side(a),
+          db = side(b);
+        if (da <= 0) next.push(a);
+        if (da * db < 0) next.push(a.clone().lerp(b, da / (da - db)));
+      }
+      poly = next;
+    }
+    const inset = (d: number): Vector2[] =>
+      poly.map((p) => {
+        const v = new Vector2().subVectors(p, s),
+          l = v.length();
+        return s.clone().addScaledVector(v, Math.max(0.1, (l - d) / l));
+      });
+    const y = -0.012 + (r() - 0.5) * 0.03,
+      outer = inset(0.03),
+      edge = inset(0.085);
+    const tx = (r() - 0.5) * 0.02,
+      tz = (r() - 0.5) * 0.02;
+    const base = vary(pick(tones, r), r, 0.14);
+    const up = (p: Vector2, h: number): Vector3 =>
+      V(p.x, h + (p.x - s.x) * tx + (p.y - s.y) * tz, p.y);
+    const c = up(s, y + 0.004);
+    const worn = (p: Vector3): Color =>
+      base.clone().multiplyScalar(0.86 + 0.3 * fbm(p.x * 1.4, p.z * 1.4, 3));
+    for (let i = 0; i < poly.length; i++) {
+      const j = (i + 1) % poly.length;
+      out.tri(c, up(edge[j]!, y), up(edge[i]!, y), worn);
+      out.quad(
+        up(edge[i]!, y),
+        up(edge[j]!, y),
+        up(outer[j]!, y - 0.035),
+        up(outer[i]!, y - 0.035),
+        base.clone().multiplyScalar(0.8)
+      );
+    }
+  }
+  out.quad(
+    V(-11, -0.055, 8),
+    V(11, -0.055, 8),
+    V(11, -0.055, -5),
+    V(-11, -0.055, -5),
+    paint(0x2c2220)
+  );
+}
+
+interface Shop {
+  wood: Mesher;
+  soft: Mesher;
+  metal: Mesher;
+  glaze: Mesher;
+  stone: Mesher;
+  r: () => number;
+  block: (m: Matrix4, hx: number, hy: number, hz: number) => void;
+}
+
+function furnish({ wood, soft, metal, glaze, r }: Shop): void {
+  const plank = (
+    w: number,
+    h: number,
+    d: number,
+    m: Matrix4,
+    c: Color,
+    axis: 0 | 1 | 2,
+    seed = r() * 50
+  ): void => {
+    wood.add(
+      chunk(
+        w,
+        h,
+        d,
+        0.018,
+        0.018,
+        seed,
+        axis === 0 ? 6 : 1,
+        axis === 1 ? 5 : 1,
+        axis === 2 ? 5 : 1
+      ),
+      m,
+      grainy(vary(c, r, 0.12), axis)
+    );
+  };
+  const log = (m: Matrix4, radius: number, len: number): void => {
+    const g = new CylinderGeometry(radius, radius * 0.94, len, 9, 1);
+    const bark = vary(paint(0x5a3b28), r, 0.2),
+      cut = vary(paint(0xd29a5c), r, 0.12);
+    const inv = m.clone().invert(),
+      q = new Vector3();
+    wood.add(g, m, (p) => {
+      q.copy(p).applyMatrix4(inv);
+      return Math.abs(Math.abs(q.y) - len / 2) < 0.002 && Math.hypot(q.x, q.z) < radius * 0.9
+        ? cut
+        : bark;
+    });
+  };
+  const turn = (
+    profile: [number, number][],
+    m: Matrix4,
+    c: Color | ((p: Vector3) => Color),
+    into: Mesher,
+    seg = 14
+  ): void => {
+    into.add(
+      new LatheGeometry(
+        profile.map(([x, y]) => new Vector2(x, y)),
+        seg
+      ),
+      m,
+      c
+    );
+  };
+
+  // Log store.
+  {
+    const x = -2.5,
+      z = -3.44;
+    for (const dx of [-0.5, 0.5]) plank(0.07, 1.02, 0.66, at(x + dx, 0.51, z), OAK, 1);
+    for (const y of [0.06, 0.54, 1.03]) plank(1.1, 0.06, 0.7, at(x, y, z), OAK, 0);
+    plank(1.02, 1.0, 0.04, at(x, 0.52, z - 0.32), OLD_OAK, 1);
+    for (const y0 of [0.09, 0.57])
+      for (let row = 0; row < 3; row++)
+        for (let i = 0; i < 5 - (row % 2); i++) {
+          const rad = lerp(0.068, 0.088, r());
+          log(
+            at(
+              x - 0.38 + (row % 2) * 0.09 + i * 0.185,
+              y0 + 0.085 + row * 0.14,
+              z + 0.04 + r() * 0.07,
+              0,
+              Math.PI / 2,
+              0
+            ).multiply(at(0, 0, 0, r() * 6)),
+            rad,
+            0.6
+          );
+        }
+    // Heather in a stoneware jug.
+    turn(
+      [
+        [0.001, 0],
+        [0.11, 0],
+        [0.17, 0.09],
+        [0.18, 0.2],
+        [0.12, 0.3],
+        [0.1, 0.34],
+        [0.125, 0.38],
+      ],
+      at(x - 0.18, 1.06, z + 0.04),
+      vary(paint(0x9a8a62), r),
+      glaze
+    );
+    heather(soft, x - 0.18, 1.4, z + 0.04, r, 60);
+    turn(
+      [
+        [0.001, 0],
+        [0.075, 0],
+        [0.085, 0.12],
+        [0.08, 0.17],
+      ],
+      at(x + 0.26, 1.06, z + 0.1),
+      paint(0x6e7f8c),
+      glaze
+    );
+  }
+  // Peat basket, tucked beside the hearth.
+  {
+    const x = -1.86,
+      z = -2.72;
+    for (let i = 0; i < 7; i++) {
+      const y = 0.035 + i * 0.062,
+        rad = 0.245 + i * 0.012 + Math.sin(i * 0.5) * 0.01;
+      soft.add(new TorusGeometry(rad, 0.036, 5, 18), at(x, y, z, 0, Math.PI / 2), (p) =>
+        paint(0xb98a4e).multiplyScalar(
+          0.65 + 0.6 * (0.5 + 0.5 * Math.sin(Math.atan2(p.z - z, p.x - x) * 18 + i * Math.PI))
+        )
+      );
+    }
+    for (let i = 0; i < 9; i++)
+      soft.add(
+        chunk(0.2, 0.11, 0.13, 0.025, 0.05, i * 9),
+        at(
+          x + (r() - 0.5) * 0.27,
+          0.43 + r() * 0.11,
+          z + (r() - 0.5) * 0.27,
+          r() * 6,
+          r() * 0.7,
+          r() * 0.7
+        ),
+        vary(paint(0x43302a), r, 0.25)
+      );
+  }
+  // On the mantel: two mugs, a clock that is always wrong, a candle stub.
+  for (const [x, c] of [
+    [-0.85, 0x7b5a45],
+    [-0.58, 0x5e7480],
+  ] as const) {
+    turn(
+      [
+        [0.001, 0],
+        [0.08, 0],
+        [0.088, 0.09],
+        [0.082, 0.17],
+        [0.068, 0.165],
+        [0.066, 0.02],
+      ],
+      at(x, 1.51, -3.24),
+      vary(paint(c), r),
+      glaze,
+      12
+    );
+    glaze.add(new TorusGeometry(0.048, 0.013, 5, 10), at(x + 0.095, 1.6, -3.24), paint(c));
+  }
+  wood.add(chunk(0.34, 0.36, 0.17, 0.05, 0.01, 2), at(0.86, 1.69, -3.3, -0.12), grainy(OAK, 0));
+  glaze.add(
+    new CylinderGeometry(0.12, 0.12, 0.02, 20),
+    at(0.86 - 0.012, 1.71, -3.21, -0.12, Math.PI / 2),
+    paint(0xf1e4c4)
+  );
+  for (const [a, l] of [
+    [0.5, 0.075],
+    [2.3, 0.1],
+  ] as const)
+    metal.add(
+      chunk(0.012, l, 0.008, 0.002, 0, 0, 1, 1, 1),
+      at(0.848 + Math.sin(a) * l * 0.45, 1.71 + Math.cos(a) * l * 0.45, -3.195, -0.12, 0, -a),
+      paint(0x20181a)
+    );
+  // Kettle on a crane over the fire.
+  metal.add(chunk(0.03, 0.03, 0.5, 0.008, 0), at(-0.62, 0.98, -3.5, 0.9), paint(0x2b2524));
+
+  // Dresser.
+  {
+    const s = SOLIDS.find((q) => q.kind === 'box' && q.x === 6.05)!;
+    const M = at(s.x, 0, s.z, s.kind === 'box' ? s.yaw : 0);
+    const on = (x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): Matrix4 =>
+      M.clone().multiply(at(x, y, z, ry, rx, rz));
+    plank(1.92, 0.07, 0.62, on(0, 0.92, 0), PINE, 0);
+    plank(1.84, 0.84, 0.5, on(0, 0.47, -0.02), PINE, 1);
+    for (const x of [-0.47, 0.47]) {
+      plank(0.8, 0.22, 0.05, on(x, 0.76, 0.26), PINE, 0);
+      plank(0.8, 0.5, 0.05, on(x, 0.35, 0.26), PINE, 1);
+      metal.add(new SphereGeometry(0.032, 8, 6), on(x, 0.76, 0.31), paint(0xb98a3a));
+      metal.add(
+        new SphereGeometry(0.028, 8, 6),
+        on(x - Math.sign(x) * 0.32, 0.38, 0.31),
+        paint(0xb98a3a)
+      );
+    }
+    for (const x of [-0.9, 0.9]) plank(0.06, 1.2, 0.26, on(x, 1.54, -0.15), PINE, 1);
+    for (const y of [1.36, 1.78, 2.14]) plank(1.86, 0.05, 0.28, on(0, y, -0.15), PINE, 0);
+    plank(1.8, 1.2, 0.03, on(0, 1.54, -0.27), OAK, 1);
+    for (const [y, n, rad] of [
+      [1.39, 4, 0.17],
+      [1.81, 5, 0.14],
+    ] as const)
+      for (let i = 0; i < n; i++) {
+        const x = -0.72 + (i * 1.44) / (n - 1);
+        const P = on(x, y + rad, -0.17, 0, Math.PI / 2 - 0.2);
+        const inv = P.clone().invert(),
+          q = new Vector3();
+        glaze.add(new CylinderGeometry(rad, rad * 0.7, 0.025, 18, 1), P, (p) => {
+          q.copy(p).applyMatrix4(inv);
+          return Math.hypot(q.x, q.z) < rad * 0.05 || i % 2
+            ? paint(0x33578f).lerp(paint(0xf2ead8), 0.15 + 0.5 * (i % 2))
+            : paint(0xf2ead8);
+        });
+      }
+    // Books that have been read, a jar, and a loaf nobody will admit to.
+    let x = -0.82;
+    for (const c of [0x7a2f2a, 0x2f4a3b, 0xb0813c, 0x3a3f66, 0x6d3b52, 0x8a5a33]) {
+      const w = lerp(0.05, 0.09, r()),
+        h = lerp(0.23, 0.3, r());
+      soft.add(
+        chunk(w, h, 0.2, 0.012, 0, 0, 1, 1, 1),
+        on(x, 0.96 + h / 2, -0.12, 0, 0, x > -0.55 ? -0.1 : 0),
+        paint(c)
+      );
+      x += w + 0.012;
+    }
+    turn(
+      [
+        [0.001, 0],
+        [0.1, 0],
+        [0.12, 0.06],
+        [0.12, 0.2],
+        [0.08, 0.25],
+        [0.09, 0.28],
+      ],
+      on(0.02, 0.96, 0.02),
+      paint(0xa35c3a),
+      glaze
+    );
+    soft.add(
+      new IcosahedronGeometry(0.16, 1),
+      on(0.5, 1.05, 0.05).multiply(new Matrix4().makeScale(1.4, 0.72, 0.9)),
+      (p) => paint(0xc78338).lerp(paint(0x7a4218), noise(p.x * 14, p.y * 14, p.z * 14))
+    );
+  }
+  // Kist with cushions.
+  {
+    const M = at(7.35, 0, 1.75, 0.14);
+    const on = (x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): Matrix4 =>
+      M.clone().multiply(at(x, y, z, ry, rx, rz));
+    plank(0.8, 0.44, 1.84, on(0, 0.28, 0), OAK, 2);
+    plank(0.9, 0.08, 1.94, on(0, 0.54, 0), PINE, 2);
+    for (const z of [-0.6, 0.6])
+      metal.add(chunk(0.92, 0.1, 0.07, 0.01, 0), on(-0.01, 0.53, z), paint(0x3a3230));
+    for (const [z, c, d] of [
+      [-0.45, 0x5b2f63, 0x9b7a3f],
+      [0.35, 0x2f5540, 0x8b2f3a],
+    ] as const) {
+      const C = on(0.12, 0.83, z, 0.1, 0, -0.5),
+        inv = C.clone().invert(),
+        q = new Vector3();
+      const g = new SphereGeometry(0.34, 12, 9);
+      g.scale(0.5, 1, 1);
+      const p = g.attributes.position!;
+      for (let i = 0; i < p.count; i++) {
+        // pull the corners out: a ball becomes a cushion
+        const y = p.getY(i),
+          zz = p.getZ(i),
+          k = 1 + (1.4 * Math.abs(y * zz)) / 0.116;
+        p.setXYZ(i, p.getX(i), y * k * 0.86, zz * k * 0.86);
+      }
+      soft.add(g, C, (v) => {
+        q.copy(v).applyMatrix4(inv);
+        const s = Math.min(Math.abs(Math.sin(q.y * 14)), Math.abs(Math.sin(q.z * 14)));
+        return paint(s < 0.28 ? d : c);
+      });
+    }
+  }
+  // Barrel.
+  {
+    const M = at(-7.35, 0, 0.55);
+    turn(
+      [
+        [0.001, 0.02],
+        [0.36, 0.02],
+        [0.44, 0.3],
+        [0.46, 0.5],
+        [0.44, 0.7],
+        [0.36, 0.98],
+        [0.33, 0.98],
+        [0.32, 0.93],
+        [0.001, 0.93],
+      ],
+      M,
+      (p) => {
+        const a = Math.atan2(p.z - 0.55, p.x + 7.35);
+        return OAK.clone().multiplyScalar(
+          0.75 + 0.5 * noise(Math.floor(a * 3) * 7, 0.5, p.y * 0.7)
+        );
+      },
+      wood,
+      18
+    );
+    for (const y of [0.14, 0.34, 0.68, 0.87])
+      metal.add(
+        new CylinderGeometry(
+          0.475 - Math.abs(y - 0.5) * 0.17,
+          0.475 - Math.abs(y - 0.5) * 0.17,
+          0.055,
+          18,
+          1,
+          true
+        ),
+        at(-7.35, y, 0.55),
+        paint(0x4a4240)
+      );
+  }
+  // Creepie stool, with a plate of shortbread.
+  {
+    const x = 2.3,
+      z = -3.05;
+    wood.add(new CylinderGeometry(0.31, 0.28, 0.07, 14), at(x, 0.46, z), grainy(PINE, 0));
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1 + 0.4;
+      plank(
+        0.055,
+        0.46,
+        0.055,
+        at(
+          x + Math.cos(a) * 0.2,
+          0.22,
+          z + Math.sin(a) * 0.2,
+          0,
+          Math.sin(a) * 0.2,
+          -Math.cos(a) * -0.2
+        ),
+        PINE,
+        1
+      );
+    }
+    turn(
+      [
+        [0.001, 0],
+        [0.13, 0.0],
+        [0.19, 0.03],
+      ],
+      at(x, 0.5, z),
+      paint(0xf2ead8),
+      glaze
+    );
+    for (let i = 0; i < 4; i++)
+      soft.add(
+        chunk(0.17, 0.035, 0.055, 0.008, 0),
+        at(x - 0.02 + i * 0.012, 0.535 + i * 0.033, z + (i % 2 ? 0.02 : -0.02), i * 0.8),
+        paint(0xe2b56c)
+      );
+  }
+  // Shelf high on the back-left pier wall: jars and a trailing fern.
+  for (const [x, z, ry] of [
+    [-3.72, -3.42, 0.567],
+    [3.72, -3.42, -0.567],
+  ] as const) {
+    const M = at(x, 3.3, z, ry);
+    wood.add(
+      chunk(1.0, 0.07, 0.3, 0.015, 0.02, x, 6, 1, 2),
+      M.clone().multiply(at(0, 0, 0.12)),
+      grainy(OAK, 0)
+    );
+    fern(soft, M.clone().multiply(at(-0.22, 0.2, 0.12)), r);
+    turn(
+      [
+        [0.001, 0],
+        [0.09, 0],
+        [0.12, 0.1],
+        [0.12, 0.17],
+        [0.1, 0.19],
+      ],
+      M.clone().multiply(at(-0.22, 0.03, 0.12)),
+      paint(0xa5603c),
+      glaze
+    );
+    turn(
+      [
+        [0.001, 0],
+        [0.07, 0],
+        [0.075, 0.15],
+        [0.05, 0.2],
+        [0.055, 0.24],
+      ],
+      M.clone().multiply(at(0.2, 0.03, 0.12)),
+      paint(x < 0 ? 0x5f7f86 : 0x8a6a92),
+      glaze
+    );
+  }
+  // Heather spilling over the sill, inside and out.
+  for (const [x, n] of [
+    [-2.35, 110],
+    [-1.95, 50],
+    [2.42, 90],
+  ] as const)
+    heather(soft, x, OPENING.sill + 0.2, BACK_Z - 0.28, r, n);
+}
+
+export function heather(
+  out: Mesher,
+  x: number,
+  y: number,
+  z: number,
+  r: () => number,
+  n: number
+): void {
+  for (let i = 0; i < n; i++) {
+    const a = r() * 6.28,
+      lean = r() * 0.6,
+      len = lerp(0.18, 0.42, r());
+    const top = V(
+        x + Math.cos(a) * lean * len * 1.3,
+        y + len * (1 - lean * 0.45),
+        z + Math.sin(a) * lean * len * 1.3
+      ),
+      foot = V(x + Math.cos(a) * 0.03, y - 0.05, z + Math.sin(a) * 0.03);
+    const side = V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.008);
+    out.tri(foot.clone().sub(side), foot.clone().add(side), top, paint(0x4f5a2c));
+    const bloom = vary(paint(r() < 0.75 ? 0xa14d9c : 0xd38ab8), r, 0.25);
+    for (let k = 0; k < 5; k++) {
+      const p = foot.clone().lerp(top, 0.5 + k * 0.125),
+        s = 0.026 * (1.25 - k * 0.14);
+      const o = V((r() - 0.5) * s, 0, (r() - 0.5) * s);
+      out.add(OCTA, new Matrix4().makeScale(s, s * 1.5, s).setPosition(p.add(o)), bloom);
+    }
+  }
+}
+const OCTA = new IcosahedronGeometry(1, 0);
+
+function fern(out: Mesher, m: Matrix4, r: () => number): void {
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4,
+      reach = lerp(0.25, 0.5, r()),
+      drop = lerp(0.1, 0.55, r()),
+      c = vary(paint(0x64893f), r, 0.3);
+    const p = (t: number): Vector3 =>
+      V(
+        Math.cos(a) * reach * t,
+        0.18 * Math.sin(t * 2.2) - drop * t * t,
+        Math.abs(Math.sin(a)) * reach * t
+      );
+    for (let k = 0; k < 9; k++) {
+      const t = k / 9,
+        q = p(t),
+        q2 = p(t + 0.11),
+        side = V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.07 * Math.sin((t + 0.08) * 2.9));
+      const f = (v: Vector3): Vector3 => v.clone().applyMatrix4(m);
+      out.tri(f(q), f(q.clone().add(side).lerp(q2, 0.4)), f(q2), c);
+      out.tri(f(q2), f(q.clone().sub(side).lerp(q2, 0.4)), f(q), c);
+      out.tri(f(q2), f(q.clone().add(side).lerp(q2, 0.4)), f(q), c);
+    }
+  }
+}
+
+/* ---------- cloth ---------- */
+
+type Sett = [string, number][];
+const DAWN: Sett = [
+  ['#3b1f4a', 26],
+  ['#6d2f73', 10],
+  ['#3b1f4a', 6],
+  ['#c78a35', 3],
+  ['#3b1f4a', 6],
+  ['#6d2f73', 10],
+  ['#2f4a34', 22],
+  ['#8c3a44', 5],
+  ['#2f4a34', 22],
+];
+
+/** Weave a tartan: the same stripes both ways, crossed in a twill. */
+export function tartan(sett: Sett, repeat: number, aniso: number): CanvasTexture {
+  const line = [...sett, ...[...sett].reverse()].flatMap(([c, n]) =>
+    Array.from({ length: n }, () => new Color(c))
+  );
+  const n = line.length,
+    cv = document.createElement('canvas');
+  cv.width = cv.height = n * 2;
+  const g = cv.getContext('2d')!,
+    img = g.createImageData(n * 2, n * 2);
+  for (let y = 0; y < n * 2; y++)
+    for (let x = 0; x < n * 2; x++) {
+      const c = (x + y) % 4 < 2 ? line[x >> 1]! : line[y >> 1]!;
+      const k = (0.86 + 0.2 * hash2(x, y)) * 255,
+        i = (y * n * 2 + x) * 4;
+      const s = c.clone().convertLinearToSRGB();
+      img.data[i] = s.r * k;
+      img.data[i + 1] = s.g * k;
+      img.data[i + 2] = s.b * k;
+      img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  const t = new CanvasTexture(cv);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = aniso;
+  t.repeat.setScalar(repeat);
+  return t;
+}
+const hash2 = (x: number, y: number): number => {
+  const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+function rug(aniso: number): Group {
+  const g = new Group(),
+    w = 5.0,
+    d = 2.15;
+  const geo = new PlaneGeometry(w, d, 40, 16);
+  geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position!,
+    uv = geo.attributes.uv!;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i);
+    const curl = smooth(0.42, 0.5, Math.abs(x) / w) * smooth(0.3, 0.5, z / d) * 0.05;
+    p.setXYZ(
+      i,
+      x + (noise(z * 2, 3) - 0.5) * 0.06,
+      0.03 + fbm(x * 0.9, z * 1.3, 4) * 0.03 + curl,
+      z + (noise(x * 1.3, 8) - 0.5) * 0.07
+    );
+    uv.setXY(i, x * 0.62, z * 0.62);
+  }
+  geo.computeVertexNormals();
+  const top = new Mesh(
+    geo,
+    new MeshStandardMaterial({ map: tartan(DAWN, 1, aniso), roughness: 1 })
+  );
+  top.receiveShadow = true;
+  const r = rng(5),
+    f = new Mesher();
+  for (const s of [-1, 1])
+    for (let i = 0; i < 62; i++) {
+      const z = -d / 2 + (i + 0.5) * (d / 62),
+        l = 0.16 + r() * 0.06,
+        sk = (r() - 0.5) * 0.07;
+      f.tri(
+        V((s * w) / 2 - s * 0.02, 0.04, z - 0.013),
+        V((s * w) / 2 - s * 0.02, 0.04, z + 0.013),
+        V(s * (w / 2 + l), 0.014, z + sk),
+        pick([paint(0xc78a35), paint(0x6d2f73), paint(0x59713e)], r)
+      );
+    }
+  const fringe = new Mesh(
+    f.build([], false),
+    new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide })
+  );
+  fringe.receiveShadow = true;
+  g.add(top, fringe);
+  g.position.set(0, 0, -1.05);
+  g.rotation.y = 0.018;
+  return g;
+}
+
+function plaid(aniso: number): Mesh {
+  // Hung on a peg beside the big opening.
+  const geo = new PlaneGeometry(1.0, 1.75, 34, 30),
+    p = geo.attributes.position!,
+    uv = geo.attributes.uv!;
+  for (let i = 0; i < p.count; i++) {
+    const u = uv.getX(i),
+      v = 1 - uv.getY(i);
+    const gather = lerp(0.3, 1, smooth(-0.1, 0.4, v) * (1 - 0.18 * v));
+    const x = (u - 0.5) * 1.0 * gather,
+      fold = Math.sin(u * 19 + v * 1.5) * 0.055 * (0.5 + v * 0.6);
+    p.setXYZ(
+      i,
+      x + v * 0.03,
+      -v * 1.7 - Math.abs(u - 0.5) * 0.25 * (1 - v) + Math.sin(u * 9) * 0.03 * v,
+      0.1 + fold + 0.05 * (1 - v)
+    );
+    uv.setXY(i, u * 0.7, v * 1.5);
+  }
+  geo.computeVertexNormals();
+  const m = new Mesh(
+    geo,
+    new MeshStandardMaterial({
+      map: tartan(
+        [
+          ['#4a2a63', 24],
+          ['#1f3157', 14],
+          ['#4a2a63', 5],
+          ['#d8c9a0', 2],
+          ['#7a3b6b', 9],
+          ['#1f3157', 18],
+        ],
+        1,
+        aniso
+      ),
+      roughness: 1,
+      side: DoubleSide,
+    })
+  );
+  m.position.set(3.32, 2.98, BACK_Z + 0.26);
+  m.rotation.y = -0.4;
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+function lanterns(group: Group): Mesh[] {
+  const iron = new Mesher(),
+    out: Mesh[] = [];
+  const spots: [number, number, number, number][] = [
+    [-3.0, 3.0, BACK_Z + 0.62, 0],
+    [3.0, 3.42, BACK_Z + 0.62, 0],
+  ];
+  const M = wallMatrix(WALLS.right),
+    peg = V(3.05, 2.55, 0.42).applyMatrix4(M);
+  spots.push([peg.x, peg.y, peg.z, WALLS.right.nx]);
+  for (const [x, y, z] of spots) {
+    const c = paint(0x2c2523);
+    iron.add(chunk(0.03, 0.03, 0.42, 0.008, 0), at(x, y + 0.42, z - 0.2), c);
+    iron.add(new CylinderGeometry(0.008, 0.008, 0.16, 5), at(x, y + 0.33, z), c);
+    iron.add(new CylinderGeometry(0.03, 0.13, 0.1, 6), at(x, y + 0.21, z), c);
+    iron.add(new CylinderGeometry(0.12, 0.13, 0.035, 6), at(x, y - 0.15, z), c);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      iron.add(
+        chunk(0.014, 0.32, 0.014, 0.003, 0, 0, 1, 1, 1),
+        at(x + Math.sin(a) * 0.112, y + 0.01, z + Math.cos(a) * 0.112),
+        c
+      );
+    }
+    const f = new Mesh(
+      new SphereGeometry(0.045, 8, 8),
+      new MeshBasicMaterial({ color: new Color(9, 4.2, 1.2) })
+    );
+    f.scale.set(1, 1.9, 1);
+    f.position.set(x, y - 0.03, z);
+    group.add(f);
+    const pane = new Mesh(
+      new CylinderGeometry(0.1, 0.1, 0.3, 6, 1, true),
+      new MeshBasicMaterial({
+        color: new Color(1.5, 0.72, 0.24),
+        transparent: true,
+        opacity: 0.35,
+        depthWrite: false,
+      })
+    );
+    pane.position.set(x, y + 0.01, z);
+    group.add(pane);
+    out.push(f);
+  }
+  const mesh = new Mesh(iron.build([], false), matter({ rough: 0.5, metal: 0.6, grain: 0.1 }));
+  mesh.castShadow = false;
+  group.add(mesh);
+  return out;
+}

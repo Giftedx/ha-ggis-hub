@@ -5,5 +5,7 @@
 /wild/*  /wild/index.html  200
 # Just Five More Minutes — same-origin mount at /just-five-more-minutes/.
 /just-five-more-minutes/*  /just-five-more-minutes/index.html  200
+# Roll 'n' Haggis, mounted at /roll/.
+/roll/*  /roll/index.html  200
 # Hub SPA fallback.
 /*  /index.html  200

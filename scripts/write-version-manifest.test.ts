@@ -31,6 +31,8 @@ interface VersionModule {
     whsBuild: BuildSummary;
     jfmmGit: GitState;
     jfmmBuild: BuildSummary;
+    rollGit: GitState;
+    rollBuild: BuildSummary;
   }) => unknown;
   summarizeDirtyFiles: (porcelain: string) => string[];
   writeVersionManifest: (path: string, manifest: unknown) => Promise<void>;
@@ -85,6 +87,15 @@ const mountedJfmmBuild: BuildSummary = {
   indexSha256: 'd'.repeat(64),
 };
 
+const rollGit: GitState = { ...cleanJfmmGit, path: '../roll-n-haggis' };
+const unmounted: BuildSummary = {
+  mounted: false,
+  assetCount: 0,
+  fingerprint: null,
+  indexSha256: null,
+  error: 'missing',
+};
+
 describe('summarizeDirtyFiles', () => {
   it('keeps porcelain dirty-state evidence compact and stable', () => {
     expect(summarizeDirtyFiles(' M src/game.ts\n?? notes.txt\n')).toEqual([
@@ -108,6 +119,8 @@ describe('buildVersionManifest', () => {
       whsBuild: mountedWhsBuild,
       jfmmGit: cleanJfmmGit,
       jfmmBuild: mountedJfmmBuild,
+      rollGit,
+      rollBuild: unmounted,
     });
 
     expect(manifest).toEqual({
@@ -161,6 +174,19 @@ describe('buildVersionManifest', () => {
           indexSha256: 'd'.repeat(64),
         },
       },
+      rollNHaggis: {
+        route: '/roll/',
+        source: {
+          present: true,
+          path: '../roll-n-haggis',
+          commit: cleanJfmmGit.commit,
+          shortCommit: 'abcdef0',
+          branch: 'master',
+          dirty: false,
+          dirtyFiles: [],
+        },
+        build: unmounted,
+      },
     });
   });
 
@@ -203,6 +229,8 @@ describe('buildVersionManifest', () => {
         indexSha256: null,
         error: 'dist/just-five-more-minutes/index.html missing',
       },
+      rollGit,
+      rollBuild: unmounted,
     });
 
     expect(manifest).toMatchObject({

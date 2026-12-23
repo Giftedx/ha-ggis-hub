@@ -9,6 +9,7 @@ const execFileAsync = promisify(execFile);
 const DEFAULT_OUTPUT = 'dist/__version';
 const WHS_ROUTE = '/wild/';
 const JFMM_ROUTE = '/just-five-more-minutes/';
+const ROLL_ROUTE = '/roll/';
 
 export function summarizeDirtyFiles(porcelain) {
   return String(porcelain)
@@ -25,6 +26,8 @@ export function buildVersionManifest({
   whsBuild,
   jfmmGit,
   jfmmBuild,
+  rollGit,
+  rollBuild,
 }) {
   return {
     schema: 1,
@@ -43,6 +46,11 @@ export function buildVersionManifest({
       route: JFMM_ROUTE,
       source: gameSourceManifest(jfmmGit),
       build: buildManifest(jfmmBuild),
+    },
+    rollNHaggis: {
+      route: ROLL_ROUTE,
+      source: gameSourceManifest(rollGit),
+      build: buildManifest(rollBuild),
     },
   };
 }
@@ -64,6 +72,8 @@ async function collectVersionManifest(rootDir) {
     resolve(rootDir, 'dist', 'just-five-more-minutes'),
     'dist/just-five-more-minutes'
   );
+  const rollGit = await readGitState(resolve(rootDir, '..', 'roll-n-haggis'), '../roll-n-haggis');
+  const rollBuild = await readMountedBuild(resolve(rootDir, 'dist', 'roll'), 'dist/roll');
 
   return buildVersionManifest({
     generatedAt: new Date().toISOString(),
@@ -73,6 +83,8 @@ async function collectVersionManifest(rootDir) {
     whsBuild,
     jfmmGit,
     jfmmBuild,
+    rollGit,
+    rollBuild,
   });
 }
 
@@ -241,13 +253,14 @@ async function main() {
   const target = resolve(rootDir, output);
   const manifest = await collectVersionManifest(rootDir);
   await writeVersionManifest(target, manifest);
-  const hubDirty = manifest.hub.git.dirty ? 'dirty' : 'clean';
-  const whsDirty = manifest.wildHaggisSurvivors.source.dirty ? 'dirty' : 'clean';
-  const whsBuild = manifest.wildHaggisSurvivors.build.mounted ? 'mounted' : 'not-mounted';
-  const jfmmDirty = manifest.justFiveMoreMinutes.source.dirty ? 'dirty' : 'clean';
-  const jfmmBuild = manifest.justFiveMoreMinutes.build.mounted ? 'mounted' : 'not-mounted';
+  const named = { whs: 'wildHaggisSurvivors', jfmm: 'justFiveMoreMinutes', roll: 'rollNHaggis' };
+  const dirt = (git) => `${git.shortCommit ?? 'unknown'}:${git.dirty ? 'dirty' : 'clean'}`;
+  const games = Object.entries(named).map(([short, key]) => {
+    const { source, build } = manifest[key];
+    return `${short}=${dirt(source)}:${build.mounted ? 'mounted' : 'not-mounted'}`;
+  });
   console.log(
-    `[version] wrote ${normalizePath(relative(rootDir, target))} hub=${manifest.hub.git.shortCommit ?? 'unknown'}:${hubDirty} whs=${manifest.wildHaggisSurvivors.source.shortCommit ?? 'unknown'}:${whsDirty}:${whsBuild} jfmm=${manifest.justFiveMoreMinutes.source.shortCommit ?? 'unknown'}:${jfmmDirty}:${jfmmBuild}`
+    `[version] wrote ${normalizePath(relative(rootDir, target))} hub=${dirt(manifest.hub.git)} ${games.join(' ')}`
   );
 }
 

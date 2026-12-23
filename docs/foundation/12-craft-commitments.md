@@ -17,6 +17,8 @@ The doc has two purposes:
 
 ## Section A: Hand-rolled primitives catalogue
 
+This was the plan for the first hub. Since [ADR-0010](../decisions/0010-3d-bothy.md) the page draws with three.js and runs its physics in `src/bothy/sim.ts`; the Rust primitives are still in `crates/`, tested, but not shipped. Still hand-rolled on the page: physics, input, every model, texture and sound effect, saves, launching, fallback and CSS.
+
 Every primitive below refuses a specific library or class of library. The hand-rolled version is owned, tested, and small enough to be a single file or tight module.
 
 ### Rust core primitives
@@ -161,7 +163,7 @@ These are accepted as part of the planned foundation, subject to normal version/
 
 #### Requires ADR or dependency rationale
 
-- renderer dependency such as PixiJS
+- renderer dependency (three.js: accepted by [ADR-0010](../decisions/0010-3d-bothy.md))
 - any UI framework
 - any game engine such as Phaser or Bevy
 - analytics/error tracking SDKs
@@ -229,4 +231,4 @@ Dependencies that are unused, replaceable by simple local code, or responsible f
 
 - This doc does not catalogue every file the project will ever produce. It catalogues the primitives we *commit* to hand-rolling and the artifacts we *commit* to writing in a hard language.
 - This doc does not duplicate the [Dependency policy](#dependency-policy). It is the positive-space counterpart: the things we are not going to reach for a library for.
-- This doc does not reopen the renderer decision; [ADR-0005](../decisions/0005-canvas2d-first-room-renderer.md) selected the first-room Canvas2D renderer. If a future custom renderer replaces it, add that commitment here.
+- This doc does not reopen the renderer decision; see [ADR-0010](../decisions/0010-3d-bothy.md).
