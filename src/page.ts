@@ -10,8 +10,6 @@ export const touchy = matchMedia('(pointer: coarse)').matches;
 
 export const onHub = isHub(location.hostname);
 export const hrefOf = (d: DoorPlan): string => wayTo(d, onHub);
-/** A copy of the bothy shown somewhere else can link home, but not to a game that is not there yet. */
-const NOT_LIVE_YET: readonly string[] = onHub ? [] : ['roll-n-haggis'];
 
 /** The door buttons, which index.html had in it all along (app/front.ts). */
 export const chips = new Map<string, HTMLElement>();
@@ -82,22 +80,16 @@ export const straightIn = (d: DoorPlan): boolean => onHub && d.route !== null;
  * asked for it already, and it has not come.
  */
 export function showCard(d: DoorPlan, leaving: () => void, late = false): void {
-  const early = NOT_LIVE_YET.includes(d.id),
-    note = $('arrive-note'),
+  const note = $('arrive-note'),
     play = $('play') as HTMLAnchorElement;
   $('arrive-title').textContent = d.title;
-  note.textContent = early
-    ? 'This one opens when the new bothy goes live.'
-    : late
-      ? 'It’s taking its time to answer.'
-      : '';
+  note.textContent = late ? 'It’s taking its time to answer.' : '';
   note.hidden = note.textContent === '';
-  play.hidden = early;
   play.href = hrefOf(d);
   play.textContent = late ? 'Try again' : 'Play it on ha.ggis.xyz';
   play.onclick = leaving;
   $('arrive').hidden = false;
-  (early ? $('back') : play).focus({ preventScroll: true });
+  play.focus({ preventScroll: true });
 }
 
 /** Games already sent for. */

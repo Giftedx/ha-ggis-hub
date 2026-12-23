@@ -22,6 +22,8 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Fixed
 
+- A copy of the bothy on another site has a Play link behind the Roll 'n' Haggis door, as it has behind
+  the other two. The card still said that the game opens when the new bothy goes live.
 - A build on Windows left the comments and indents in three.js's shaders, 7 KB more to download, and
   failed the perf gate. It now takes them out, as a build on Linux does.
 - The bedroom wall faded to white near the floor, where it was meant to have a skirting board. It has one.
