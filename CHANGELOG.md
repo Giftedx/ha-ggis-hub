@@ -22,6 +22,8 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Fixed
 
+- A build on Windows left the comments and indents in three.js's shaders, 7 KB more to download, and
+  failed the perf gate. It now takes them out, as a build on Linux does.
 - The bedroom wall faded to white near the floor, where it was meant to have a skirting board. It has one.
 - The headlights on the moor had a hard edge.
 - Which tune was on is remembered when one has run on into the next.
