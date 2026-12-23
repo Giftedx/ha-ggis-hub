@@ -1,11 +1,9 @@
 import { pathToFileURL } from 'node:url';
+import { GAME_MOUNTS } from './game-mounts.mjs';
 
 export const HUB_URL = 'https://ha.ggis.xyz/';
 export const APEX_PROBE_URL = 'https://ggis.xyz/__haggis_probe?check=redirect';
 export const EXPECTED_APEX_LOCATION = 'https://ha.ggis.xyz/__haggis_probe?check=redirect';
-export const WILD_ROUTE_URL = 'https://ha.ggis.xyz/wild/';
-export const JUST_FIVE_MORE_MINUTES_ROUTE_URL = 'https://ha.ggis.xyz/just-five-more-minutes/';
-export const ROLL_ROUTE_URL = 'https://ha.ggis.xyz/roll/';
 export const VERSION_URL = 'https://ha.ggis.xyz/__version';
 
 export const requiredProductionHeaders = [
@@ -23,34 +21,8 @@ export const requiredProductionHeaders = [
   },
 ];
 
-/** Every game behind a door. `probe` names its page in a probe, `version` its part of /__version. */
-const MOUNTED = [
-  {
-    probe: 'wild',
-    prefix: 'wild',
-    url: WILD_ROUTE_URL,
-    marker: /Wild Haggis Survivors/i,
-    version: 'wildHaggisSurvivors',
-    versionPrefix: 'whs',
-  },
-  {
-    probe: 'justFiveMoreMinutes',
-    prefix: 'jfmm',
-    url: JUST_FIVE_MORE_MINUTES_ROUTE_URL,
-    marker: /Just Five More Minutes/i,
-    version: 'justFiveMoreMinutes',
-    versionPrefix: 'jfmm',
-  },
-  {
-    probe: 'rollNHaggis',
-    prefix: 'roll',
-    url: ROLL_ROUTE_URL,
-    marker: /Roll\s\S{1,7}n\S{1,7}\sHaggis/i,
-    version: 'rollNHaggis',
-    versionPrefix: 'roll',
-  },
-];
-const routeOf = (game) => new URL(game.url).pathname;
+/** Every game behind a door, with the address of its page. */
+const MOUNTED = GAME_MOUNTS.map((mount) => ({ ...mount, url: new URL(mount.route, HUB_URL).href }));
 
 const REQUIRED_CSP_SNIPPETS = [
   "default-src 'self'",
@@ -80,6 +52,10 @@ const assetsOf = (html, page) =>
     path.startsWith(`${new URL(page).pathname}assets/`)
   );
 
+/** Asked for again on every visit, so that a deploy or a rollback is seen at once. */
+const isFresh = (cacheControl) =>
+  cacheControl.includes('max-age=0') && cacheControl.includes('must-revalidate');
+
 export function collectProductionProbeFailures(probe) {
   return [
     ...validateHub(probe.hub),
@@ -91,13 +67,13 @@ export function collectProductionProbeFailures(probe) {
       assets: probe.assets ?? [],
     }),
     ...MOUNTED.flatMap((game) => [
-      ...validateGame(game, probe[game.probe]),
+      ...validateGame(game, probe[game.versionKey]),
       ...validateAssets({
-        idPrefix: `${game.prefix}-asset`,
+        idPrefix: `${game.short}-asset`,
         ownerUrl: game.url,
-        expectedPaths: assetsOf(probe[game.probe]?.body, game.url),
-        assets: probe[`${game.probe}Assets`] ?? [],
-        missingHashedId: `${game.prefix}-no-hashed-assets`,
+        expectedPaths: assetsOf(probe[game.versionKey]?.body, game.url),
+        assets: probe[`${game.versionKey}Assets`] ?? [],
+        missingHashedId: `${game.short}-no-hashed-assets`,
       }),
     ]),
     ...validateVersion(probe.version),
@@ -125,7 +101,7 @@ function validateHub(hub) {
   failures.push(...validateRequiredHeaders('hub', hub?.url ?? HUB_URL, hub?.headers ?? {}));
 
   const cacheControl = hub?.headers?.['cache-control'] ?? '';
-  if (!cacheControl.includes('max-age=0') || !cacheControl.includes('must-revalidate')) {
+  if (!isFresh(cacheControl)) {
     failures.push(
       failure(
         'hub-cache-control',
@@ -215,7 +191,7 @@ function validateAssets({ idPrefix, ownerUrl, expectedPaths, assets, missingHash
   if (assets.length !== expectedPaths.length) {
     failures.push(
       failure(
-        'asset-count',
+        `${idPrefix}-count`,
         ownerUrl,
         `fetched ${assets.length} assets; expected ${expectedPaths.length}`
       )
@@ -256,19 +232,25 @@ function validateAssets({ idPrefix, ownerUrl, expectedPaths, assets, missingHash
 function validateGame(game, page) {
   const at = page?.url ?? game.url;
   if (page?.error !== undefined) {
-    return [failure(`${game.prefix}-fetch-error`, at, page.error)];
+    return [failure(`${game.short}-fetch-error`, at, page.error)];
   }
   const failures = [];
   const type = page?.headers?.['content-type'] ?? '';
   const must = (ok, id, detail) => {
-    if (!ok) failures.push(failure(`${game.prefix}-${id}`, at, detail));
+    if (!ok) failures.push(failure(`${game.short}-${id}`, at, detail));
   };
   must(page?.url === game.url, 'route-url', `want same-origin route ${game.url}`);
   must(page?.status === 200, 'status', `status ${page?.status}; want 200`);
   must(/^text\/html\b/i.test(type), 'content-type', `content-type ${type}; want text/html`);
   // A game that is not mounted falls through to the hub's own page, which is why this looks.
   must(game.marker.test(page?.body ?? ''), 'html-marker', `the page does not say ${game.marker}`);
-  failures.push(...validateRequiredHeaders(game.prefix, at, page?.headers ?? {}));
+  const cacheControl = page?.headers?.['cache-control'] ?? '';
+  must(
+    isFresh(cacheControl),
+    'cache-control',
+    `cache-control ${cacheControl || '<missing>'}; want max-age=0, must-revalidate`
+  );
+  failures.push(...validateRequiredHeaders(game.short, at, page?.headers ?? {}));
   return failures;
 }
 
@@ -292,7 +274,7 @@ function validateVersion(version) {
     );
   }
   const cacheControl = version?.headers?.['cache-control'] ?? '';
-  if (!cacheControl.includes('max-age=0') || !cacheControl.includes('must-revalidate')) {
+  if (!isFresh(cacheControl)) {
     failures.push(
       failure(
         'version-cache-control',
@@ -350,32 +332,32 @@ function validateVersion(version) {
     );
   }
   for (const game of MOUNTED) {
-    const { route, source, build } = manifest[game.version] ?? {};
+    const { route, source, build } = manifest[game.versionKey] ?? {};
     const must = (ok, id, detail) => {
       if (!ok) {
         const where = version?.url ?? VERSION_URL;
-        failures.push(failure(`version-${game.versionPrefix}-${id}`, where, detail));
+        failures.push(failure(`version-${game.short}-${id}`, where, detail));
       }
     };
-    must(route === routeOf(game), 'route', `${game.version}.route must be ${routeOf(game)}`);
+    must(route === game.route, 'route', `${game.versionKey}.route must be ${game.route}`);
     // A game can be deployed from a folder that is not a git checkout, and then says so.
     const unknown = source?.present === false && source.commit === null;
     must(
       unknown || SHA_1_PATTERN.test(source?.commit ?? ''),
       'commit',
-      `${game.version}.source.commit must be a 40-hex git SHA, or null if not from git`
+      `${game.versionKey}.source.commit must be a 40-hex git SHA, or null if not from git`
     );
     must(
       unknown || typeof source?.dirty === 'boolean',
       'dirty',
-      `${game.version}.source.dirty must be boolean`
+      `${game.versionKey}.source.dirty must be boolean`
     );
-    must(build?.mounted === true, 'build', `${game.version} is not mounted`);
+    must(build?.mounted === true, 'build', `${game.versionKey} is not mounted`);
     if (build?.mounted !== true) continue;
     must(
       Number.isInteger(build.assetCount) && build.assetCount > 0,
       'asset-count',
-      `${game.version}.build.assetCount must be positive`
+      `${game.versionKey}.build.assetCount must be positive`
     );
     for (const [id, key] of [
       ['fingerprint', 'fingerprint'],
@@ -384,7 +366,7 @@ function validateVersion(version) {
       must(
         SHA_256_PATTERN.test(build[key] ?? ''),
         id,
-        `${game.version}.build.${key} must be sha256`
+        `${game.versionKey}.build.${key} must be sha256`
       );
   }
   return failures;
@@ -409,8 +391,8 @@ export async function runProductionProbe() {
       MOUNTED.map(async (game) => {
         const [body, its] = await page(game.url);
         return [
-          [game.probe, body],
-          [`${game.probe}Assets`, its],
+          [game.versionKey, body],
+          [`${game.versionKey}Assets`, its],
         ];
       })
     ),
@@ -468,7 +450,7 @@ async function main() {
     return;
   }
   console.log(
-    'production-check OK — ha.ggis.xyz, ggis.xyz redirect, headers/CSP, immutable assets, /wild/, /just-five-more-minutes/, /roll/, and /__version verified'
+    `production-check OK — ha.ggis.xyz, ggis.xyz redirect, headers/CSP, immutable assets, ${GAME_MOUNTS.map((mount) => mount.route).join(', ')} and /__version verified`
   );
 }
 
