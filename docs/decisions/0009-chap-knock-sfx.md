@@ -1,8 +1,9 @@
 # ADR-0009: Chap Knock SFX and the Sound-Policy Split
 
 Status: accepted
+Now: the policy stands. All sound but the music is made in `src/bothy/audio.ts` since [ADR-0010](0010-3d-bothy.md)
 Date: 2026-07-10
-Related: [ADR-0007](0007-hub-settings-persistence.md), [ADR-0008](0008-hub-progress-save.md), [Craft commitments](../foundation/12-craft-commitments.md), [DESIGN.md — Sound](../../DESIGN.md)
+Related: [ADR-0007](0007-hub-settings-persistence.md), [ADR-0008](0008-hub-progress-save.md), [DESIGN.md — Sound](../../DESIGN.md)
 
 ## Context
 

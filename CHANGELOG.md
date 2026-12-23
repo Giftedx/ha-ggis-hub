@@ -996,7 +996,7 @@ checks".
 
 The hub's first public release: a deliberately scoped, structurally sound playable lobby
 that demonstrates the quality bar the project commits to. Every requirement from the
-[First Perfect Slice](docs/foundation/07-quality-gates.md#first-public-release-requirements)
+First Perfect Slice
 checklist is met.
 
 ### What ships

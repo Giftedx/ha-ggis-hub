@@ -1,8 +1,9 @@
 # ADR-0007: Hub Settings Persistence
 
 Status: accepted
+Extended by: [ADR-0008](0008-hub-progress-save.md), which shares the envelope and adds `ggis_hub_save`, and [ADR-0009](0009-chap-knock-sfx.md), which moves the settings to schema 2
 Date: 2026-06-27
-Related: [Data and save boundaries](../architecture/data-and-save-boundaries.md), [Craft commitments](../foundation/12-craft-commitments.md), [ADR-0003](0003-whs-integration-strategy.md)
+Related: [Saves](../architecture.md#saves), [ADR-0003](0003-whs-integration-strategy.md)
 
 ## Context
 

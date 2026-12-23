@@ -23,15 +23,4 @@ describe('package manager script hygiene', () => {
     expect(named.length).toBeGreaterThan(5);
     for (const file of named) expect(existsSync(resolve(__dirname, '..', file)), file).toBe(true);
   });
-
-  it('keeps the mounted-game build entry points and uses one copier', () => {
-    expect(manifest.scripts).toMatchObject({
-      'build:whs': 'npm --prefix ../wild-haggis-survivors run build',
-      'copy:whs': 'node scripts/copy-game-build.mjs wild-haggis-survivors',
-      'build:jfmm': 'npm --prefix ../../experiments/just-five-more-minutes run build:hub',
-      'copy:jfmm': 'node scripts/copy-game-build.mjs just-five-more-minutes',
-      'build:roll': 'npm --prefix ../roll-n-haggis/web run build',
-      'copy:roll': 'node scripts/copy-game-build.mjs roll-n-haggis',
-    });
-  });
 });

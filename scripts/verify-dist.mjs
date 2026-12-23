@@ -1,5 +1,4 @@
-// Verify the production dist/ directory matches the documented
-// deployment contract (cloudflare-pages.md). Run AFTER `pnpm build`.
+// Checks that dist/ is fit to deploy. Run it after `pnpm build`.
 //
 // Asserts:
 // - dist/_headers exists (security headers ship to Pages)
@@ -102,11 +101,7 @@ if (errors.length === 0) {
         typeof version.hub?.git?.dirty === 'boolean',
         'dist/__version missing boolean hub.git.dirty'
       );
-      for (const [key, route] of Object.entries({
-        wildHaggisSurvivors: '/wild/',
-        justFiveMoreMinutes: '/just-five-more-minutes/',
-        rollNHaggis: '/roll/',
-      })) {
+      for (const { versionKey: key, route } of GAME_MOUNTS) {
         must(version[key]?.route === route, `dist/__version ${key} route must be ${route}`);
         must(
           typeof version[key]?.build?.mounted === 'boolean',

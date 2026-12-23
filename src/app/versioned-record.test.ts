@@ -164,10 +164,10 @@ describe('createStoredRecordStore', () => {
     // must never block hub startup.
     for (const storage of [null, undefined]) {
       const store = createStoredRecordStore(KEY, createSampleCodec(), storage);
-      expect(store.load()).toEqual({ count: 0 });
+      expect(store.load(), String(storage)).toEqual({ count: 0 });
       expect(() => {
         store.save({ count: 7 });
-      }).not.toThrow();
+      }, String(storage)).not.toThrow();
     }
   });
 

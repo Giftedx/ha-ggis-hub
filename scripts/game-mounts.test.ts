@@ -6,9 +6,10 @@ import { HUB_GAME_REGISTRY, GAME_ID_PATTERN } from '../src/games/registry.js';
 interface GameMount {
   id: string;
   route: string;
-  sourceDir: string;
   distDir: string;
-  buildCommand: string;
+  versionKey: string;
+  short: string;
+  marker: RegExp;
 }
 
 const MOUNTS = GAME_MOUNTS as GameMount[];
@@ -24,16 +25,24 @@ describe('GAME_MOUNTS manifest', () => {
       expect(mounts.length, `Registry entry ${game.id} must have exactly one mount`).toBe(1);
 
       const mount = mounts[0];
-      expect(mount?.route).toBe(game.launch.target);
-      expect(mount?.distDir).toBe(game.launch.target.replace(/\//g, ''));
+      expect(mount?.route, `Route of ${game.id}`).toBe(game.launch.target);
+      expect(mount?.distDir, `Folder of ${game.id}`).toBe(game.launch.target.replace(/\//g, ''));
+    }
+  });
+
+  it("knows each game by the name in its page, and by no other game's", () => {
+    for (const game of HUB_GAME_REGISTRY) {
+      const known = MOUNTS.filter((m) => m.marker.test(game.title)).map((m) => m.id);
+      if (game.launch.kind === 'route') expect(known, game.title).toEqual([game.id]);
     }
   });
 
   it('has unique and valid ids', () => {
-    const ids = new Set<string>();
     for (const mount of MOUNTS) {
-      expect(ids.has(mount.id), `Duplicate mount id: ${mount.id}`).toBe(false);
-      ids.add(mount.id);
+      for (const key of ['id', 'versionKey', 'short'] as const) {
+        const same = MOUNTS.filter((m) => m[key] === mount[key]);
+        expect(same.length, `Duplicate ${key}: ${mount[key]}`).toBe(1);
+      }
       expect(GAME_ID_PATTERN.test(mount.id), `Invalid mount id: ${mount.id}`).toBe(true);
     }
   });

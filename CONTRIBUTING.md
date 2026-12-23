@@ -1,71 +1,32 @@
 # Contributing
 
-Status: canonical contributor guide
+Small fixes are welcome as they are. For anything bigger, open an issue first and say what a visitor
+would notice.
 
-The hub is a 3D bothy with a game behind every door. Keep the code, the documents and the gates in step. The bar is "perfect at the current stage, or actively being made perfect."
+Read the [README](README.md) for a map of the code and how to run it, and
+[docs/project.md](docs/project.md) for the rules. If you change how it looks or sounds, read
+[DESIGN.md](DESIGN.md).
 
-## Before starting
+## Before a pull request
 
-Read:
+```bash
+pnpm verify
+pnpm gates
+```
 
-- `README.md`
-- `docs/README.md`
-- `docs/foundation/11-quality-manifesto.md` (covers engineering principles and autopilot rules)
-- `docs/foundation/00-project-charter.md` (covers product vision)
-- `docs/foundation/05-stack-decision-record.md`
-- `docs/foundation/07-quality-gates.md` (covers technical bar and release definition)
-- `docs/foundation/12-craft-commitments.md` (covers dependency policy)
+Then open the page and look at it. [docs/testing.md](docs/testing.md) says where a new test goes, and
+what these cannot tell you. In the pull request, say what you ran and what you saw.
 
-If you are an autonomous agent, also read [`AGENTS.md`](AGENTS.md).
+## What needs more than a pull request
 
-## Current contribution types
+- **A new dependency** has to answer [these questions](docs/project.md#dependencies).
+- **A different renderer, host, public address or save shape**, or a gate that asks for less, needs
+  [a decision written down](docs/project.md#decisions).
 
-Allowed with a written plan and matching verification:
+## Documents
 
-- documentation corrections
-- architecture research
-- ADR drafts
-- implementation plans
-- quality-gate design and new gate subcommands in `tools/haggis-eval`
-- changes to the page and the room, against `DESIGN.md`
-- opening, shutting or adding a door in `src/games/registry.ts`
-- dependency additions that satisfy the dependency policy and are documented
+Short, plain and true today. Put a fact in one place and link to it. `pnpm run docs:claims` finds
+links and paths that lead nowhere; it cannot find a sentence that has stopped being true, so read the
+ones near your change.
 
-Not allowed without a specific plan/ADR where appropriate:
-
-- alternate app scaffold or scaffold reset
-- dependency installation outside the policy
-- renderer replacement (would supersede ADR-0010)
-- deployment-pipeline change (would supersede the Cloudflare Pages spec)
-- weakening any CI gate
-- public route changes
-
-## Documentation standard
-
-Every new Markdown doc should state:
-
-- status
-- scope
-- related docs
-- whether examples are current or planned
-
-## Decision standard
-
-Use an ADR for decisions that affect:
-
-- runtime architecture
-- renderer choice
-- deployment pipeline
-- dependency strategy
-- public route shape
-- testing/security gates
-
-## Verification for docs-only changes
-
-Minimum:
-
-- local Markdown links resolve
-- docs do not claim missing files exist
-- archived material is clearly marked superseded
-
-The gates are listed in `docs/foundation/07-quality-gates.md`. Before opening a pull request run `pnpm verify` and `pnpm gates`, and look at the page. `./tools/haggis-eval/haggis-eval all` runs everything.
+A vulnerability does not go in an issue: see [SECURITY.md](SECURITY.md).

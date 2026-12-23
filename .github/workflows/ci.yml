@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -6,24 +6,19 @@ on:
   pull_request:
     branches: [main]
 
-# Cancel any in-flight CI run on the same ref when a new push lands.
-# Without this, queued runs pile up (visible during the 2026-05-23
-# bring-up where four runs queued in sequence after rapid fixes).
+# A new push stops the run for the one before it.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Fast PR gate — runs the `pnpm verify` chain alone (the exact command
-  # developers run locally, so CI and local stay in lockstep). Chain:
-  # docs:claims → tsc → eslint → prettier --check → vitest → build:verified.
+  # The same command as at home: links and claims, types, lint, format, tests, build.
   ts-verify:
     name: pnpm verify (fast PR gate)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      # Version pin lives in package.json's "packageManager" field
-      # (pnpm@10.12.1). action-setup reads it automatically.
+      # Takes the pnpm version from "packageManager" in package.json.
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v5
         with:
@@ -32,9 +27,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
 
-  # Full release gate via haggis-eval. `all` runs every gate in
-  # tools/haggis-eval/README.md one after another and writes an FNV-signed
-  # tamper-evident JSON report to target/haggis-eval/all-*.json.
+  # Every gate in tools/haggis-eval/README.md, one after another, and a JSON report of them in
+  # target/haggis-eval/.
   haggis-eval-all:
     name: haggis-eval all (release gate)
     runs-on: ubuntu-latest
@@ -53,10 +47,6 @@ jobs:
           curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | sudo tar -xz -C /usr/local/bin gitleaks
           gitleaks version
-      # osv-scanner: the google/osv-scanner-action/osv-installer@v2 path
-      # never resolved — there is no v2 tag and no osv-installer subaction
-      # in that repo. Install the binary directly via taiki-e, matching
-      # the other release-gate tools.
       - name: Install osv-scanner
         uses: taiki-e/install-action@v2
         with:
@@ -64,9 +54,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.24'
-          # haggis-eval is stdlib-only, so there's no go.sum to key the
-          # module cache on. Disable cache to silence the "Dependencies
-          # file is not found" warning.
+          # Nothing to cache: haggis-eval uses only the standard library.
           cache: false
       - run: pnpm install --frozen-lockfile
       # For the gates that open the page.

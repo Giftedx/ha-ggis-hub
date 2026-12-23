@@ -1,229 +1,140 @@
 # Deployment
 
-Status: live on Cloudflare Pages. `ha.ggis.xyz` serves the hub; `ggis.xyz`
-redirects to `ha.ggis.xyz`.
+The site is static files on Cloudflare Pages. There is no server and no database.
 
-Canonical deployment details live in
-[`deployment/cloudflare-pages.md`](deployment/cloudflare-pages.md). This file is
-the short operator runbook for the current public-domain cutover.
+**The 3D bothy is not live yet.** It waits for
+[Roll 'n' Haggis #4](https://github.com/Giftedx/roll-n-haggis/pull/4) to be merged, because one of
+its doors goes there. What is live is the first hub, with Wild Haggis Survivors and Just Five More
+Minutes. Delete this paragraph when that changes.
 
-Live check on 2026-05-27:
+| Address | What |
+|---|---|
+| `https://ha.ggis.xyz/` | The hub |
+| `/wild/`, `/just-five-more-minutes/`, `/roll/` | The games, in the same deployment |
+| `/__version` | Which commits it was built from |
+| `https://ggis.xyz/*` | Redirects to the same path on `ha.ggis.xyz` |
 
-- `ggis.xyz` is delegated to Cloudflare nameservers (`heather` / `houston`).
-- Pages project `ha-ggis-hub` exists.
-- First production deployment was uploaded from local `dist/` with Wrangler:
-  `eb7af2ae` at `https://ha-ggis-hub.pages.dev/`.
-- `https://ha.ggis.xyz/` returns `HTTP 200` from Cloudflare Pages with the
-  shipped security headers.
-- `https://ggis.xyz/test/path?x=1` returns `HTTP 301` to
-  `https://ha.ggis.xyz/test/path?x=1` and then `HTTP 200`.
-- Pages custom-domain API still reports top-level `status: pending`, but
-  `verification_data.status: active` and the public HTTPS edge is live.
+The games are in the same deployment because a custom domain belongs to one Pages project as a whole:
+a path under it cannot come from another project ([ADR-0003](decisions/0003-whs-integration-strategy.md)).
 
-## Cloudflare Pages settings
+## Build
+
+You need Node 22, pnpm, and a checkout of each game, with its dependencies installed. Roll 'n' Haggis
+also needs Rust with the `wasm32-unknown-unknown` target.
+
+| Game | Looked for in | Or say where with |
+|---|---|---|
+| Wild Haggis Survivors | `../wild-haggis-survivors` | `WILD_HAGGIS_SURVIVORS_DIR` |
+| Just Five More Minutes | `../../experiments/just-five-more-minutes` | `JUST_FIVE_MORE_MINUTES_DIR` |
+| Roll 'n' Haggis | `../roll-n-haggis` | `ROLL_N_HAGGIS_DIR` |
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run build:all
+```
+
+That builds the hub and each game, copies the games into `dist/`, writes `dist/__version`, and fails
+if a door would open on nothing. The list it works from is `scripts/game-mounts.mjs`. Each game has to
+be on a commit you want live, and be built for its address: Wild Haggis Survivors and Just Five More
+Minutes set theirs as Vite's `base`, and Roll 'n' Haggis uses relative links.
+
+## Deploy
+
+Run `pnpm verify` and `pnpm gates` first. Commit first too, or `/__version` will say `"dirty": true`.
+`pnpm gates` builds the hub alone and empties `dist/`, so run `build:all` after it, not before.
+
+```bash
+pnpm dlx wrangler@latest login   # The first time.
+pnpm run build:all
+pnpm dlx wrangler@latest pages deploy dist --project-name=ha-ggis-hub --branch=main
+```
+
+To go live before a game is ready, shut its door:
+[architecture.md](architecture.md#doors) says how. `build:all` still wants a checkout of it.
+
+### The dashboard cannot do this
+
+Pages can also build from this repository. It has no checkout of the games there, so it can only build
+the hub alone, which is right for a preview and wrong for production: every door would lead back to the
+bothy.
 
 | Setting | Value |
 |---|---|
-| Project name | `ha-ggis-hub` |
+| Project | `ha-ggis-hub` |
 | Production branch | `main` |
 | Build command | `pnpm install --frozen-lockfile && pnpm run build` |
-| Build output directory | `dist` |
-| Node version | 22 |
-| Package manager | pnpm |
+| Output folder | `dist` |
+| Node | 22 |
 
-Current bootstrap was a direct upload:
+If Pages is set to deploy `main` by itself, a merge puts the hub live without its games. Check that
+setting before merging, and run `pnpm run production:check` after.
 
-```powershell
-pnpm run build:verified
-pnpm dlx wrangler@latest pages project create ha-ggis-hub --production-branch=main
-pnpm dlx wrangler@latest pages deploy dist --project-name=ha-ggis-hub --branch=main --commit-dirty=true
+## Verify
+
+```bash
+pnpm run production:check
+curl -fsS https://ha.ggis.xyz/__version
+curl -I "https://ggis.xyz/test/path?x=1"
 ```
 
-Current builds write `dist/__version` after Vite completes. The endpoint records the
-hub package version, hub git commit/dirty state, WHS and JFMM source git
-commit/dirty state when the sibling checkouts are present, and mounted build
-hashes when `dist/wild/` and `dist/just-five-more-minutes/` exist.
+The first asks for every page, header and script, the redirect and `/__version`, and lists what is
+wrong. The second shows `hub.git.commit`, and `source.commit` for each game. The third should be a 301
+to the same path and query on `ha.ggis.xyz`. Then open the site and go through each door.
 
-Custom domain: `ha.ggis.xyz`
+## Roll back
 
-## DNS and custom domain
+Saves need nothing: they have the same shape in the first hub and in this one.
 
-Create or confirm a successful production deployment first. Then add
-`ha.ggis.xyz` through the Cloudflare Pages project custom-domain flow before
-manually editing DNS. Adding only a raw CNAME without the Pages custom-domain
-association can leave the hostname failing at the edge.
+1. In the Cloudflare dashboard open **Workers & Pages**, `ha-ggis-hub`, **Deployments**.
+2. Find the last good production deployment.
+3. Open its three-dot menu, choose **Rollback to this deployment**, and confirm.
+4. [Verify](#verify).
 
-Expected records after activation:
+It brings back the hub and the games together, as they were. Previews cannot be rolled back to, and
+Cloudflare deletes deployments older than 30 days except the latest 100.
 
-| Type | Name | Target/content | Proxy |
+### If the good one is gone
+
+Build it again, games and all, and deploy that. Check out a good commit here and in each game; the
+`/__version` of the time names them.
+
+```bash
+git checkout <good commit>
+pnpm install --frozen-lockfile
+pnpm run build:all
+node scripts/verify-dist.mjs --with-games
+pnpm dlx wrangler@latest pages deploy dist --project-name=ha-ggis-hub --branch=main
+```
+
+`build:all` ends with that check, but run it again if you touched `dist/`. Do not deploy
+`pnpm run build` or `build:verified`: neither has the games in it.
+
+## Headers and paths
+
+`public/_headers` and `public/_redirects` are copied into `dist/` as they are, and
+`scripts/deploy-config.test.ts` holds them to what the site needs. A game's own copies are left out:
+only the ones at the top count. When two rules in `_headers` match a path and set the same header,
+Pages joins the values, so give a path one `Cache-Control` only.
+
+## Domain
+
+`ggis.xyz` is on Cloudflare's nameservers (`heather` and `houston`).
+
+| Type | Name | Content | Proxied |
 |---|---|---|---|
-| CNAME | `ha` | `ha-ggis-hub.pages.dev` | Proxied / automatic |
-| A | `@` | `192.0.2.0` | Proxied |
+| CNAME | `ha` | `ha-ggis-hub.pages.dev` | Yes |
+| A | `@` | `192.0.2.0` | Yes |
 
-The apex `A @ 192.0.2.0` record is an originless placeholder so Cloudflare can
-receive `ggis.xyz` traffic and apply the redirect rule. It must be proxied.
+The A record points nowhere on purpose. It only has to be there, and proxied, so that Cloudflare gets
+the request and can redirect it. Add a custom domain through the Pages project, not by writing the
+CNAME alone, or the address can fail.
 
-Current public DNS resolves both `ha.ggis.xyz` and `ggis.xyz` to Cloudflare
-anycast addresses because both records are proxied.
-
-## Redirects
-
-Use a Cloudflare Single Redirect or Bulk Redirect, not app code.
-
-Current cutover rule:
+The redirect is a rule in Cloudflare, not in this repository:
 
 | Field | Value |
 |---|---|
 | Ruleset | `eee0deacc18e4a599b6ee51c63242595` |
-| Rule ref | `ggis_apex_to_ha_ggis` |
-| Match | `http.host eq "ggis.xyz"` |
-| Target URL | `concat("https://ha.ggis.xyz", http.request.uri.path)` |
-| Status | `301` |
-| Preserve query string | Enabled |
-
-After setup, verify:
-
-```powershell
-Resolve-DnsName ha.ggis.xyz -Type A -Server 1.1.1.1
-Resolve-DnsName ggis.xyz -Type A -Server 1.1.1.1
-curl.exe -I https://ha.ggis.xyz/
-curl.exe -I "https://ggis.xyz/test/path?x=1"
-```
-
-## Rollback procedure
-
-The hub is a static build; there is no server state to migrate. Cloudflare Pages retains every prior deployment and can serve any of them instantly.
-
-### Identify a known-good build
-
-All production deployments list at:
-`https://dash.cloudflare.com/ → Pages → ha-ggis-hub → Deployments`
-
-Each row shows: commit hash, deployment ID, branch, and timestamp. Pick the last row with a green "Active" or "Success" indicator that pre-dates the broken deploy.
-
-Alternatively, list from the CLI:
-
-```powershell
-pnpm dlx wrangler@latest pages deployment list --project-name=ha-ggis-hub
-```
-
-The first `Deployment ID` column entry is the rollback target.
-
-### Roll back via the dashboard
-
-1. Open `ha-ggis-hub → Deployments`.
-2. Click the three-dot menu next to the target row.
-3. Choose **Rollback to this deployment**.
-4. Cloudflare re-routes production traffic to that build within seconds. No new build is triggered.
-
-### Roll back via CLI
-
-```powershell
-# Replace <DEPLOYMENT_ID> with the ID from the list above.
-pnpm dlx wrangler@latest pages deployment rollback <DEPLOYMENT_ID> --project-name=ha-ggis-hub
-```
-
-### Verify after rollback
-
-```powershell
-curl.exe -I https://ha.ggis.xyz/
-curl.exe -I "https://ggis.xyz/test/path?x=1"
-curl.exe -fsS https://ha.ggis.xyz/__version
-```
-
-Confirm `HTTP 200` from `ha.ggis.xyz` and `HTTP 301` from `ggis.xyz`. Check the `ETag` or `x-deployment-id` response header to confirm the rolled-back deployment ID is active.
-
-### Re-deploy a local dist (emergency)
-
-If the Cloudflare rollback list is missing the target build (unlikely), re-deploy from a local `dist/` built from the known-good commit:
-
-```powershell
-git checkout <GOOD_COMMIT>
-pnpm install --frozen-lockfile
-pnpm run build:verified
-pnpm dlx wrangler@latest pages deploy dist --project-name=ha-ggis-hub --branch=main
-```
-
-## WHS Integration Decision (Option B shipped 2026-05-28)
-
-**Chosen: Option B — WHS mounted under this Pages project at `/wild/`.** The
-canonical home is **`https://ha.ggis.xyz/wild`**. There is no separate
-standalone WHS deployment any more. See [ADR-0003](decisions/0003-whs-integration-strategy.md)
-for the decision record (Option A was the 2026-05-23 first-release stopgap).
-
-Why a sub-path of *this* project: a Cloudflare Pages custom domain binds a whole
-hostname, so `ha.ggis.xyz/wild` cannot point at a second Pages project — the
-`/wild/` build must live inside this deploy.
-
-`src/games/registry.ts`: `launch: { kind: 'route', target: '/wild/' }`.
-
-### Combined build + deploy
-
-WHS is a sibling repo (`../wild-haggis-survivors`) built with Vite `base: '/wild/'`,
-so every asset/manifest/SW URL it emits is already `/wild/`-rooted. Just Five
-More Minutes is a sibling experiment (`../../experiments/just-five-more-minutes`)
-built with Vite `base: '/just-five-more-minutes/'`. Roll 'n' Haggis is a sibling
-repo (`../roll-n-haggis`); its web version is in `web/` and uses relative URLs.
-Building it needs Rust with the `wasm32-unknown-unknown` target.
-
-```bash
-# From ha-ggis-hub/. Builds the hub and the three games, then mounts the games.
-pnpm run build:all
-#   = pnpm run build            (hub: vite + dist/__version)
-#     pnpm run build:whs        (npm --prefix ../wild-haggis-survivors run build)
-#     pnpm run copy:whs         (scripts/copy-game-build.mjs → dist/wild/)
-#     pnpm run build:jfmm       (npm --prefix ../../experiments/just-five-more-minutes run build:hub)
-#     pnpm run copy:jfmm        (scripts/copy-game-build.mjs → dist/just-five-more-minutes/)
-#     pnpm run build:roll       (npm --prefix ../roll-n-haggis/web run build)
-#     pnpm run copy:roll        (scripts/copy-game-build.mjs → dist/roll/)
-#     node scripts/write-version-manifest.mjs  (rewrites dist/__version with mounted-game build hashes)
-#     node scripts/verify-dist.mjs --with-games  (fails if a door would open on nothing)
-
-# Then deploy the combined dist (interactive auth the first time):
-wrangler login
-wrangler pages deploy dist --project-name ha-ggis-hub
-```
-
-The Cloudflare-dashboard production **Build command must be `pnpm run build:all`**
-(not `pnpm run build`) so production builds include the mounted games. If the
-Pages build image can't run the sibling-repo builds (WHS/JFMM are not checked
-out there), build + deploy from GitHub Actions or locally with Wrangler instead.
-
-Routing/caching for the sub-paths lives in `public/_redirects`
-(`/wild/* → /wild/index.html 200` and `/just-five-more-minutes/* →
-/just-five-more-minutes/index.html 200`, and the same for `/roll/`, all **before** the hub wildcard) and
-`public/_headers` (`/wild/assets/*` and `/just-five-more-minutes/assets/*`
-immutable, `/wild/sw.js` revalidate, `/__version` JSON + revalidate); both are
-locked by `scripts/deploy-config.test.ts`.
-
-All three doors are open in the new hub, so do not deploy it until each sibling
-checkout is on a branch that has the web game in it. To deploy sooner with a door
-shut, give that game `status: 'coming-soon'` and `launch: { kind: 'none' }` in
-`src/games/registry.ts`.
-
-### Verify after manual deploy
-
-Run the opt-in probe only after you expect production to contain the branch you
-just deployed:
-
-```bash
-pnpm run production:check
-# or, after building tools/haggis-eval:
-./tools/haggis-eval/haggis-eval production
-```
-
-The probe checks `https://ha.ggis.xyz/`, the `ggis.xyz` apex redirect preserving
-path/query, required security headers and CSP, immutable hashed hub + WHS + JFMM
-assets, source-map absence, `https://ha.ggis.xyz/wild/`,
-`https://ha.ggis.xyz/just-five-more-minutes/`, `https://ha.ggis.xyz/roll/`, and
-`https://ha.ggis.xyz/__version`. If it fails on `/__version`, inspect the JSON
-with:
-
-```bash
-curl -fsS https://ha.ggis.xyz/__version
-```
-
-Use `hub.git.commit` and `wildHaggisSurvivors.source.commit` as the deployed
-provenance. A `dirty: true` value is intentional evidence that the uploaded build
-came from an uncommitted or otherwise dirty checkout; do not infer deployment
-currency from asset hashes alone.
+| Rule | `ggis_apex_to_ha_ggis` |
+| When | `http.host eq "ggis.xyz"` |
+| To | `concat("https://ha.ggis.xyz", http.request.uri.path)` |
+| Status | 301, keeping the query |

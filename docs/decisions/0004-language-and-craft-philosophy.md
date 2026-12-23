@@ -1,8 +1,9 @@
 # ADR-0004: Language and Craft Philosophy
 
-Status: accepted; the C and WebAssembly Text commitments ended with [ADR-0010](0010-3d-bothy.md)
+Status: superseded in part
+Superseded by: [ADR-0010](0010-3d-bothy.md), for the choice of languages. What stands is the guardrail at the end: harder technology must earn its keep
 Date: 2026-05-22
-Related: [Quality manifesto](../foundation/11-quality-manifesto.md), [Stack decision record](../foundation/05-stack-decision-record.md), [Dependency policy](../foundation/12-craft-commitments.md#dependency-policy), [Craft commitments](../foundation/12-craft-commitments.md)
+Related: [Dependencies](../project.md#dependencies); the quality manifesto, stack decision record and craft commitments, in git history
 
 ## Context
 
@@ -44,4 +45,4 @@ Negative:
 
 Harder technology must earn its keep. If a language choice does not improve quality, performance, correctness, control, or professional signal, it should not be used.
 
-The specific artifacts this guardrail has approved — an FNV-1a hash in C, a xoshiro128\*\* kernel in WebAssembly Text, and a `haggis-eval` CLI in Go — are committed in [Craft commitments](../foundation/12-craft-commitments.md). Any future use of C, WAT, Assembly, or Go must be added to that doc (or rejected there) before any code is written.
+The specific artifacts this guardrail has approved — an FNV-1a hash in C, a xoshiro128\*\* kernel in WebAssembly Text, and a `haggis-eval` CLI in Go — are committed in the craft commitments, now in git history. Any future use of C, WAT, Assembly, or Go must be added to that doc (or rejected there) before any code is written.

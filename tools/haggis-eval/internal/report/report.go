@@ -1,7 +1,7 @@
-// Package report builds the FNV-signed JSON report that `haggis-eval all`
-// emits. The signature is the FNV-1a 64-bit non-cryptographic digest of
-// the report payload (every field except the signature itself) so tampering
-// with the report after writing is detectable.
+// Package report builds the JSON report that `haggis-eval all` writes. Its
+// signature field is a keyless FNV-1a 64-bit checksum of every other field: it
+// shows that a report was damaged or edited, unless whoever did it worked the
+// checksum out again. It is not a cryptographic signature.
 package report
 
 import (

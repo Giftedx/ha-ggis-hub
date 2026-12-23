@@ -106,11 +106,11 @@ After changing how something looks, run `pnpm run visual:capture`, look at the p
 
 Start with the [index](docs/README.md). The short list:
 
-1. [Quality manifesto](docs/foundation/11-quality-manifesto.md)
-2. [Project charter](docs/foundation/00-project-charter.md)
+1. [The project and its rules](docs/project.md)
+2. [How it works](docs/architecture.md)
 3. [ADR-0010: the hub is a 3D bothy](docs/decisions/0010-3d-bothy.md)
 4. [Design](DESIGN.md)
-5. [Quality gates](docs/foundation/07-quality-gates.md)
+5. [Testing](docs/testing.md)
 
 Agents start at [AGENTS.md](AGENTS.md), people at [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
