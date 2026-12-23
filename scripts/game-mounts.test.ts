@@ -10,6 +10,7 @@ interface GameMount {
   versionKey: string;
   short: string;
   marker: RegExp;
+  noDoor?: boolean;
 }
 
 const MOUNTS = GAME_MOUNTS as GameMount[];
@@ -47,10 +48,17 @@ describe('GAME_MOUNTS manifest', () => {
     }
   });
 
-  it('does not have mounts without a corresponding registry entry', () => {
+  it('has a door for every game, but for those that say they have none', () => {
     for (const mount of MOUNTS) {
-      const registryEntry = HUB_GAME_REGISTRY.find((g) => g.id === mount.id);
-      expect(registryEntry, `Mount ${mount.id} has no corresponding registry entry`).toBeDefined();
+      const door = HUB_GAME_REGISTRY.some((g) => g.id === mount.id);
+      expect(door, `A door for ${mount.id}`).toBe(mount.noDoor !== true);
     }
+  });
+
+  it('tells the older wild haggis from the new one by its page', () => {
+    const says = (page: string): string[] =>
+      MOUNTS.filter((m) => m.marker.test(page)).map((m) => m.id);
+    expect(says('<title>Wild Haggis Survivors</title>')).toEqual(['wild-survivors']);
+    expect(says('<title>Wild Haggis</title>')).toEqual(['wild-haggis-survivors']);
   });
 });

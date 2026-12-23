@@ -23,7 +23,7 @@ Behind each open door is a real place from that door's game, not a picture of on
   </tr>
   <tr>
     <td align="center"><sub>Roll 'n' Haggis</sub></td>
-    <td align="center"><sub>Wild Haggis Survivors</sub></td>
+    <td align="center"><sub>Wild Haggis</sub></td>
     <td align="center"><sub>Just Five More Minutes</sub></td>
   </tr>
 </table>
@@ -68,7 +68,7 @@ The whole room is made in code when the page opens: no models and no textures ar
 
 Drawing uses [three.js](https://threejs.org/), less the parts this page never runs (`scripts/lean-three.ts`). The reasons, and what was given up, are in [ADR-0010](docs/decisions/0010-3d-bothy.md). How it should look and sound is in [DESIGN.md](DESIGN.md).
 
-The games are separate repositories. A deploy copies their builds in at `/wild/`, `/just-five-more-minutes/` and `/roll/`.
+The games are separate repositories. A deploy copies their builds in at `/wild/`, `/just-five-more-minutes/` and `/roll/`, and the older Wild Haggis Survivors at `/wild-survivors/`, which has no door: the new game links to it.
 
 ## Run it
 

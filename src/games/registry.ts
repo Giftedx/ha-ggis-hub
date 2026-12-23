@@ -18,8 +18,10 @@ export const ROLL_N_HAGGIS_GAME_ID = 'roll-n-haggis';
 
 export const HUB_GAME_REGISTRY: readonly HubGameDefinition[] = [
   {
+    // Named for the game that was here first, which is now at /wild-survivors/ with no door of its
+    // own. The id stays: it is in visitors' saves.
     id: WILD_HAGGIS_SURVIVORS_GAME_ID,
-    title: 'Wild Haggis Survivors',
+    title: 'Wild Haggis',
     status: 'playable',
     // Every game is a build of its own, copied under its route by scripts/build-all.mjs (ADR-0003).
     launch: { kind: 'route', target: '/wild/' },

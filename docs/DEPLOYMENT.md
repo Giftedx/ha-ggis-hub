@@ -2,28 +2,31 @@
 
 The site is static files on Cloudflare Pages. There is no server and no database.
 
-**The 3D bothy is not live yet.** It waits for the remake of Wild Haggis Survivors. The other two games
-are ready. What is live is the first hub, with older versions of Wild Haggis Survivors and Just Five More
-Minutes. Delete this paragraph when that changes.
+**The 3D bothy is not live yet.** It and all its games are ready. What is live is the first hub, with
+Wild Haggis Survivors at `/wild/` and the older Just Five More Minutes. Delete this paragraph when that
+changes.
 
 | Address | What |
 |---|---|
 | `https://ha.ggis.xyz/` | The hub |
 | `/wild/`, `/just-five-more-minutes/`, `/roll/` | The games, in the same deployment |
+| `/wild-survivors/` | The older Wild Haggis Survivors, in the same deployment. It has no door |
+| `/osrs-survivors/`, `/osrs-survivors-classic/` | Not from here: a Cloudflare Worker, `osrs-survivors`, answers these before Pages is asked |
 | `/__version` | Which commits it was built from |
 | `https://ggis.xyz/*` | Redirects to the same path on `ha.ggis.xyz` |
 
 The games are in the same deployment because a custom domain belongs to one Pages project as a whole:
-a path under it cannot come from another project ([ADR-0003](decisions/0003-whs-integration-strategy.md)).
+a path under it cannot come from another Pages project ([ADR-0003](decisions/0003-whs-integration-strategy.md)).
 
 ## Build
 
-You need Node 22, pnpm, and a checkout of each game, with its dependencies installed. Roll 'n' Haggis
-also needs Rust with the `wasm32-unknown-unknown` target.
+You need Node 22.18 or later, pnpm, and a checkout of each game, with its dependencies installed. The
+new Wild Haggis is in `brae/` of its checkout, with dependencies of its own, so run `npm ci` there and at the
+top. Roll 'n' Haggis also needs Rust with the `wasm32-unknown-unknown` target.
 
 | Game | Looked for in | Or say where with |
 |---|---|---|
-| Wild Haggis Survivors | `../wild-haggis-survivors` | `WILD_HAGGIS_SURVIVORS_DIR` |
+| Wild Haggis, and Wild Haggis Survivors | `../wild-haggis-survivors` | `WILD_HAGGIS_SURVIVORS_DIR` |
 | Just Five More Minutes | `../../experiments/just-five-more-minutes` | `JUST_FIVE_MORE_MINUTES_DIR` |
 | Roll 'n' Haggis | `../roll-n-haggis` | `ROLL_N_HAGGIS_DIR` |
 
@@ -33,9 +36,12 @@ pnpm run build:all
 ```
 
 That builds the hub and each game, copies the games into `dist/`, writes `dist/__version`, and fails
-if a door would open on nothing. The list it works from is `scripts/game-mounts.mjs`. Each game has to
-be on a commit you want live, and be built for its address: Wild Haggis Survivors and Just Five More
-Minutes set theirs as Vite's `base`, and Roll 'n' Haggis uses relative links.
+if a door would open on nothing or a game was built for another address. The list it works from is
+`scripts/game-mounts.mjs`. Each game has to be on a commit you want live.
+
+The two wild haggis games go live together. The new one sends the runs people shared (`/wild/?run=…`), and
+anybody whose browser has no WebGL, to `/wild-survivors/`. It also has to have its own `/wild/sw.js`: the
+older game left a worker at that address which would go on opening the older game for ever.
 
 ## Deploy
 

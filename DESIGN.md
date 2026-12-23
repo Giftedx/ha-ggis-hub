@@ -104,7 +104,7 @@ enough to be gone into, and it must not be a picture on a card.
 | Door                   | Place                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | Roll 'n' Haggis        | A summit in fresh snow, with the Chef and his net                                     |
-| Wild Haggis Survivors  | A moor at dusk: a domed hill, a burning cairn, a wild haggis going round it clockwise |
+| Wild Haggis            | A moor at dusk: a domed hill, a burning cairn, a wild haggis going round it clockwise |
 | Just Five More Minutes | A bedroom at sunset in October 2004, with the game on a beige computer                |
 
 ## Coming back

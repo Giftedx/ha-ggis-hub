@@ -1,7 +1,7 @@
 # Haggis canon
 
 What a haggis is, for anyone drawing one or writing a joke about one. There are two kinds. The hub's
-hero is the first. Wild Haggis Survivors is about the second.
+hero is the first. Wild Haggis is about the second.
 
 ## The pudding
 

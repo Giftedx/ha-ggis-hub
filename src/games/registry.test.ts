@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { HUB_GAME_REGISTRY, getGameById, validateGameRegistry } from './registry';
 
 describe('game registry', () => {
-  it('keeps the canonical registry valid and maps Wild Haggis Survivors by stable id', () => {
+  it('keeps the canonical registry valid and maps Wild Haggis by the id that is in every save', () => {
     expect(validateGameRegistry(HUB_GAME_REGISTRY)).toEqual([]);
 
-    const whs = getGameById(HUB_GAME_REGISTRY, 'wild-haggis-survivors');
+    const wild = getGameById(HUB_GAME_REGISTRY, 'wild-haggis-survivors');
 
-    expect(whs).toMatchObject({
+    expect(wild).toMatchObject({
       id: 'wild-haggis-survivors',
-      title: 'Wild Haggis Survivors',
+      title: 'Wild Haggis',
       status: 'playable',
       launch: { kind: 'route', target: '/wild/' },
     });

@@ -28,6 +28,7 @@ const { missingGames, mountGame } = await load<BuildAllModule>('./build-all.mjs'
 const { GAME_MOUNTS, locate } = await load<MountsModule>('./game-mounts.mjs');
 const mountOf = (id: string): Mount => GAME_MOUNTS.find((m) => m.id === id)!;
 const WILD = mountOf('wild-haggis-survivors'),
+  OLD_WILD = mountOf('wild-survivors'),
   ROLL = mountOf('roll-n-haggis');
 
 let top: string, hub: string;
@@ -64,6 +65,12 @@ describe('locate', () => {
       shown: 'roll',
     });
   });
+
+  it('finds both wild haggis games in the one checkout', () => {
+    const own = { WILD_HAGGIS_SURVIVORS_DIR: join(top, 'wild') };
+    expect(locate(WILD, hub, own).app).toBe(join(top, 'wild', 'brae'));
+    expect(locate(OLD_WILD, hub, own).app).toBe(join(top, 'wild'));
+  });
 });
 
 describe('missingGames', () => {
@@ -76,6 +83,7 @@ describe('missingGames', () => {
 
   it('is content with a checkout in either place', async () => {
     await put(join(top, 'active', 'wild-haggis-survivors', 'package.json'));
+    await put(join(top, 'active', 'wild-haggis-survivors', 'brae', 'package.json'));
     await put(join(top, 'mine', 'web', 'package.json'));
     const missing = missingGames(hub, { ROLL_N_HAGGIS_DIR: join(top, 'mine') });
     expect(missing).toHaveLength(1);
@@ -85,7 +93,7 @@ describe('missingGames', () => {
 
 describe('mountGame', () => {
   it('copies the build over the old one, without the deploy files at the top of it', async () => {
-    const built = join(top, 'active', 'wild-haggis-survivors', 'dist');
+    const built = join(top, 'active', 'wild-haggis-survivors', 'brae', 'dist');
     await put(join(built, 'index.html'), 'the game');
     await put(join(built, '_headers'));
     await put(join(built, '_redirects'));

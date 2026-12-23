@@ -6,8 +6,8 @@
 // - dist/index.html exists, and dist/404.html is the same page
 // - dist/assets/ contains hashed chunks
 // - No .map files anywhere (source map policy)
-// - With --with-games: every game the bothy has a door to is mounted. Without one, its door
-//   would lead back to the bothy.
+// - With --with-games: every game is mounted, and built for the address it is at. Without one, its
+//   door would lead back to the bothy.
 // Sizes are the perf gate's business (scripts/gate-perf.mjs).
 
 import { readFileSync, statSync, existsSync, readdirSync } from 'node:fs';
@@ -135,8 +135,22 @@ if (errors.length === 0) {
 }
 
 if (process.argv.includes('--with-games')) {
-  for (const { id, distDir } of GAME_MOUNTS) {
-    must(existsSync(join(dist, distDir, 'index.html')), `${id} is not mounted at dist/${distDir}/`);
+  for (const { id, distDir, route, marker } of GAME_MOUNTS) {
+    const page = join(dist, distDir, 'index.html');
+    if (!existsSync(page)) {
+      errors.push(`${id} is not mounted at dist/${distDir}/`);
+      continue;
+    }
+    const html = readFileSync(page, 'utf8');
+    must(
+      marker.test(html),
+      `dist/${distDir}/ has another game in it: its page does not say ${marker}`
+    );
+    // A build for another address looks for its scripts there, and starts with a blank page.
+    const astray = [...html.matchAll(/(?:src|href)="(\/[^"]*\/assets\/[^"]*)"/g)]
+      .map(([, path]) => path)
+      .filter((path) => !path.startsWith(`${route}assets/`));
+    must(astray.length === 0, `${id} was not built for ${route}: it asks for ${astray.join(', ')}`);
   }
 }
 

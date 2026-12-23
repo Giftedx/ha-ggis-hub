@@ -112,6 +112,7 @@ describe('buildVersionManifest', () => {
       hubGit: cleanHubGit,
       games: {
         'wild-haggis-survivors': { git: dirtyWhsGit, build: mountedWhsBuild },
+        'wild-survivors': { git: dirtyWhsGit, build: unmounted },
         'just-five-more-minutes': { git: cleanJfmmGit, build: mountedJfmmBuild },
         'roll-n-haggis': { git: rollGit, build: unmounted },
       },
@@ -132,7 +133,7 @@ describe('buildVersionManifest', () => {
           dirtyFiles: [],
         },
       },
-      wildHaggisSurvivors: {
+      wildHaggis: {
         route: '/wild/',
         source: {
           present: true,
@@ -149,6 +150,19 @@ describe('buildVersionManifest', () => {
           fingerprint: 'a'.repeat(64),
           indexSha256: 'b'.repeat(64),
         },
+      },
+      wildHaggisSurvivors: {
+        route: '/wild-survivors/',
+        source: {
+          present: true,
+          path: '../wild-haggis-survivors',
+          commit: 'fedcba9876543210fedcba9876543210fedcba98',
+          shortCommit: 'fedcba9',
+          branch: 'main',
+          dirty: true,
+          dirtyFiles: ['M src/game.ts', '?? notes.txt'],
+        },
+        build: unmounted,
       },
       justFiveMoreMinutes: {
         route: '/just-five-more-minutes/',
@@ -202,6 +216,7 @@ describe('buildVersionManifest', () => {
       hubGit: cleanHubGit,
       games: {
         'wild-haggis-survivors': neither,
+        'wild-survivors': neither,
         'just-five-more-minutes': neither,
         'roll-n-haggis': neither,
       },
@@ -212,6 +227,7 @@ describe('buildVersionManifest', () => {
       build: { mounted: false, error: 'missing' },
     };
     expect(manifest).toMatchObject({
+      wildHaggis: described,
       wildHaggisSurvivors: described,
       justFiveMoreMinutes: described,
       rollNHaggis: described,

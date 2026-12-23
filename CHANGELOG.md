@@ -4,6 +4,13 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ## [Unreleased]
 
+### The new Wild Haggis
+
+- The moor door opens on Wild Haggis, the remake in 3D, at `/wild/`. Wild Haggis Survivors is at
+  `/wild-survivors/`, with every save as it was. Links to runs that people shared still open it, and the new
+  game links to it.
+- `build:all` builds both from the one checkout, and fails if a game was built for another address.
+
 ### Security
 
 - pnpm is 10.34.10 and pinned by hash. The old one, 10.12.1, had 26 published holes, some of them

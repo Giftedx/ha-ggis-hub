@@ -12,6 +12,8 @@ interface ProductionProbe {
   hub: ProbeResponse;
   apexRedirect: ProbeResponse;
   assets: ProbeResponse[];
+  wildHaggis: ProbeResponse;
+  wildHaggisAssets: ProbeResponse[];
   wildHaggisSurvivors: ProbeResponse;
   wildHaggisSurvivorsAssets: ProbeResponse[];
   justFiveMoreMinutes: ProbeResponse;
@@ -83,8 +85,25 @@ function validVersionBody(): string {
         dirtyFiles: [],
       },
     },
-    wildHaggisSurvivors: {
+    wildHaggis: {
       route: '/wild/',
+      source: {
+        present: true,
+        commit: 'fedcba9876543210fedcba9876543210fedcba98',
+        shortCommit: 'fedcba9',
+        branch: 'main',
+        dirty: true,
+        dirtyFiles: ['M src/game.ts'],
+      },
+      build: {
+        mounted: true,
+        assetCount: 2,
+        fingerprint: 'a'.repeat(64),
+        indexSha256: 'b'.repeat(64),
+      },
+    },
+    wildHaggisSurvivors: {
+      route: '/wild-survivors/',
       source: {
         present: true,
         commit: 'fedcba9876543210fedcba9876543210fedcba98',
@@ -176,7 +195,7 @@ function validProbe(): ProductionProbe {
         body: 'console.log("hub")',
       },
     ],
-    wildHaggisSurvivors: {
+    wildHaggis: {
       url: WILD_ROUTE_URL,
       status: 200,
       headers: {
@@ -184,15 +203,34 @@ function validProbe(): ProductionProbe {
         'content-type': 'text/html; charset=utf-8',
       },
       body:
-        '<!doctype html><title>Wild Haggis Survivors</title>' +
+        '<!doctype html><title>Wild Haggis</title>' +
         '<script type="module" src="/wild/assets/index-WHS12345.js"></script>',
     },
-    wildHaggisSurvivorsAssets: [
+    wildHaggisAssets: [
       {
         url: 'https://ha.ggis.xyz/wild/assets/index-WHS12345.js',
         status: 200,
         headers: immutableAssetHeaders,
         body: 'console.log("wild")',
+      },
+    ],
+    wildHaggisSurvivors: {
+      url: 'https://ha.ggis.xyz/wild-survivors/',
+      status: 200,
+      headers: {
+        ...hubHeaders,
+        'content-type': 'text/html; charset=utf-8',
+      },
+      body:
+        '<!doctype html><title>Wild Haggis Survivors</title>' +
+        '<script type="module" src="/wild-survivors/assets/index-WHSOLD12.js"></script>',
+    },
+    wildHaggisSurvivorsAssets: [
+      {
+        url: 'https://ha.ggis.xyz/wild-survivors/assets/index-WHSOLD12.js',
+        status: 200,
+        headers: immutableAssetHeaders,
+        body: 'console.log("old wild")',
       },
     ],
     justFiveMoreMinutes: {
@@ -286,6 +324,16 @@ describe('collectProductionProbeFailures', () => {
     expect(ids).toContain('roll-no-hashed-assets');
   });
 
+  it('notices the older wild haggis where the new one should be', () => {
+    const probe = validProbe();
+    const old = probe.wildHaggisSurvivors.body!;
+    probe.wildHaggis.body = old.replaceAll('/wild-survivors/', '/wild/');
+
+    const ids = collectProductionProbeFailures(probe).map((failure) => failure.id);
+
+    expect(ids).toEqual(['wild-html-marker']);
+  });
+
   it('accepts current production contract: hub, apex redirect, headers, assets, mounted games, and /__version', () => {
     expect(collectProductionProbeFailures(validProbe())).toEqual([]);
   });
@@ -356,14 +404,14 @@ describe('collectProductionProbeFailures', () => {
   it('does not confuse ordinary JavaScript .map calls with source-map references', () => {
     const probe = validProbe();
     probe.assets[1]!.body = 'const names = items.map((item) => item.name);';
-    probe.wildHaggisSurvivorsAssets[0]!.body = 'const sprites = frames.map((frame) => frame.id);';
+    probe.wildHaggisAssets[0]!.body = 'const sprites = frames.map((frame) => frame.id);';
 
     expect(collectProductionProbeFailures(probe)).toEqual([]);
   });
 
   it('fails the stale external WHS launch URL and requires the same-origin /wild/ route', () => {
     const probe = validProbe();
-    probe.wildHaggisSurvivors.url = 'https://wild-haggis-survivors.pages.dev/';
+    probe.wildHaggis.url = 'https://wild-haggis-survivors.pages.dev/';
 
     expect(collectProductionProbeFailures(probe)).toContainEqual(
       expect.objectContaining({ id: 'wild-route-url' })
@@ -372,8 +420,8 @@ describe('collectProductionProbeFailures', () => {
 
   it('fails when mounted-WHS assets are not immutable or source-map clean', () => {
     const probe = validProbe();
-    probe.wildHaggisSurvivors.body = '<script type="module" src="/wild/assets/index.js"></script>';
-    probe.wildHaggisSurvivorsAssets = [
+    probe.wildHaggis.body = '<script type="module" src="/wild/assets/index.js"></script>';
+    probe.wildHaggisAssets = [
       {
         url: 'https://ha.ggis.xyz/wild/assets/index.js',
         status: 200,
@@ -426,7 +474,7 @@ describe('collectProductionProbeFailures', () => {
       schema: 1,
       generatedAt: '2026-06-12T00:00:00.000Z',
       hub: { packageName: 'ha-ggis-hub', packageVersion: '0.2.4', git: { dirty: false } },
-      wildHaggisSurvivors: { route: '/old-external/' },
+      wildHaggis: { route: '/old-external/' },
     });
 
     const ids = collectProductionProbeFailures(probe).map((failure) => failure.id);
@@ -476,7 +524,8 @@ describe('collectProductionProbeFailures', () => {
 
 /** Each game as its failures and its part of a probe name it. */
 const GAMES = [
-  { prefix: 'wild', page: 'wildHaggisSurvivors', assets: 'wildHaggisSurvivorsAssets' },
+  { prefix: 'wild', page: 'wildHaggis', assets: 'wildHaggisAssets' },
+  { prefix: 'old-wild', page: 'wildHaggisSurvivors', assets: 'wildHaggisSurvivorsAssets' },
   { prefix: 'jfmm', page: 'justFiveMoreMinutes', assets: 'justFiveMoreMinutesAssets' },
   { prefix: 'roll', page: 'rollNHaggis', assets: 'rollNHaggisAssets' },
 ] as const;

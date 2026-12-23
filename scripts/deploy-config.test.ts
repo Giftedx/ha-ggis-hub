@@ -55,11 +55,14 @@ describe('public/_headers', () => {
     );
   });
 
-  it('has the service worker of /wild/ asked for every time, so a deploy is not hidden', () => {
-    expect(headers).toContain(
-      '\n/wild/sw.js\n  Cache-Control: no-cache, no-store, must-revalidate\n'
-    );
-  });
+  it.each(['/wild/', '/wild-survivors/', '/roll/'])(
+    'has the service worker of %s asked for every time, so a deploy is not hidden',
+    (route) => {
+      expect(headers).toContain(
+        `\n${route}sw.js\n  Cache-Control: no-cache, no-store, must-revalidate\n`
+      );
+    }
+  );
 
   it('every game page is asked for again, once per path', () => {
     for (const route of ROUTES) {

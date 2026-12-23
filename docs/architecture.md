@@ -65,7 +65,9 @@ in by the door he left through; `ggis_hub_room`, where the neeps and the stone w
 have been where the note says goes back where it started.
 
 The games keep their own saves on the same domain, so the browser would let the hub at them. It must
-not touch them. Wild Haggis Survivors has used `whs_save`, `whs_meta_save` and `whs_game_settings`.
+not touch them. Wild Haggis has used `brae.*`, and Wild Haggis Survivors `whs_save`, `whs_meta_save` and
+`whs_game_settings`. Those belong to the site and not to a path, so the older game kept them when it moved
+from `/wild/` to `/wild-survivors/`.
 
 ## When the drawing fails
 

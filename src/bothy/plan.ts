@@ -122,7 +122,7 @@ const SPECS: readonly DoorSpec[] = [
     wall: left,
     u: 3.98,
     line: 'One haggis against the whole moor',
-    about: 'One wild haggis against everything on the moor. How long can you last?',
+    about: 'Run round the hill the right way for your legs, and nobody can stop you.',
     went: 'Went out on the moor',
     clue: 'The purple door. Everything out there is hungry.',
     says: [

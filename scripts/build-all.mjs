@@ -55,7 +55,12 @@ async function main() {
     const { app } = locate(mount, hubRoot);
     must(
       `the ${mount.id} build`,
-      spawnSync('npm', ['run', mount.buildScript], { cwd: app, stdio: 'inherit', shell: windows })
+      spawnSync('npm', ['run', mount.buildScript], {
+        cwd: app,
+        stdio: 'inherit',
+        shell: windows,
+        env: { ...process.env, ...mount.buildEnv },
+      })
     );
     await mountGame(mount, hubRoot);
   }
