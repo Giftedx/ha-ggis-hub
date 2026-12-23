@@ -83,6 +83,12 @@ describe('public/_headers', () => {
     expect(headers).toMatch(/Permissions-Policy:.*geolocation=\(\)/);
     expect(headers).toMatch(/Permissions-Policy:.*payment=\(\)/);
   });
+
+  it('Permissions-Policy lets a game be steered by tilting the phone', () => {
+    // Roll 'n' Haggis asks which way the phone leans, and a browser needs both of these to say.
+    for (const sensor of ['accelerometer', 'gyroscope'])
+      expect(headers).toMatch(new RegExp(`Permissions-Policy:.*\\b${sensor}=\\(self\\)`));
+  });
 });
 
 describe('public/_redirects', () => {

@@ -27,6 +27,24 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - The falling snow behind the blue door drifts. All of it jumped 0.4 m sideways together every 20 seconds.
 - A copy of the bothy on another site has a Play link behind the Roll 'n' Haggis door, as it has behind
   the other two. The card still said that the game opens when the new bothy goes live.
+- Tilting a phone steers Roll 'n' Haggis again. The headers for the whole site told browsers to keep the
+  motion sensors from every page on it, the game's too.
+- Music that would not load, or broke off, left the button pressed in, and would not play again until the
+  page was opened afresh.
+- Music that was on when the tab was put away started again on the plain page, with nothing to stop it.
+- The rumble of him rolling, and the wind in the doors, went on for as long as the book was open.
+- On a phone, everything that would have sounded while the first finger was down sounded at once when it
+  was lifted. After a very quick look at another tab there could be no sound at all.
+- The room behind the open book went blank when the window changed size or the phone was turned.
+- The room blinked when a slow machine was given less to draw, and its shadows were missing for a moment
+  after the graphics card came back.
+- A postcard that went wrong left the room drawn at the size of a postcard.
+- Space opened the book again after it had been clicked open and shut. It hops.
+- Space, pressed to hurry through a door, was kept, and he hopped when he came back.
+- After a game that did not answer and the way back, opening the page again put him at that door as if he
+  had just come out.
+- If the lettering never came, nor did the room. It waits four seconds, and then does without.
+- A right click on the floor or on Tattie counted as a click.
 - A build on Windows left the comments and indents in three.js's shaders, 7 KB more to download, and
   failed the perf gate. It now takes them out, as a build on Linux does.
 - The bedroom wall faded to white near the floor, where it was meant to have a skirting board. It has one.
