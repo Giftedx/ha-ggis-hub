@@ -10,6 +10,8 @@ export class Tunes {
   private tune = new Audio();
   /** The page was put away in the middle of one. */
   private cutShort = false;
+  /** This one would not load, or broke off. */
+  private lost = false;
   /** Told whenever it starts or stops, also when that was a lock screen or a pair of headphones. */
   onchange: (playing: boolean) => void = () => undefined;
   /** Told when one tune runs on into the next. */
@@ -24,6 +26,9 @@ export class Tunes {
       tune.addEventListener(what, () => {
         this.tell(what === 'play');
       });
+    tune.onerror = () => {
+      this.putAway();
+    };
     // One after the other, round and round.
     tune.onended = () => {
       this.track = (this.track + 1) % TUNES.length;
@@ -45,6 +50,14 @@ export class Tunes {
     if ('mediaSession' in navigator)
       navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'ha.ggis' });
   }
+  /** After it has gone wrong. It would never play again as it is, so the next go starts afresh. */
+  private putAway(): void {
+    this.lost = true;
+    this.tune.pause();
+    this.tune.removeAttribute('src');
+    this.tune.load();
+    this.tell(false);
+  }
   get playing(): boolean {
     return !this.tune.paused;
   }
@@ -56,14 +69,24 @@ export class Tunes {
       return true;
     }
     if (!this.tune.src) this.load();
+    this.lost = false;
     return this.tune.play().then(
       () => {
         this.tell(true);
         return true;
       },
-      // Told to stop before it had started, which is not the same as not being able to.
-      (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
+      (e: unknown) => {
+        // Told to stop before it had started, which is not the same as not being able to.
+        if (!this.lost && e instanceof DOMException && e.name === 'AbortError') return true;
+        this.putAway();
+        return false;
+      }
     );
+  }
+  /** For good, or until it is asked for again. */
+  stop(): void {
+    this.tune.pause();
+    this.cutShort = false;
   }
   /** The page has gone out of sight. */
   rest(): void {
@@ -72,7 +95,7 @@ export class Tunes {
   }
   /** And come back. */
   carryOn(): void {
-    if (this.cutShort) void this.tune.play().catch(() => undefined);
+    if (this.cutShort && this.tune.src) void this.tune.play().catch(() => undefined);
     this.cutShort = false;
   }
   /** 1 on the beat, falling away to 0 before the next. 0 when nothing is playing. */

@@ -63,7 +63,7 @@ export class Hands {
         this.goal = null;
         e.preventDefault();
       } else if (e.code === 'Space' && !onButton) {
-        if (!e.repeat) this.hop = true;
+        if (!e.repeat && !house.busy()) this.hop = true;
         e.preventDefault();
       } else if ((e.code === 'KeyE' || (e.code === 'Enter' && !onButton)) && !e.repeat) {
         this.useNearest();
@@ -74,7 +74,7 @@ export class Hands {
       this.letGo();
     });
     canvas.addEventListener('pointerdown', (e) => {
-      if (house.busy() || !e.isPrimary) return;
+      if (house.busy() || !e.isPrimary || e.button !== 0) return;
       canvas.setPointerCapture(e.pointerId);
       this.aim(e);
       this.down = { at: performance.now(), x: e.clientX, y: e.clientY };
@@ -118,6 +118,7 @@ export class Hands {
   }
   /** For keys and pads, which cannot point: whatever he is beside. */
   private useNearest(): void {
+    if (this.house.busy()) return;
     const { him, targets, visit } = this.house,
       door = this.nearest(),
       far = (x: number, z: number, near: number): number => Math.hypot(him.x - x, him.z - z) / near;

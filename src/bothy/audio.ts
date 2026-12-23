@@ -31,6 +31,8 @@ export class Sound {
     string,
     { pan: StereoPannerNode; wind: GainNode | null; loud: number; next: number }
   >();
+  /** When it was last asked to start. */
+  private asked = 0;
   private _on = true;
 
   get on(): boolean {
@@ -46,11 +48,14 @@ export class Sound {
   wake(first = true): void {
     if (!this.ctx && !first) return;
     if (this.ctx) {
-      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+      // Asked even if it is running: it may be on its way to a stop.
+      void this.ctx.resume().catch(() => undefined);
+      this.asked = performance.now();
       return;
     }
     try {
       const c = (this.ctx = new AudioContext());
+      this.asked = performance.now();
       this.out = c.createGain();
       this.out.gain.value = this._on ? 0.85 : 0;
       const squash = c.createDynamicsCompressor();
@@ -97,6 +102,19 @@ export class Sound {
     }
     return b;
   }
+  /** The picture has stopped, and `update` with it: nothing rolls, and no wind blows. */
+  still(): void {
+    if (!this.ctx) return;
+    for (const g of [this.slide, this.rumble, ...[...this.places.values()].map((p) => p.wind)])
+      g?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+  }
+  /**
+   * Its clock stands still until a phone lets it start, and all it was given by then would sound at
+   * once. So only what comes with the touch that starts it.
+   */
+  private get deaf(): boolean {
+    return this.ctx?.state !== 'running' && performance.now() - this.asked > 200;
+  }
   rest(): void {
     void this.ctx?.suspend().catch(() => undefined);
   }
@@ -125,7 +143,7 @@ export class Sound {
     type: BiquadFilterType = 'bandpass',
     to: AudioNode | null = this.him
   ): void {
-    if (!this.ctx || !to || !this._on) return;
+    if (!this.ctx || !to || !this._on || this.deaf) return;
     const c = this.ctx,
       t = c.currentTime + at,
       s = c.createBufferSource(),
@@ -149,7 +167,7 @@ export class Sound {
     at = 0,
     to: AudioNode | null = this.him
   ): void {
-    if (!this.ctx || !to || !this._on) return;
+    if (!this.ctx || !to || !this._on || this.deaf) return;
     const c = this.ctx,
       t = c.currentTime + at,
       o = c.createOscillator(),
@@ -220,7 +238,7 @@ export class Sound {
     sides: { him: number; hearth: number; window: number; dog: number },
     doors: readonly Through[]
   ): void {
-    if (!this.ctx || !this._on) return;
+    if (this.ctx?.state !== 'running' || !this._on) return;
     const t = this.ctx.currentTime;
     this.slide!.gain.setTargetAtTime(Math.min(0.05, stone * 0.016), t, 0.05);
     this.rumble!.gain.setTargetAtTime(Math.min(0.13, haggis * 0.024) * (rug ? 0.45 : 1), t, 0.05);
@@ -322,7 +340,7 @@ export class Sound {
   }
   /** A small dog with a big opinion. */
   wuff(): void {
-    if (!this.ctx || !this.dog || !this._on) return;
+    if (!this.ctx || !this.dog || !this._on || this.deaf) return;
     const c = this.ctx;
     for (const [at, high, vol] of [
       [0, 1, 0.3],
@@ -406,7 +424,7 @@ export class Sound {
     this.tone('sawtooth', 131, 96, 0.022, 0.3, 0.2);
   }
   moo(): void {
-    if (!this.ctx || !this.out || !this._on) return;
+    if (!this.ctx || !this.out || !this._on || this.deaf) return;
     const c = this.ctx,
       t = c.currentTime,
       o = c.createOscillator(),

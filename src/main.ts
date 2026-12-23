@@ -125,11 +125,15 @@ function fresh(): string | null {
 
 async function start(): Promise<void> {
   const canvas = $('view') as HTMLCanvasElement;
-  await Promise.all([
-    document.fonts.load('40px "Young Serif"'),
-    document.fonts.load('700 40px "Alegreya Sans"'),
-    document.fonts.load('500 40px "Alegreya Sans"'),
-  ]).catch(() => undefined);
+  // The signs are painted with these. If they never come, plainer letters will do.
+  await Promise.race([
+    Promise.allSettled([
+      document.fonts.load('40px "Young Serif"'),
+      document.fonts.load('700 40px "Alegreya Sans"'),
+      document.fonts.load('500 40px "Alegreya Sans"'),
+    ]),
+    new Promise((go) => window.setTimeout(go, 4000)),
+  ]);
   await breath(); // The name, the doors and the links are on the page before anything is built.
   const began = performance.now();
   const gl = new WebGLRenderer({
@@ -145,6 +149,9 @@ async function start(): Promise<void> {
   // The card can be taken away, when a laptop wakes or a phone is short of memory. three.js puts
   // everything back when it returns. Until then there is nothing to draw on.
   let broken = false,
+    /** What was drawn has been wiped, or never was. */
+    blank = true,
+    beat = 0,
     queued = 0,
     waiting = 0;
   const again = (): void => {
@@ -164,7 +171,8 @@ async function start(): Promise<void> {
       hush();
       sound.on = settings.load().sfx.enabled;
     }
-    fire.light.shadow.needsUpdate = true;
+    beat = 0; // Every shadow afresh.
+    blank = true;
     lens.look(scene, camera, true);
     again();
   });
@@ -277,7 +285,7 @@ async function start(): Promise<void> {
     settings.save({ ...was, music: { ...was.music, trackIndex: tunes.track } });
   };
   quiet = () => {
-    if (tunes.playing) void tunes.toggle();
+    tunes.stop();
     sound.on = false;
   };
   sound.on = settings.load().sfx.enabled;
@@ -356,7 +364,11 @@ async function start(): Promise<void> {
       }
     );
   };
-  $('book').onclick = read;
+  $('book').onclick = (e) => {
+    // Shutting the book gives the keys back to whatever had them. After a click that is nobody.
+    if (e.detail > 0) $('book').blur();
+    read();
+  };
 
   /* ---------- input ---------- */
   let moved = false;
@@ -486,6 +498,7 @@ async function start(): Promise<void> {
   };
   const reset = (id: string | null): void => {
     going = null;
+    pocket.write(null);
     clearTimeout(late);
     late = 0;
     $('arrive').hidden = true;
@@ -538,6 +551,7 @@ async function start(): Promise<void> {
   };
   addEventListener('resize', () => {
     resize();
+    blank = true;
   });
   resize();
 
@@ -607,9 +621,13 @@ async function start(): Promise<void> {
   for (const k of ['pointerdown', 'pointermove', 'keydown'] as const)
     addEventListener(k, () => (touched = performance.now()), { passive: true });
   const frame = (now: number): void => {
-    if (broken) return;
+    if (broken) {
+      sound.still();
+      return;
+    }
     // The room holds its breath while the book is read. It is behind the pages anyway.
-    if (reading() && drawn) {
+    if (reading() && !blank) {
+      sound.still();
       if (firstPad()?.buttons[1]?.pressed) shutBook();
       last = now;
       again();
@@ -617,24 +635,25 @@ async function start(): Promise<void> {
     }
     // Nobody has touched it for a while: every other picture will do, and the battery lasts.
     const dozing = now - touched > 45_000 && !going && !hands.goal && room.speed < 0.05;
-    if (dozing && (skip = !skip)) {
+    if (dozing && !blank && (skip = !skip)) {
       again();
       return;
     }
     const raw = (now - last) / 1000,
       dt = Math.min(0.05, raw);
     last = now;
-    try {
-      tick(dt);
-    } catch (e) {
-      giveUp(e);
-      return;
-    }
     if (!dozing && !going && !document.hidden && pacer.took(raw)) {
       ({ quality, scale } = pacer.pace);
       fire.light.castShadow = false;
       resize();
       pace.write(writePace(pacer.pace));
+    }
+    // After any change of size, which wipes the last picture.
+    try {
+      tick(dt);
+    } catch (e) {
+      giveUp(e);
+      return;
     }
     again();
   };
@@ -642,8 +661,7 @@ async function start(): Promise<void> {
   const side = (x: number): number => clamp((x - shot.eye.x) / 8, -0.7, 0.7);
   /** Doors he has been told about. */
   const told = new Set<string>();
-  let beat = 0,
-    drawn = false,
+  let drawn = false,
     introduced = false;
   fire.light.shadow.autoUpdate = false;
   const tick = (dt: number, draw = true): void => {
@@ -763,6 +781,7 @@ async function start(): Promise<void> {
       lens.look(scene, camera, true);
     }
     lens.render();
+    blank = false;
     if (!drawn) {
       drawn = true;
       performance.mark('hubFirstFrame');
@@ -779,12 +798,15 @@ async function start(): Promise<void> {
       tick(0);
     };
     veil = 0; // Not one taken while the lights were coming up.
-    resize(PICTURE.w, PICTURE.h, 1);
-    draw();
-    // Straight away: a drawing is only there until the page is next painted.
-    copy.getContext('2d')!.drawImage(canvas, 0, 0);
-    resize();
-    draw();
+    try {
+      resize(PICTURE.w, PICTURE.h, 1);
+      draw();
+      // Straight away: a drawing is only there until the page is next painted.
+      copy.getContext('2d')!.drawImage(canvas, 0, 0);
+    } finally {
+      resize();
+      draw();
+    }
     return copy;
   };
   const nearestWay = (): Portal =>

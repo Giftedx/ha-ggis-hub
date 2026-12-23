@@ -24,6 +24,72 @@ const DOORS = [
 ];
 const WIDE = { viewport: { width: 1000, height: 640 } };
 
+/** Two seconds of nothing, that any browser can play. */
+const silence = (() => {
+  const rate = 8000,
+    wav = Buffer.alloc(44 + rate * 2, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); // Plain samples,
+  wav.writeUInt16LE(1, 22); // one channel of them,
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28);
+  wav.writeUInt16LE(1, 32); // a byte each.
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(rate * 2, 40);
+  return wav;
+})();
+
+/** Keeps count of what is drawn in each picture, in `window.pictures`. */
+const count = () => {
+  window.pictures = [];
+  window.drawn = 0;
+  const { prototype } = WebGL2RenderingContext;
+  for (const what of [
+    'drawElements',
+    'drawArrays',
+    'drawElementsInstanced',
+    'drawArraysInstanced',
+  ]) {
+    const was = prototype[what];
+    prototype[what] = function (...how) {
+      window.drawn++;
+      return was.apply(this, how);
+    };
+  }
+  const size = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+  Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
+    ...size,
+    set(w) {
+      if (this.id === 'view') window.drawn = 0; // This wipes it.
+      size.set.call(this, w);
+    },
+  });
+  const next = window.requestAnimationFrame.bind(window);
+  let late = 0;
+  // `window.slow` milliseconds longer over each, so that a slow machine can be played.
+  window.requestAnimationFrame = (then) => next((t) => then(t + (late += window.slow ?? 0)));
+  const turn = () => {
+    window.pictures.push(window.drawn);
+    window.drawn = 0;
+    next(turn); // Asked for first, so it is always the first to go.
+  };
+  next(turn);
+};
+const firstPicture = (page) =>
+  page.waitForFunction(() => performance.getEntriesByName('hubFirstFrame').length > 0, null, {
+    timeout: 60000,
+  });
+const card = (page, what) =>
+  page.evaluate((what) => {
+    const gl = document.getElementById('view').getContext('webgl2');
+    window.card ??= gl.getExtension('WEBGL_lose_context');
+    window.card[what]();
+  }, what);
+
 /** On the hub itself, a door goes straight to its game. */
 const goesTo = async (short, id, route, on = WIDE) => {
   const page = await open(on);
@@ -86,6 +152,51 @@ await report('browser', set, {
     await page.keyboard.press('Space');
     assert.equal(await sound.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'sound');
+  },
+  async 'and so does the button for the book, once the book is shut'() {
+    const page = await open(WIDE);
+    const isOpen = () => page.evaluate(() => document.getElementById('ledger').open);
+    await run(page, 0.5);
+    await page.locator('#book').click();
+    await page.locator('.shut-book').click();
+    await page.keyboard.press('Space');
+    await run(page, 0.15);
+    assert.equal(await isOpen(), false, 'it stays shut');
+    assert.ok((await at(page)).y > 0.3, 'he hops');
+    // From the keyboard it is where they left off.
+    await page.locator('#book').press('Enter');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'book');
+  },
+  async 'only the main button of a mouse does anything'() {
+    const page = await open(WIDE);
+    await run(page, 1);
+    const dog = await onScreen(page, 'tattie');
+    await page.mouse.click(...dog, { button: 'right' });
+    assert.equal(await saved(page, 'ggis_hub_book').then((b) => b.deeds.tattie), undefined);
+    await page.mouse.click(...dog);
+    await page.getByText('Good dog, Tattie.').waitFor();
+  },
+  async 'he is not heard rolling while the book is open'() {
+    const page = await open({
+      viewport: { width: 320, height: 240 },
+      search: '?q=0' + '&awake',
+      ready: false,
+      init: () => {
+        const { connect } = AudioNode.prototype;
+        AudioNode.prototype.connect = function (to, ...rest) {
+          if (this instanceof BiquadFilterNode && Math.round(this.frequency.value) === 240)
+            window.rumble = to.gain;
+          return connect.call(this, to, ...rest);
+        };
+      },
+    });
+    await firstPicture(page);
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(() => window.rumble?.value > 0.03);
+    await page.keyboard.press('b');
+    await page.waitForFunction(() => window.rumble.value < 0.002, null, { timeout: 5000 });
+    await page.context().close(); // It would go on drawing.
   },
   async 'words go up out of the way when he is standing where they would be'() {
     const page = await open(WIDE);
@@ -173,12 +284,30 @@ await report('browser', set, {
       '/wild/'
     );
     await page.getByRole('button', { name: /Back/ }).click();
+    // He is back, so the next time the page opens he has not just come out of there.
+    assert.ok(!(await page.evaluate(() => sessionStorage.getItem('ggis_hub_last_door'))), 'note');
     await run(page, 2);
     assert.equal(await page.locator('#arrive').isVisible(), false);
-    assert.equal(await page.locator('#book').isVisible(), true);
+    await page.locator('#book').waitFor(); // It fades in.
     const p = await at(page);
     assert.ok(Math.abs(p.y) < 0.01 && p.z > -3, `he is back in the room: ${JSON.stringify(p)}`);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'view');
+  },
+  async 'keys pressed on the way through a door are not kept for when he is back'() {
+    const page = await open({ ...WIDE, at: 'https://elsewhere.example/' });
+    await page.evaluate(() => window.bothy.enter('wild-haggis-survivors'));
+    await page.keyboard.press('Space'); // To hurry.
+    // And again, until there is a button to press. Nothing in the room is to answer.
+    while (!(await page.locator('#arrive').isVisible())) {
+      await page.keyboard.press('Enter');
+      await run(page, 0.1);
+    }
+    assert.deepEqual(Object.keys((await saved(page, 'ggis_hub_book')).deeds), [
+      'wild-haggis-survivors',
+    ]);
+    await page.getByRole('button', { name: /Back/ }).click();
+    await run(page, 0.05);
+    assert.equal(await page.evaluate(() => window.bothy.room.grounded), true, 'he does not hop');
   },
   'a phone goes straight in too, and it is for the game to say if it wants turning': () =>
     goesTo(...DOORS[2], { hasTouch: true }),
@@ -429,6 +558,27 @@ await report('browser', set, {
     await page.evaluate(() => window.tune.dispatchEvent(new Event('pause')));
     await page.waitForSelector('#music[aria-pressed=false]');
   },
+  async 'music that would not load can be asked for again'() {
+    const page = await open(WIDE);
+    const music = page.locator('#music');
+    let there = false;
+    await page.route('**/music/*', (route) =>
+      there ? route.fulfill({ contentType: 'audio/wav', body: silence }) : route.abort()
+    );
+    await music.click();
+    await page.getByText('The piper’s not in.').waitFor();
+    assert.equal(await music.getAttribute('aria-pressed'), 'false');
+    assert.equal((await saved(page, 'ggis_hub_settings')).music.enabled, false);
+    there = true;
+    await music.click();
+    await page.waitForFunction(
+      () => JSON.parse(localStorage.getItem('ggis_hub_book')).deeds.tune !== undefined
+    );
+    assert.equal(await music.getAttribute('aria-pressed'), 'true');
+    // The browser says so in the console, as it should.
+    const said = set.problems.findIndex((p) => p.includes('ERR_FAILED'));
+    if (said >= 0) set.problems.splice(said, 1);
+  },
   async 'the picture comes back if the card is taken away'() {
     const page = await open();
     const lost = await page.evaluate(async () => {
@@ -448,6 +598,7 @@ await report('browser', set, {
       return view.getContext('webgl2').isContextLost();
     });
     assert.equal(lost, false);
+    await page.context().close(); // It would go on drawing.
   },
   async 'less motion: the camera stays put on the way through a door'() {
     const page = await open({ ...WIDE, reducedMotion: 'reduce' });
@@ -754,6 +905,179 @@ await report('browser', set, {
     await page.waitForFunction(() => !document.body.classList.contains('flat'));
     assert.equal(await flat(), false);
     set.problems.splice(0); // It says so in the console, as it should.
+    await page.context().close(); // It would go on drawing.
+  },
+  async 'music does not start again on the plain page, where nothing can stop it'() {
+    const page = await open({
+      ...WIDE,
+      search: '?q=0' + '&awake',
+      ready: false,
+      init: () => {
+        const { play } = HTMLMediaElement.prototype;
+        HTMLMediaElement.prototype.play = function () {
+          window.tune = this;
+          return play.call(this);
+        };
+      },
+    });
+    await page.route('**/music/*', (r) => r.fulfill({ contentType: 'audio/wav', body: silence }));
+    await page.waitForFunction(
+      () => performance.getEntriesByName('hubFirstFrame').length > 0,
+      null,
+      { timeout: 60000 }
+    );
+    const turn = (hidden) =>
+      page.evaluate((hidden) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    await page.locator('#music').press('Enter');
+    await page.waitForFunction(() => window.tune && !window.tune.paused);
+    await turn(true);
+    await page.evaluate(() =>
+      document
+        .getElementById('view')
+        .getContext('webgl2')
+        .getExtension('WEBGL_lose_context')
+        .loseContext()
+    );
+    await page.waitForSelector('body.flat', { timeout: 20000 });
+    await turn(false);
+    assert.equal(await page.evaluate(() => window.tune.paused), true);
+    set.problems.splice(0); // It says so in the console, as it should.
+    await page.context().close(); // It would go on drawing.
+  },
+  async 'the room behind the book is drawn again if the window changes, or the card comes back'() {
+    const page = await open({ ...WIDE, search: '?q=0' + '&awake', ready: false, init: count });
+    await firstPicture(page);
+    await page.keyboard.press('b');
+    const settle = async () => {
+      await page.waitForFunction(
+        () => window.pictures.length > 3 && window.pictures.slice(-3).every((n) => n === 0)
+      );
+      await page.evaluate(() => (window.pictures.length = 0));
+    };
+    const again = () => page.waitForFunction(() => window.pictures.some((n) => n > 0));
+    await settle();
+    await page.setViewportSize({ width: 640, height: 900 });
+    await again();
+    await settle();
+    await card(page, 'loseContext');
+    await page.waitForTimeout(300);
+    await card(page, 'restoreContext');
+    await again();
+    await page.context().close(); // It would go on drawing.
+  },
+  async 'a slow machine is given less to draw, without a blink'() {
+    const page = await open({
+      viewport: { width: 320, height: 240 },
+      search: '?awake',
+      ready: false,
+      hasTouch: true,
+      init: count,
+    });
+    await firstPicture(page);
+    await page.evaluate(() => (window.slow = 60));
+    await page.waitForFunction(() => sessionStorage.getItem('ggis_hub_pace'), null, {
+      timeout: 60000,
+    });
+    const seen = await page.evaluate(() => window.pictures.length);
+    await page.waitForFunction((n) => window.pictures.length > n + 2, seen);
+    const least = await page.evaluate((n) => Math.min(...window.pictures.slice(n - 5)), seen);
+    assert.ok(least > 0, 'every one of them has the room in it');
+    await page.context().close(); // It would go on drawing.
+  },
+  async 'shadows are there in the first picture after the card comes back'() {
+    const page = await open({ ...WIDE, init: count });
+    await run(page, 3);
+    const one = () =>
+      page.evaluate(() => {
+        window.drawn = 0;
+        window.bothy.tick(0);
+        return window.drawn;
+      });
+    const costs = [];
+    for (let i = 0; i < 7; i++) costs.push(await one());
+    const all = Math.max(...costs);
+    while ((await one()) !== all); // The next one is without.
+    await card(page, 'loseContext');
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (window.pictures.length = 0));
+    await card(page, 'restoreContext');
+    // It gets itself ready between two pictures, so the first may be the second here.
+    await page.waitForFunction(() => window.pictures.filter((n) => n > 0).length > 1);
+    const first = await page.evaluate(() =>
+      Math.max(...window.pictures.filter((n) => n > 0).slice(0, 2))
+    );
+    assert.ok(first >= all, `${first} of ${all}: ${costs}`);
+    await page.context().close(); // It would go on drawing.
+  },
+  async 'a postcard that goes wrong leaves the room its own size'() {
+    const page = await open({
+      ...WIDE,
+      init: () => {
+        const { drawImage } = CanvasRenderingContext2D.prototype;
+        CanvasRenderingContext2D.prototype.drawImage = function (what, ...where) {
+          if (what.id === 'view') throw new Error('no');
+          return drawImage.call(this, what, ...where);
+        };
+      },
+    });
+    await page.evaluate(() => window.bothy.did('coo'));
+    const size = () => page.evaluate(() => [window.view.width, window.view.height]);
+    const was = await size();
+    await page.keyboard.press('b');
+    await page.getByRole('button', { name: 'Make a postcard' }).press('Enter');
+    await page.waitForTimeout(3000);
+    assert.deepEqual(await size(), was);
+  },
+  async 'sounds that nobody could hear are not kept for later'() {
+    const page = await open({
+      ...WIDE,
+      init: () => {
+        // As on a phone, where a finger that is still down is not yet leave to make a noise.
+        const { resume } = AudioContext.prototype;
+        window.leave = false;
+        window.started = 0;
+        AudioContext.prototype.resume = function () {
+          return window.leave ? resume.call(this) : Promise.resolve();
+        };
+        window.AudioContext = class extends AudioContext {
+          constructor() {
+            super();
+            void this.suspend();
+            window.ctx = this;
+          }
+        };
+        const { start } = AudioBufferSourceNode.prototype;
+        AudioBufferSourceNode.prototype.start = function (...when) {
+          window.started++;
+          return start.apply(this, when);
+        };
+      },
+    });
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(400);
+    const started = () => page.evaluate(() => window.started);
+    const was = await started();
+    await run(page, 8);
+    assert.ok((await started()) - was < 4, `${(await started()) - was} more`); // The wind in the doors.
+    await page.evaluate(() => (window.leave = true));
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.press('Shift');
+    await page.waitForFunction(() => window.ctx.state === 'running');
+    const then = await started();
+    await run(page, 3);
+    assert.ok((await started()) > then, 'and now they are heard');
+    // Out of sight and straight back.
+    await page.evaluate(() => {
+      for (const hidden of [true, false]) {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+    });
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => window.ctx.state), 'running');
   },
   async 'if the drawing breaks half way, the doors are plain links'() {
     const page = await open({ ...WIDE, search: '?q=0', ready: false });
@@ -775,10 +1099,18 @@ await report('browser', set, {
     await page.waitForURL((u) => u.pathname === '/wild/');
     set.problems.splice(0); // It says so in the console, as it should.
   },
+  async 'letters that never come do not keep anybody waiting'() {
+    await open({
+      init: () => {
+        document.fonts.load = () => new Promise(() => undefined);
+      },
+    });
+  },
   async 'an address that leads nowhere comes here, and is told so'() {
     const page = await open({ search: 'nae/such/place?q=0', ready: false });
     await page.getByText('There’s no door by that name.').waitFor({ timeout: 60000 });
     assert.equal(new URL(page.url()).pathname, '/');
+    await page.context().close(); // It would go on drawing.
   },
   async 'no scripts: the names, the pictures and the ways in are there'() {
     const page = await open({ ready: false, javaScriptEnabled: false });
