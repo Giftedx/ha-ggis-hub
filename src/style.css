@@ -241,10 +241,6 @@ a {
   color: #f2d3b3;
   white-space: nowrap;
 }
-#doors em {
-  display: none;
-  font-style: normal;
-}
 /* The doorway: an arch, with its door's paint round it. */
 #doors img {
   position: absolute;
@@ -477,13 +473,6 @@ body.flat .tools {
     padding: calc(10px + var(--top)) calc(12px + var(--right)) 10px calc(16px + var(--left));
   }
 }
-/* It would be no use on this screen, and it is better to know before going. */
-#doors > .desk em {
-  display: block;
-  font-size: 13px;
-  line-height: 1.15;
-  color: #f2d3b3;
-}
 /* A big screen is looked at from further off. */
 @media (min-width: 1800px) and (min-height: 900px) {
   header,
@@ -567,8 +556,7 @@ body.flat .tools {
   #doors > * {
     flex: 0 1 auto;
   }
-  #doors img,
-  #doors > .desk em {
+  #doors img {
     display: none;
   }
   #doors span {

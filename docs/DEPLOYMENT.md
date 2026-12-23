@@ -2,9 +2,9 @@
 
 The site is static files on Cloudflare Pages. There is no server and no database.
 
-**The 3D bothy is not live yet.** It waits for the remakes of Wild Haggis Survivors and Just Five More
-Minutes. Roll 'n' Haggis is ready. What is live is the first hub, with the older versions of those two.
-Delete this paragraph when that changes.
+**The 3D bothy is not live yet.** It waits for the remake of Wild Haggis Survivors. The other two games
+are ready. What is live is the first hub, with older versions of Wild Haggis Survivors and Just Five More
+Minutes. Delete this paragraph when that changes.
 
 | Address | What |
 |---|---|

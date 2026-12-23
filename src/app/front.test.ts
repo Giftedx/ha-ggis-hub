@@ -30,10 +30,6 @@ describe('the page before any script runs', () => {
     expect(facts(SHUT, 'x')).not.toContain('Just Five More Minutes');
   });
 
-  it('says which game a phone cannot play', () => {
-    expect(page.match(/Needs a computer/g)).toHaveLength(1);
-  });
-
   it('tells a search engine about every game', () => {
     const { hasPart, description } = JSON.parse(/ld\+json">(.+?)<\/script>/s.exec(page)![1]!) as {
       hasPart: { name: string; url: string }[];

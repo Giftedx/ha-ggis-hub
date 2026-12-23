@@ -30,13 +30,13 @@ Light does most of the work.
 
 The page around the room uses few colours, set in `src/style.css`:
 
-| Name | Value | Use |
-|---|---|---|
-| ink | `#fff1d6` | Words |
-| dim | `#e6cdb0` | Quieter words |
-| night | `#13090f` | Behind everything |
+| Name  | Value     | Use                                                    |
+| ----- | --------- | ------------------------------------------------------ |
+| ink   | `#fff1d6` | Words                                                  |
+| dim   | `#e6cdb0` | Quieter words                                          |
+| night | `#13090f` | Behind everything                                      |
 | ember | `#ffb454` | Focus rings, switches that are on, the dot in the name |
-| oak | `#4d251b` | The signboards |
+| oak   | `#4d251b` | The signboards                                         |
 
 Each door's own paint goes round the picture on its signboard: ice blue, heather purple, and the
 cream gloss of a bedroom door.
@@ -68,7 +68,6 @@ Both are served from this site. What the bothy says is 17 px or more. Signboards
   nails, and an arched look through the door let into the end of it. It says what the game is. On a
   phone, where the doors themselves are out of the picture, the arch stands on the board instead.
 - A board lifts, and its arch lights up, when he is near its door or when it is pointed at.
-- A game that needs a computer says so on its board, to anyone who is not at one.
 - `node scripts/shots.mjs docs look` retakes the pictures from the places themselves.
 
 ## The haggis
@@ -102,11 +101,11 @@ Each place is a stand-in for that game's own title screen, so walking through fe
 arriving. When a game changes its look, change the place to match. It must be drawn well
 enough to be gone into, and it must not be a picture on a card.
 
-| Door | Place |
-|---|---|
-| Roll 'n' Haggis | A summit in fresh snow, with the Chef and his net |
-| Wild Haggis Survivors | A moor at dusk: a domed hill, a burning cairn, a wild haggis going round it clockwise |
-| Just Five More Minutes | A bedroom at sunset in October 2004, with the game on a beige computer |
+| Door                   | Place                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| Roll 'n' Haggis        | A summit in fresh snow, with the Chef and his net                                     |
+| Wild Haggis Survivors  | A moor at dusk: a domed hill, a burning cairn, a wild haggis going round it clockwise |
+| Just Five More Minutes | A bedroom at sunset in October 2004, with the game on a beige computer                |
 
 ## Coming back
 
@@ -144,11 +143,11 @@ The glen out of the window keeps the time of year, by the visitor's own calendar
 Scotland (`LOOKS` in `src/bothy/outside.ts`). The sun, the sky and the light in the room do not change
 with it. `?season=winter`, `spring`, `summer` or `autumn` shows one early.
 
-| Months | Out of the window |
-|---|---|
-| December to February | Snow down to the loch, and a little falling |
-| March to May | Gorse, larches in new green, snow left on the tops |
-| June to August | Heather. The share card and the still are of this one |
+| Months                | Out of the window                                        |
+| --------------------- | -------------------------------------------------------- |
+| December to February  | Snow down to the loch, and a little falling              |
+| March to May          | Gorse, larches in new green, snow left on the tops       |
+| June to August        | Heather. The share card and the still are of this one    |
 | September to November | Bracken the colour of the coo, and the larches gone gold |
 
 ## Days
@@ -157,12 +156,12 @@ A few days are kept, by the visitor's own calendar (`src/app/almanac.ts`). It is
 the big beam and a line to go with it. The light changes only at Hogmanay. `?on=andrew`, `yule`,
 `hogmanay` or `burns` shows a day early.
 
-| Days | What |
-|---|---|
-| 30 November | Saltires |
+| Days                     | What                                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 30 November              | Saltires                                                                                                                          |
 | 18 December to 5 January | A string of coloured lights that come and go slowly. On the summit the Chef has a red hat on, and there is a tree, as in his game |
-| 31 December to 2 January | The lights, and it is [night](#night) all day |
-| 25 January | Saltires and tartan by turns |
+| 31 December to 2 January | The lights, and it is [night](#night) all day                                                                                     |
+| 25 January               | Saltires and tartan by turns                                                                                                      |
 
 ## Night
 
@@ -214,8 +213,7 @@ It is always dawn here, except at the bells and for whoever fills the book. Keep
 ## Words
 
 Plain and short, with a light Scots accent: "bothy", "neep", "coo", "wee". Say what happens.
-A warning says what is needed ("It needs a mouse, a keyboard and a wide screen.") and leaves
-the choice to the visitor.
+When something will not work, say what it is and leave the visitor a way on.
 
 Going up to an open door says what the game is, once, in one line. The lines are in
 `src/bothy/plan.ts`.

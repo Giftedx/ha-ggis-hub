@@ -10,8 +10,6 @@ export interface HubGameDefinition {
   readonly title: string;
   readonly status: HubGameStatus;
   readonly launch: HubGameLaunchTarget;
-  /** Unplayable without a mouse, a keyboard and a window at least 900 px wide. */
-  readonly needsDesk?: true;
 }
 
 export const WILD_HAGGIS_SURVIVORS_GAME_ID = 'wild-haggis-survivors';
@@ -31,7 +29,6 @@ export const HUB_GAME_REGISTRY: readonly HubGameDefinition[] = [
     title: 'Just Five More Minutes',
     status: 'playable',
     launch: { kind: 'route', target: '/just-five-more-minutes/' },
-    needsDesk: true,
   },
   {
     // To shut this door again, make it 'coming-soon' with launch 'none': the

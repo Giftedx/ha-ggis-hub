@@ -9,10 +9,3 @@ export const isHub = (hostname: string): boolean =>
 
 export const wayTo = (door: Pick<DoorPlan, 'route'>, onHub: boolean): string =>
   (onHub ? '' : HOME) + (door.route ?? '/');
-
-/** Whether this game would be no use on the screen it has been asked for on. */
-export const tooSmallFor = (
-  door: Pick<DoorPlan, 'needsDesk'>,
-  touchy: boolean,
-  width: number
-): boolean => door.needsDesk && (touchy || width < 900);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHub, tooSmallFor, wayTo } from './ways.ts';
+import { isHub, wayTo } from './ways.ts';
 
 describe('where a door goes', () => {
   it('knows its own addresses, and nobody else’s that look like them', () => {
@@ -28,13 +28,5 @@ describe('where a door goes', () => {
     expect(wayTo({ route: '/wild/' }, false)).toBe('https://ha.ggis.xyz/wild/');
     expect(wayTo({ route: null }, true)).toBe('/');
     expect(wayTo({ route: null }, false)).toBe('https://ha.ggis.xyz/');
-  });
-
-  it('warns on a phone, a touch screen or a narrow window, but only for a game that needs a desk', () => {
-    const desk = { needsDesk: true };
-    expect(tooSmallFor(desk, false, 900)).toBe(false);
-    expect(tooSmallFor(desk, false, 899)).toBe(true);
-    expect(tooSmallFor(desk, true, 1400)).toBe(true);
-    expect(tooSmallFor({ needsDesk: false }, true, 320)).toBe(false);
   });
 });

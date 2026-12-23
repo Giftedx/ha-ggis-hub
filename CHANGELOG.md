@@ -102,8 +102,7 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - What the hub remembers can be emptied, from the last page of the book.
 - **A third door: Roll 'n' Haggis**, at `/roll/`.
 - The page opens on its name, big and across the middle, until the room behind it is lit.
-- On a phone the opening goes past every door, because they do not fit in the picture afterwards. A
-  game that needs a computer says so on its signboard.
+- On a phone the opening goes past every door, because they do not fit in the picture afterwards.
 - A second click on a signboard goes straight to the game, and a tap on the way through a door speeds
   it up. Someone who has not moved after half a minute is told again how to.
 - An address that leads nowhere says so, and offers the doors.
@@ -144,7 +143,6 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 - The game is sent for while he is still rolling to its door, unless the visitor is saving data.
 - Stones are smooth instead of cut, and the edges of everything are cleaner.
 - A slow machine is remembered until the tab is closed, so it does not have to be found out twice.
-- A game that needs a mouse and a wide screen says so on a phone before you go in.
 - `build:all` fails if a door would open on nothing.
 
 ### Removed
@@ -226,7 +224,7 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
   `dist/__version` with hub git/package state plus mounted-game source/build provenance, and
   `build:all` rewrites it after `/wild/` and `/just-five-more-minutes/` are mounted so future
   production reviews can read commits directly instead of inferring from asset hashes. `pnpm run
-  production:check` / `haggis-eval production` now probe `ha.ggis.xyz`, the `ggis.xyz` redirect,
+production:check` / `haggis-eval production` now probe `ha.ggis.xyz`, the `ggis.xyz` redirect,
   security headers/CSP, immutable hashed hub + mounted-game assets, source-map absence, `/wild/`,
   `/just-five-more-minutes/`, and `/__version`; the gate stays opt-in because live production can
   legitimately lag a branch under review.
@@ -242,14 +240,14 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 - **Un-blinded the release gate: `hub-wasm` is back in both the test and coverage gates, and a
   stale assertion it was hiding is fixed.** The `rust` gate ran `cargo test --workspace --exclude
-  hub-wasm` and `rust-cov` ran `cargo llvm-cov --workspace --exclude hub-wasm`, on a comment
+hub-wasm` and `rust-cov` ran `cargo llvm-cov --workspace --exclude hub-wasm`, on a comment
   claiming the crate "cannot run as a native unit test." That was false — its boundary modules
   (`handle`, `snapshot_view`, `room_def`) are ordinary Rust with native `#[cfg(test)]` suites — and
   the exclusion was load-bearing: `cargo test --workspace` was **red**. `snapshot_view`'s
   `header_fields_round_trip` still asserted `door_count == 2`, stale since Just Five More Minutes
   became the third door (the first room ships 3: wild-haggis-survivors, just-five-more-minutes,
   future-bothy; `sim.rs`'s own test already asserts 3). A failing test that the gate could never
-  see is the worst of both worlds — broken *and* green. Corrected the assertion to 3, dropped
+  see is the worst of both worlds — broken _and_ green. Corrected the assertion to 3, dropped
   `--exclude hub-wasm` from both gates, and rewrote the false rationale comments. Re-including
   `hub-wasm` in the 100%-line/100%-function coverage gate surfaced five uncovered surfaces in
   `handle.rs` (`snapshot_ptr`, `error_message_ptr`, `hub_core_api_version`, and both `replay_run`
@@ -607,7 +605,7 @@ The detailed development log for this release is below.
 ## [Unreleased] — 2026-05-28 test: regression guard for interact bit + faithful FakeAudio src getter
 
 - **`src/hub/bothy-module.test.ts`**: added `includes the interact bit when keyboard axis and interact
-  are both active` — the exact case the `samplePackedInput` early-return bug (fixed in ed418fa) would
+are both active` — the exact case the `samplePackedInput` early-return bug (fixed in ed418fa) would
   have silently broken. Verifies packed bits = 17 (right=0b00001 + interact=0b10000).
 - **`src/app/music.test.ts`**: updated `FakeAudio.src` to simulate the browser
   `HTMLAudioElement.src` getter behaviour: assignment stores relative path, getter returns
@@ -638,6 +636,7 @@ The detailed development log for this release is below.
 ## [Unreleased] — 2026-05-27 fix: code-review findings (dead fields, tests, comment hygiene)
 
 Fixed 10 issues from post-merge code review across Rust + TypeScript layers:
+
 - **`crates/hub-wasm/src/handle.rs`**: removed dead `log_writer` field (`Option<LogWriter>`, always `None`),
   stale `new()` initialiser, and unreachable `if let Some(writer)` block in `tick()`.
   Stale module-doc migration comment removed.
@@ -660,6 +659,7 @@ Fixed 10 issues from post-merge code review across Rust + TypeScript layers:
 ## [Unreleased] — 2026-05-27 chore: whs-bothy Rule 5 compliance + dead DOOR_OPEN removal
 
 Completed palette discipline sweep across the three remaining render files:
+
 - **`src/render/whs-bothy.ts`**: 10 inline hex values in draw functions promoted to named
   constants at top of file — `SUN_WARM/HALO/CORE/BRIGHT` (window bay sun glow shades),
   `LOCKED_FRAME/HANDLE` (locked door state), `RUG_WOOD_MID/LIGHT/EMBER` (rug body colours).
@@ -677,6 +677,7 @@ Completed palette discipline sweep across the three remaining render files:
 
 Brought all draw functions into compliance with rules.md Rule 5 ("inline hex
 is acceptable ONLY inside a named constant block — never inside draw logic"):
+
 - **`WINDOW_VIEW` const** added near PX: 6 highland landscape colours for the
   through-the-window sky + mountain scene (skyDeep, skyMid, horizonPeach,
   horizonAmber, mountainShadow, mountainDeep). Deliberately off-palette from the
@@ -697,13 +698,14 @@ Zero inline hex remain in any draw function across all render files.
 
 Three cleanup commits removing unreachable colour constants that accumulated
 during the mascot redesign and scene evolution:
+
 - **`src/render/canvas-room.ts` PX const**: trimmed from 56 tokens to 17 live ones.
   Removed `hag*` (7 tokens — mascot-specific, now in `BOTHY_HAGGIS_PALETTE`), all stone
   shadow/dark/mid variants, floor mid/light/seam/knot/litWash, `woodCold`/`woodColdShade`,
   iron/brass handle tokens, `flameCore`/`flameOuter`/`ember`, `eyePupil`, `legDark`,
   `haloWarm`, door-sign tokens, and `promptText`. Zero references in draw functions.
 - **`src/render/palette.ts` RAMPS**: trimmed from 16 to 6 live tokens. Entire `stoneDark/
-  stoneDeep/stoneMid/stoneLit` ramp removed (unused); `woodMid`/`woodLit` removed;
+stoneDeep/stoneMid/stoneLit` ramp removed (unused); `woodMid`/`woodLit` removed;
   all four `hag*` fur tokens (`hagDeep/hagDark/hagMid/hagLit`) removed — WHS-era ginger
   ramp, superseded by the Wee Chieftain design which uses `BOTHY_HAGGIS_PALETTE` directly.
 - **`src/render/palette.ts` PALETTE**: removed 11 dead tokens: `haggisHairLit/Mid`,
@@ -720,6 +722,7 @@ during the mascot redesign and scene evolution:
 
 Seven doc accuracy fixes across docs, source comments, and the design system following the
 oat-cutaway and tied-casing removal:
+
 - **ADR-0006**: mascot implementation note updated from "asymmetric tied end with tartan-twine
   collar, oat flecks, warm off-centre oat patch" to match current design (oat flecks +
   seam texture + eyelid arcs + bold brows + wide confident smile).
@@ -766,6 +769,7 @@ centre); right glint to cx=19.28. All 219 tests pass (no tests pinned pupil coor
 ## [Unreleased] — 2026-05-27 design: sync og.svg social card with current Wee Chieftain
 
 og.svg had accumulated significant drift from bothy-haggis.ts across multiple mascot redesign rounds:
+
 - Right pupil wall-eyed (cx=9.7) — fixed to converging gaze (cx=6.4, matching code fix)
 - Eyes undersized: outline 4.2→4.8, white 3.4→4.0, pupil 1.45→2.2
 - Eye centres shifted to match code: left -7.2→-6.2, right +8.3→+7.2
@@ -776,8 +780,8 @@ og.svg had accumulated significant drift from bothy-haggis.ts across multiple ma
 - Cutaway in old position (no offset) → current position (offsetX≈3, cutawayY=7)
 - 3 stale oat flecks removed from casing group; crumb dark corrected to code positions
 - Left-end pucker stroke removed; casing seam alphas corrected to match code
-DESIGN.md: face-zone rule updated; pupil convergence rule + social-card sync rule added.
-og.png regenerated via pnpm rasterize:og.
+  DESIGN.md: face-zone rule updated; pupil convergence rule + social-card sync rule added.
+  og.png regenerated via pnpm rasterize:og.
 
 ## [Unreleased] — 2026-05-27 design: Wee Chieftain storybook scale + face completion
 
@@ -846,6 +850,7 @@ tracks `globalAlpha` assignments in the call log. 219 vitest (was 218). Bundle 5
 Pushed 147 commits to origin/main (202e0c0 → de796b0).
 
 ### Changed
+
 - **`WRITEUP.md`** — vitest count 214 → 218.
 - **`docs/architecture/testing-strategy.md`** — vitest count 214 → 218 in two places.
 
@@ -889,10 +894,12 @@ signature round-trip), `ListSlices` (alphabetical output), `Build` with
 `StatusError` gate.
 
 ### Added
+
 - **`scripts/render-wario-share-audio.mjs`** — one-shot music rasterizer (committed).
 - **`scripts/smoke-music-toggle.mjs`** — music toggle browser smoke (committed).
 
 ### Changed
+
 - **`src/render/canvas-room.ts`** — `drawMantelInscription` added; called in fallback path.
 - **`src/render/canvas-room.test.ts`** — 4 new tests (mantel inscription ×2, transform balance ×2).
 - **`DESIGN.md`** — mantel-inscription shipped; inscriptions-spent: 2/2.
@@ -917,9 +924,11 @@ Chromium now runs 7 smokes (6 core + a11y). Firefox and WebKit each run 6 core s
 All count references updated across 11 files.
 
 ### Added
+
 - **`scripts/smoke-locked-door.mjs`** — locked-door browser smoke.
 
 ### Changed
+
 - **`scripts/run-browser-smokes.mjs`** — `smoke-locked-door.mjs` added to core smoke list.
 - **`tools/haggis-eval/internal/cmd/browser.go`** — comment updated to list 7 smokes.
 - **`tools/haggis-eval/internal/cmd/multi_browser.go`** — comment: 5 → 6 core smokes.
@@ -945,9 +954,11 @@ slices.json pre-merge description, and Go gate comments in browser.go +
 multi_browser.go.
 
 ### Added
+
 - **`scripts/smoke-reduced-motion.mjs`** — reduced-motion browser smoke.
 
 ### Changed
+
 - **`scripts/run-browser-smokes.mjs`** — `smoke-reduced-motion.mjs` added to core
   smoke list (before the chromium-only a11y conditional).
 - **`tools/haggis-eval/internal/cmd/browser.go`** — comment updated to list 6 smokes.
@@ -969,6 +980,7 @@ applied in `eslint.config.js` so the TypeScript parser runs without TS project m
 type-checking from `tsc --noEmit` and the ESLint project service. Previously unregistered.
 
 ### Changed
+
 - **`package.json`** — `lint` target: `src/ vite.config.ts` → `src/ scripts/ vite.config.ts`.
 - **`eslint.config.js`** — new `scripts/**/*.mjs` config block: `disableTypeChecked` +
   `projectService: false`.
@@ -984,6 +996,7 @@ predated the `.prettierrc` + `pnpm fmt:check` gate added on 2026-05-27. Updated 
 accurately describe what ships.
 
 ### Fixed
+
 - **`docs/README.md`** — `prettier.config.js` entry replaced with current `.prettierrc`
   description and `pnpm fmt:check` gate reference.
 
@@ -998,9 +1011,11 @@ in the same commit. `.prettierignore` added to exclude `src/generated/`
 style across both source and script surfaces.
 
 ### Added
+
 - **`.prettierignore`** — excludes `src/generated/` and `dist/`.
 
 ### Changed
+
 - **`package.json`** — `fmt:check` glob: `"src/**/*.ts" "scripts/**/*.mjs"`.
 - **21 `scripts/*.mjs` files** — prettier-formatted.
 - **`docs/foundation/07-quality-gates.md`** — prettier promotion note updated to reflect expanded glob.
@@ -1015,10 +1030,12 @@ files (`internal/cmd/browser.go`, `internal/cmd/visual.go`) were not
 gofmt-clean; formatted in the same commit.
 
 ### Added
+
 - **`.github/workflows/ci.yml`** — `Lint and test haggis-eval` step: gofmt
   check, go vet, go test with 120s timeout.
 
 ### Fixed
+
 - **`tools/haggis-eval/internal/cmd/browser.go`** — gofmt.
 - **`tools/haggis-eval/internal/cmd/visual.go`** — gofmt.
 
@@ -1034,6 +1051,7 @@ previously hung for the full 10-minute Go test default on cold cache; now
 completes in ~2.8s.
 
 ### Fixed
+
 - **`tools/haggis-eval/internal/gate/gate.go`** — `cmd.WaitDelay = 2 * time.Second`.
 
 ---
@@ -1047,10 +1065,12 @@ no compilation required. `TestRegistry_containsAllSlicesProjectGates` in
 fulfilling its stated purpose of guarding against silent dispatch drift.
 
 ### Fixed
+
 - **`tools/haggis-eval/internal/cmd/slice_test.go`** — 6 missing gate IDs
   added to registry completeness guard.
 
 ### Added
+
 - **`tools/haggis-eval/internal/gate/gate_test.go`** — `TestRunWithEnvPassesEnvToSubprocess`.
 
 ---
@@ -1063,6 +1083,7 @@ CI comment "21 gate groups" corrected to "15 gate subcommands / 24 individual
 checks".
 
 ### Fixed
+
 - **`tools/haggis-eval/slices.json`** — `rust-cov` and `multi-browser`
   added to `release` slice; `pre-merge` description updated.
 - **`.github/workflows/ci.yml`** — gate count comment corrected.
@@ -1163,6 +1184,7 @@ Scans Cargo.lock (64 packages), pnpm-lock.yaml (208 packages), and go.mod (1 pac
 the OSV vulnerability database. CI updated: `google/osv-scanner-action/osv-installer@v2`.
 
 Initial scan found 3 vulnerabilities across 2 packages:
+
 - **Go stdlib 1.22**: GO-2025-3750 + GO-2025-3956 — fixed by upgrading go.mod + CI to Go 1.24.
 - **wasmi 0.45.0**: GHSA-g4v2-cjqp-rfmq (CVSS 8.4) — fixed version (0.47.1) is yanked;
   next release is 2.0.0-beta.2 (pre-release). Documented exception in `osv-scanner.toml`
@@ -1497,7 +1519,7 @@ Typography block + dawn radial + vignette + frame are unchanged. Removed the unu
 
 ## [Unreleased] — 2026-05-25 feat: bothy haggis as tied-pudding-with-eyes (`bothy-haggis.ts`)
 
-Six earlier haggis attempts in the same working tree failed the bar — procedural drawer keyed to `public/og.svg` ("lumpy / icicle-maned"), hand-painted pixel sprite at scale 3 ("brown loaf"), port of the WHS in-game drawer (rejected as a cross-game copy), 3/4-russet "Highland mammal" ("corn dog with a bib"), radial fur spikes ("sea urchin"), and scalloped fluff ("Furby in cosplay"). All six designed AROUND the haggis. The breakthrough: the wild haggis is a folk gag about the FOOD coming alive — so the creature's shape language has to *be* the dish (a stuffed sack tied with twine at the top), with eyes, legs, and the canonical asymmetric-leg drift.
+Six earlier haggis attempts in the same working tree failed the bar — procedural drawer keyed to `public/og.svg` ("lumpy / icicle-maned"), hand-painted pixel sprite at scale 3 ("brown loaf"), port of the WHS in-game drawer (rejected as a cross-game copy), 3/4-russet "Highland mammal" ("corn dog with a bib"), radial fur spikes ("sea urchin"), and scalloped fluff ("Furby in cosplay"). All six designed AROUND the haggis. The breakthrough: the wild haggis is a folk gag about the FOOD coming alive — so the creature's shape language has to _be_ the dish (a stuffed sack tied with twine at the top), with eyes, legs, and the canonical asymmetric-leg drift.
 
 This drawer commits to that: pear/teardrop sack body in peat-tan, a cinched neck with three cream-oat twine wraps at the top, two outward-flopping "fabric ears" of gathered cloth above the tie, two forward eyes + small dark muzzle + smile on the upper-front of the sack, four leg stubs at the bottom with ONE SIDE noticeably shorter than the other (the tourist-canon drift), knobbly stitching strokes inside, dawn rim highlight along the upper curve. Native ≈ 50 wide × 50 tall; runtime scale 3 → ~150-wide presence.
 
@@ -1604,7 +1626,7 @@ node scripts/run-a11y-gate.mjs 22/22 checks
 
 Three bugs fixed in a single session-driven audit:
 
-1. **Tap-zone / visual-door offset** — `pointerdown` previously hit-tested against raw sim world bounds (0–1000 scale). `snapDoorToWall` shifts the painted door ~10 px rightward into the wall mass; on mobile the ~10-pixel gap between where the door *looks* and where it *responds* was a real miss. Fixed by exporting `computeVisualDoorBounds` from `canvas-room.ts`, which applies `scaleDoorBounds → doorSide → snapDoorToWall` and returns visual pixel coordinates. `pointerdown` now converts the pointer event to logical canvas coords (DPR-corrected) and hit-tests against these visual bounds.
+1. **Tap-zone / visual-door offset** — `pointerdown` previously hit-tested against raw sim world bounds (0–1000 scale). `snapDoorToWall` shifts the painted door ~10 px rightward into the wall mass; on mobile the ~10-pixel gap between where the door _looks_ and where it _responds_ was a real miss. Fixed by exporting `computeVisualDoorBounds` from `canvas-room.ts`, which applies `scaleDoorBounds → doorSide → snapDoorToWall` and returns visual pixel coordinates. `pointerdown` now converts the pointer event to logical canvas coords (DPR-corrected) and hit-tests against these visual bounds.
 
 2. **`createAppModel()` error isolation** — `createAppModel()` was called after `createShell()` / `root.replaceChildren()` inside a single try block, meaning a throw inside `createAppModel()` would hit the catch block before `shell` was valid (fallback status text would silently do nothing). Fixed by wrapping `createAppModel()` in its own early try-catch (returns on error), then assigning `const shell = createShell(model)` outside the main try — TypeScript's definite-assignment analysis is now satisfied and the error boundary is correct.
 
@@ -2174,10 +2196,10 @@ Acting on today's prior reflection: the visual gate's 3-bit Linux-vs-Windows del
 
 ### Net effect
 
-| Site            | Distance before recapture | Distance after recapture |
-|-----------------|---------------------------|--------------------------|
-| Linux CI        | 3 / 8 (37%)               | 0 / 8 (0%)               |
-| Windows local   | 0 / 8 (0%)                | 3 / 8 (37%)              |
+| Site          | Distance before recapture | Distance after recapture |
+| ------------- | ------------------------- | ------------------------ |
+| Linux CI      | 3 / 8 (37%)               | 0 / 8 (0%)               |
+| Windows local | 0 / 8 (0%)                | 3 / 8 (37%)              |
 
 Same symmetric 3-bit cross-platform delta — but on the side that matters less. CI gets the clean reading; Windows dev-machine retains comfortable headroom.
 
@@ -2233,7 +2255,7 @@ Today's three earlier commits aligned the high-traffic docs (CHANGELOG, plan, RE
 
 ### Not changed (intentional)
 
-- `CHANGELOG.md` past entries — historical record; "14 gates green" / "Lighthouse outstanding" claims in older entries are correct *at the time they were written*. Don't rewrite history.
+- `CHANGELOG.md` past entries — historical record; "14 gates green" / "Lighthouse outstanding" claims in older entries are correct _at the time they were written_. Don't rewrite history.
 - `docs/plans/2026-05-22-ha-ggis-hub-foundation.md` — already marked archived; Lighthouse perf targets inside it are part of the historical foundation plan.
 - `docs/archive/*` — archived content stays as captured.
 
@@ -2245,13 +2267,13 @@ Calibrated the paint-timing budgets in `perf-budgets.json` from "guesses with 30
 
 - **`perf-budgets.json` `paint.max_ms`** — sourced from two Linux GitHub-hosted runner samples (CI runs 26350318616 + 26350764592, 6 sample points per metric, three-sample median per run):
 
-  | Metric                  | Linux median | Was   | Now   | Tightening |
-  |-------------------------|--------------|-------|-------|------------|
-  | firstContentfulPaint    | 44 ms        | 1200  | 200   | 6.0x       |
-  | largestContentfulPaint  | 44 ms        | 2000  | 200   | 10.0x      |
-  | hubFirstFrame           | 53 ms        | 2500  | 300   | 8.3x       |
-  | domContentLoaded        | 27 ms        | 1000  | 150   | 6.7x       |
-  | loadEvent               | 28 ms        | 2000  | 150   | 13.3x      |
+  | Metric                 | Linux median | Was  | Now | Tightening |
+  | ---------------------- | ------------ | ---- | --- | ---------- |
+  | firstContentfulPaint   | 44 ms        | 1200 | 200 | 6.0x       |
+  | largestContentfulPaint | 44 ms        | 2000 | 200 | 10.0x      |
+  | hubFirstFrame          | 53 ms        | 2500 | 300 | 8.3x       |
+  | domContentLoaded       | 27 ms        | 1000 | 150 | 6.7x       |
+  | loadEvent              | 28 ms        | 2000 | 150 | 13.3x      |
 
   Headroom calculation: each budget sits at ~3-5x the observed Linux median, absorbing the ~30% sample-to-sample variance the runs show without leaving room for a 2x+ regression to pass. Local Windows medians sit at ~35-44ms across all five metrics — comfortably under at ~10-25% of budget.
 
@@ -2274,7 +2296,7 @@ Two carry-forward items closed in one session: (1) the canvas-aware paint metric
 
 - **`src/main.ts`** — after `room.render()` issues the first scene's draw commands, schedule `requestAnimationFrame(() => performance.mark('hub:firstFrame'))`. The mark fires inside the rAF callback so the compositor has posted the frame to the screen by then. This is the canvas-aware paint metric the bothy needed: chrome's built-in LCP heuristic doesn't score the canvas as a "contentful element" until something paints into it, but the canvas is blank until WASM boots + the first render call — so LCP collapses to FCP at whatever DOM text the page ships. `hub:firstFrame` measures the actual "you can see the bothy" moment a visitor experiences.
 - **`scripts/smoke-paint-timing.mjs`** — `measureOnce` now reads `performance.getEntriesByName('hub:firstFrame', 'mark')` alongside the W3C paint + navigation entries. Median across 3 samples asserted against `paint.max_ms.hubFirstFrame`.
-- **`perf-budgets.json` `paint.max_ms.hubFirstFrame`** — 2500ms (looser than LCP/load because it sits chronologically *after* WASM boot, which on slow CI runners can be ~1s). Local Windows median: 37–43ms (~2% of budget).
+- **`perf-budgets.json` `paint.max_ms.hubFirstFrame`** — 2500ms (looser than LCP/load because it sits chronologically _after_ WASM boot, which on slow CI runners can be ~1s). Local Windows median: 37–43ms (~2% of budget).
 
 ### Added — `slice <name>` subcommand and bundle config
 
@@ -2364,7 +2386,7 @@ Closed the three art gaps flagged in WRITEUP.md against the locked Highland Dawn
 
 ### Removed
 
-- **`src/render/whs-haggis.ts`** — superseded by `canon-haggis.ts`. The WHS classic sprite (cute smiling face, white eyes, golden-brown procedural body) was a stand-in while the family canon was being clarified. ADR-0006 + [`reference_whs_haggis_drawer`](C:\Users\aggis\.claude\projects\C--Users-aggis-dev-active-ha-ggis-hub\memory\reference_whs_haggis_drawer.md) memory note (procedural-not-pixel-art) carried over into the new drawer; only the WHS-specific shape logic was dropped.
+- **`src/render/whs-haggis.ts`** — superseded by `canon-haggis.ts`. The WHS classic sprite (cute smiling face, white eyes, golden-brown procedural body) was a stand-in while the family canon was being clarified. ADR-0006 + [`reference_whs_haggis_drawer`](C:\Users\aggis.claude\projects\C--Users-aggis-dev-active-ha-ggis-hub\memory\reference_whs_haggis_drawer.md) memory note (procedural-not-pixel-art) carried over into the new drawer; only the WHS-specific shape logic was dropped.
 
 ### Gates green at session end
 

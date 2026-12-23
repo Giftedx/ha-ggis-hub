@@ -25,8 +25,8 @@ const DOORS = [
 const WIDE = { viewport: { width: 1000, height: 640 } };
 
 /** On the hub itself, a door goes straight to its game. */
-const goesTo = async (short, id, route) => {
-  const page = await open(WIDE);
+const goesTo = async (short, id, route, on = WIDE) => {
+  const page = await open(on);
   await page.getByRole('link', { name: short }).click();
   const left = page.waitForURL((u) => u.pathname === route, { timeout: 60000 });
   await run(page, 7.5).catch(() => undefined); // The page may go before this returns.
@@ -176,24 +176,12 @@ await report('browser', set, {
     await run(page, 2);
     assert.equal(await page.locator('#arrive').isVisible(), false);
     assert.equal(await page.locator('#book').isVisible(), true);
-    assert.ok((await at(page)).z > -3, 'he is back in the room');
-  },
-  async 'a phone is warned about a game it cannot play, and can come back'() {
-    const page = await open({ hasTouch: true });
-    await page.getByRole('link', { name: /Five More/ }).click();
-    await run(page, 7.5);
-    await page.getByText('It needs a mouse, a keyboard and a wide screen.').waitFor();
-    assert.equal(
-      await page.getByRole('link', { name: 'Go anyway' }).getAttribute('href'),
-      '/just-five-more-minutes/'
-    );
-    await page.getByRole('button', { name: /Back/ }).click();
-    await run(page, 3);
     const p = await at(page);
-    assert.ok(Math.abs(p.y) < 0.01 && p.z > -3.4, JSON.stringify(p));
-    assert.equal(await page.locator('#arrive').isVisible(), false);
+    assert.ok(Math.abs(p.y) < 0.01 && p.z > -3, `he is back in the room: ${JSON.stringify(p)}`);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'view');
   },
+  'a phone goes straight in too, and it is for the game to say if it wants turning': () =>
+    goesTo(...DOORS[2], { hasTouch: true }),
   async 'shown on another site, it links home, and not to a game that is not there yet'() {
     const page = await open({ at: 'https://elsewhere.example/' });
     await page.getByRole('link', { name: 'Wild Haggis' }).click();
@@ -509,8 +497,6 @@ await report('browser', set, {
         seen.add(id);
     }
     assert.equal(seen.size, 3, [...seen].join());
-    // And told which of them it cannot play, before going to the trouble.
-    assert.equal(await page.getByText('Needs a computer').isVisible(), true);
   },
   async 'the book keeps what was done, and starts clean when it is asked twice'() {
     const page = await open(WIDE);

@@ -35,8 +35,7 @@ A new game also needs a place on the wall in `plan.ts`, a place behind its door,
 place for its button (`node scripts/shots.mjs docs look` takes them into `src/doors/`), an entry in
 `scripts/game-mounts.mjs`, and rules in `public/_headers`. Tests ask for the last two.
 
-`needsDesk` marks a game that needs a mouse, a keyboard and a wide window. A visitor without them is
-told before going in.
+A door opens on any screen. A game that wants a phone held sideways, or a wider window, says so itself.
 
 On `ha.ggis.xyz`, on the project's `pages.dev` addresses and on localhost, a door goes to the game at
 its path. Anywhere else there is no game beside the page, so it shows a card with a link to the live
@@ -45,11 +44,11 @@ browser is saving data.
 
 ## Saves
 
-| Key | Holds | Schema |
-|---|---|---|
-| `ggis_hub_settings` | music on or off and which tune, sounds on or off | 2 |
-| `ggis_hub_save` | visits, knocks on a shut door, times through each door | 1 |
-| `ggis_hub_book` | what has been done and on what day, how much of that has been read, the best stone, the last year each of the days was kept | 1 |
+| Key                 | Holds                                                                                                                       | Schema |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `ggis_hub_settings` | music on or off and which tune, sounds on or off                                                                            | 2      |
+| `ggis_hub_save`     | visits, knocks on a shut door, times through each door                                                                      | 1      |
+| `ggis_hub_book`     | what has been done and on what day, how much of that has been read, the best stone, the last year each of the days was kept | 1      |
 
 All three are in `localStorage`, in one envelope from `src/app/versioned-record.ts`: the schema, the
 content and an FNV-1a checksum. The checksum finds damage; it is not a signature. A record that is
@@ -78,13 +77,13 @@ not touch them. Wild Haggis Survivors has used `whs_save`, `whs_meta_save` and `
 
 ## Looking inside
 
-| Add to the address | To |
-|---|---|
-| `?q=0`, `?q=1`, `?q=2` | Fix the quality: least, middle, best |
-| `?still` | Stop the clock, and get `window.bothy` to step it, go through doors and read the room |
-| `?still=opening` | The same, from the opening shot |
-| `?on=burns` | Dress the room for a day: `andrew`, `yule`, `hogmanay` or `burns` |
-| `?season=winter` | See the glen in `winter`, `spring`, `summer` or `autumn` |
+| Add to the address     | To                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `?q=0`, `?q=1`, `?q=2` | Fix the quality: least, middle, best                                                  |
+| `?still`               | Stop the clock, and get `window.bothy` to step it, go through doors and read the room |
+| `?still=opening`       | The same, from the opening shot                                                       |
+| `?on=burns`            | Dress the room for a day: `andrew`, `yule`, `hogmanay` or `burns`                     |
+| `?season=winter`       | See the glen in `winter`, `spring`, `summer` or `autumn`                              |
 
 The gates and `scripts/shots.mjs` use `?still`, where it is summer unless another season is asked for. The page leaves a performance mark, `hubFirstFrame`,
 when the bothy is first drawn. There are no analytics and no error reports: nothing a visitor does is

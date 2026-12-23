@@ -30,8 +30,6 @@ export interface DoorPlan {
   yaw: number;
   /** Where the door leads, or null while it is shut. The game registry decides. */
   route: string | null;
-  /** Not playable on a phone. */
-  needsDesk: boolean;
   /** What the game is, in a few words: they are on its button. */
   line: string;
   /** What the game is, in a sentence. Said once, on the way up to the door. */
@@ -95,7 +93,6 @@ export const planDoors = (
       ...spec,
       wall: w,
       title: game.title,
-      needsDesk: game.needsDesk === true,
       route: game.status === 'playable' && game.launch.kind === 'route' ? game.launch.target : null,
       x: w.ax + w.dx * spec.u,
       z: w.az + w.dz * spec.u,

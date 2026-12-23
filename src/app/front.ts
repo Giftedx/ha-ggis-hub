@@ -11,9 +11,9 @@ const escape = (s: string): string =>
 /** A way in for every door. A shut one is a button, and says so. */
 export const waysIn = (doors: readonly DoorPlan[]): string =>
   doors
-    .map(({ id, route, short, line, needsDesk }) => {
+    .map(({ id, route, short, line }) => {
       const open = route !== null,
-        what = `<img src="/src/doors/${id}.webp" alt="" width="132" height="168" /><span><b>${escape(short)}</b> <small>${open ? escape(line) : 'Shut for now'}</small>${needsDesk && open ? ' <em>Needs a computer</em>' : ''}</span>`;
+        what = `<img src="/src/doors/${id}.webp" alt="" width="132" height="168" /><span><b>${escape(short)}</b> <small>${open ? escape(line) : 'Shut for now'}</small></span>`;
       return open
         ? `<a class="${id}" data-door="${id}" href="${route}">${what}</a>`
         : `<button class="${id} shut" data-door="${id}" type="button">${what}</button>`;

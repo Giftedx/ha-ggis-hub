@@ -1,6 +1,6 @@
 // Everything on the page that is not the picture: the buttons for the doors, what the bothy says,
 // the card at the far end of a door, and fetching a game before he gets to it.
-import { isHub, tooSmallFor, wayTo } from './app/ways.ts';
+import { isHub, wayTo } from './app/ways.ts';
 import { DOORS, type DoorPlan } from './bothy/plan.ts';
 
 export const $ = (id: string): HTMLElement => document.getElementById(id)!;
@@ -12,7 +12,6 @@ export const onHub = isHub(location.hostname);
 export const hrefOf = (d: DoorPlan): string => wayTo(d, onHub);
 /** A copy of the bothy shown somewhere else can link home, but not to a game that is not there yet. */
 const NOT_LIVE_YET: readonly string[] = onHub ? [] : ['roll-n-haggis'];
-const noUse = (d: DoorPlan): boolean => tooSmallFor(d, touchy, innerWidth);
 
 /** The door buttons, which index.html had in it all along (app/front.ts). */
 export const chips = new Map<string, HTMLElement>();
@@ -21,7 +20,6 @@ for (const d of DOORS) {
   const e = chips.get(d.id);
   if (!(e instanceof HTMLAnchorElement)) continue;
   e.href = hrefOf(d);
-  e.classList.toggle('desk', noUse(d));
 }
 
 /** What the bothy says. */
@@ -77,7 +75,7 @@ export function breath(): Promise<void> {
 }
 
 /** Whether he can go straight into the game, or has to stop at the card first. */
-export const straightIn = (d: DoorPlan): boolean => onHub && d.route !== null && !noUse(d);
+export const straightIn = (d: DoorPlan): boolean => onHub && d.route !== null;
 
 /**
  * The card at the far end of a door. `leaving` is called if they go on to the game. `late`: they have
@@ -85,21 +83,18 @@ export const straightIn = (d: DoorPlan): boolean => onHub && d.route !== null &&
  */
 export function showCard(d: DoorPlan, leaving: () => void, late = false): void {
   const early = NOT_LIVE_YET.includes(d.id),
-    small = noUse(d),
     note = $('arrive-note'),
     play = $('play') as HTMLAnchorElement;
   $('arrive-title').textContent = d.title;
   note.textContent = early
     ? 'This one opens when the new bothy goes live.'
-    : small
-      ? 'It needs a mouse, a keyboard and a wide screen.'
-      : late
-        ? 'It’s taking its time to answer.'
-        : '';
+    : late
+      ? 'It’s taking its time to answer.'
+      : '';
   note.hidden = note.textContent === '';
   play.hidden = early;
   play.href = hrefOf(d);
-  play.textContent = small ? 'Go anyway' : late ? 'Try again' : 'Play it on ha.ggis.xyz';
+  play.textContent = late ? 'Try again' : 'Play it on ha.ggis.xyz';
   play.onclick = leaving;
   $('arrive').hidden = false;
   (early ? $('back') : play).focus({ preventScroll: true });
