@@ -19,6 +19,11 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
   for them. It waits 13 ms.
 - The canvas has its full size before the graphics card gets it. To change the size later could take over 100 ms.
 
+### Looks
+
+- The picture that a shared link shows, the picture for a machine that cannot draw the room, and the pictures in the
+  README have the right name on the moor door. It said "Wild Haggis Survivors", which is now the name of the old game.
+
 ### Security
 
 - pnpm is 10.34.10 and pinned by hash. The old one, 10.12.1, had 26 published holes, some of them
