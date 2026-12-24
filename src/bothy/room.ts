@@ -38,6 +38,7 @@ import {
 } from './plan.ts';
 import { buildRoof, hangings } from './roof.ts';
 import {
+  ONCE,
   Mesher,
   at,
   chunk,
@@ -394,6 +395,8 @@ export async function buildRoom(
     corners: readonly Block[] = blocks
   ): void => {
     const o = new Mesh(mesher.build(corners), mat);
+    // What stands in front of the walls is drawn first, so nobody works out the stones behind it.
+    o.renderOrder = 1;
     o.castShadow = throws !== 'none';
     o.receiveShadow = true;
     if (throws === 'sun') {
@@ -1000,7 +1003,7 @@ export function tartan(sett: Sett, repeat: number, aniso: number): CanvasTexture
   const n = line.length,
     cv = document.createElement('canvas');
   cv.width = cv.height = n * 2;
-  const g = cv.getContext('2d')!,
+  const g = cv.getContext('2d', ONCE)!,
     img = g.createImageData(n * 2, n * 2);
   for (let y = 0; y < n * 2; y++)
     for (let x = 0; x < n * 2; x++) {

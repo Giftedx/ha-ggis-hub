@@ -24,6 +24,7 @@ import {
 } from 'three';
 import type { Beyond } from './beyond.ts';
 import {
+  ONCE,
   at,
   Mesher,
   chunk,
@@ -545,11 +546,16 @@ export class Bedroom implements Beyond {
 
 /* ------------------------------------------------------------------ */
 
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+/** `how`: `ONCE`, unless it is painted again and again. */
+function canvas(
+  w: number,
+  h: number,
+  how: CanvasRenderingContext2DSettings = ONCE
+): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  return [c, c.getContext('2d')!];
+  return [c, c.getContext('2d', how)!];
 }
 function texture(c: HTMLCanvasElement): CanvasTexture {
   const t = new CanvasTexture(c);
@@ -579,9 +585,9 @@ class Mudwick {
   private hits: { x: number; y: number; n: number }[] = [];
 
   constructor() {
-    const [c, g] = canvas(256, 192);
+    const [c, g] = canvas(256, 192, {});
     this.g = g;
-    const [f, q] = canvas(256, 192);
+    const [f, q] = canvas(256, 192, {});
     this.field = f;
     const r = rng(31);
     for (let x = 0; x < 19; x++)

@@ -25,6 +25,7 @@ import {
 import type { Occasion } from '../app/almanac.ts';
 import { DOOR, DOORS, type DoorPlan } from './plan.ts';
 import {
+  ONCE,
   at,
   grainy,
   Mesher,
@@ -455,7 +456,7 @@ function label(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  draw(c.getContext('2d')!);
+  draw(c.getContext('2d', ONCE)!);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;

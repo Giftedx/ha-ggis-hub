@@ -136,6 +136,17 @@ async function start(): Promise<void> {
   ]);
   await breath(); // The name, the doors and the links are on the page before anything is built.
   const began = performance.now();
+  const pacer = ((): Pacer => {
+    if (query.has('q'))
+      return new Pacer({ quality: clamp(Number(query.get('q')), 0, 2), scale: 1 }, false);
+    // What this machine could keep up with, if it has been here already since the tab was opened.
+    return new Pacer(readPace(pace.read()) ?? { quality: touchy ? 1 : 2, scale: 1 });
+  })();
+  let { quality, scale } = pacer.pace;
+  const finely = (): number => Math.min(devicePixelRatio, [1, 1.5, 2][quality]!) * scale;
+  // The size it will be. Once the card has hold of it, a change of size keeps everybody waiting.
+  canvas.width = innerWidth * finely();
+  canvas.height = innerHeight * finely();
   const gl = new WebGLRenderer({
     canvas,
     antialias: false,
@@ -184,13 +195,6 @@ async function start(): Promise<void> {
     lens.look(scene, camera, true);
     again();
   });
-  const pacer = ((): Pacer => {
-    if (query.has('q'))
-      return new Pacer({ quality: clamp(Number(query.get('q')), 0, 2), scale: 1 }, false);
-    // What this machine could keep up with, if it has been here already since the tab was opened.
-    return new Pacer(readPace(pace.read()) ?? { quality: touchy ? 1 : 2, scale: 1 });
-  })();
-  let { quality, scale } = pacer.pace;
 
   /* ---------- the set ---------- */
   const scene = new Scene();
@@ -550,11 +554,7 @@ async function start(): Promise<void> {
   let veil = 1,
     W = 1,
     H = 1;
-  const resize = (
-    w = innerWidth,
-    h = innerHeight,
-    dots = Math.min(devicePixelRatio, [1, 1.5, 2][quality]!) * scale
-  ): void => {
+  const resize = (w = innerWidth, h = innerHeight, dots = finely()): void => {
     W = Math.max(1, w);
     H = Math.max(1, h);
     gl.setPixelRatio(dots);
@@ -836,10 +836,7 @@ async function start(): Promise<void> {
   tidy();
   frameRoom(0, true);
   document.body.classList.add('lit');
-  const compiled = doors.ready(gl, camera);
-  gl.setRenderTarget(lens.target);
-  const roomReady = gl.compileAsync(scene, camera);
-  gl.setRenderTarget(null);
+  const compiled = [doors.ready(gl, camera), lens.ready()];
   const ready = Math.round(performance.now() - began);
   if (query.has('still')) {
     gl.info.autoReset = false;
@@ -880,7 +877,7 @@ async function start(): Promise<void> {
     // The card gets its programs ready while the page can still answer.
     // If it never says that it has, start anyway.
     await Promise.race([
-      Promise.allSettled([compiled, roomReady]),
+      Promise.allSettled(compiled),
       new Promise((go) => window.setTimeout(go, 4000)),
     ]);
     requestAnimationFrame((t) => {

@@ -20,7 +20,7 @@ import {
 } from 'three';
 import type { Occasion } from '../app/almanac.ts';
 import { ALL, CLIMB } from './bursts.ts';
-import { Mesher, noise, paint, rng } from './kit.ts';
+import { ONCE, Mesher, noise, paint, rng } from './kit.ts';
 import { time } from './outside.ts';
 import { BACK_Z } from './plan.ts';
 
@@ -109,7 +109,7 @@ function flags(): HTMLCanvasElement {
     N = 128;
   c.width = N * 2;
   c.height = N;
-  const p = c.getContext('2d')!;
+  const p = c.getContext('2d', ONCE)!;
   p.fillStyle = '#1d58a8';
   p.fillRect(0, 0, N, N);
   p.strokeStyle = '#f4eedd';

@@ -6,8 +6,16 @@
 // the sun, so anything standing in front of the window cuts the light into beams.
 import {
   AdditiveBlending,
+  Group,
   HalfFloatType,
+  InstancedMesh,
+  type Material,
+  Mesh,
+  MeshDepthMaterial,
+  MeshDistanceMaterial,
+  PlaneGeometry,
   type Camera,
+  type Object3D,
   type Scene,
   ShaderMaterial,
   Vector2,
@@ -31,6 +39,30 @@ const screen = (uniforms: ShaderMaterial['uniforms'], fragmentShader: string): S
       'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader,
   });
+
+/** The side of a thing its shadow is drawn from, for the side that is seen: front, back, both. */
+const AWAY = [1, 0, 2] as const;
+/**
+ * What the shadows are drawn with. three.js leaves it out when it is asked to get a scene ready.
+ * This is one thing of each kind that throws a shadow, dressed for the sun and for the fire.
+ */
+function shades(scene: Scene): Group {
+  const all = new Group(),
+    met = new Set<string>();
+  scene.traverse((o) => {
+    if (!(o instanceof Mesh) || !o.castShadow) return;
+    const m = o.material as Material,
+      side = m.shadowSide ?? AWAY[m.side],
+      kind = `${side}${o instanceof InstancedMesh ? ' of many' : ''}`;
+    if (met.has(kind)) return;
+    met.add(kind);
+    for (const dress of [new MeshDepthMaterial({ side }), new MeshDistanceMaterial({ side })])
+      all.children.push(
+        Object.create(o, { material: { value: dress }, children: { value: [] } }) as Mesh
+      );
+  });
+  return all;
+}
 
 export class Lens {
   private film: WebGLRenderTarget;
@@ -151,9 +183,23 @@ export class Lens {
     this.grow.transparent = true;
   }
 
-  /** Where the picture is drawn before any of this, for getting shaders ready. */
-  get target(): WebGLRenderTarget {
-    return this.film;
+  /** Get everything ready that the room, its shadows and its glow are drawn with. */
+  async ready(): Promise<void> {
+    const { gl, scene, camera } = this,
+      sheet = new PlaneGeometry().deleteAttribute('normal'), // As the real one, or it is another program.
+      // A program for the window is not the one for a film, so each is asked for where it is used.
+      ask = (what: Object3D, to: WebGLRenderTarget | null, among?: Scene): Promise<unknown> => {
+        gl.setRenderTarget(to);
+        return gl.compileAsync(what, camera, among);
+      };
+    const all = [
+      ask(scene, this.film),
+      ask(shades(scene), this.film, scene),
+      ...[this.shrink, this.smear, this.grow].map((m) => ask(new Mesh(sheet, m), this.down[0]!)),
+      ask(new Mesh(sheet, this.grade), this.print),
+      ask(new Mesh(sheet, this.tidy), null),
+    ];
+    await Promise.all(all);
   }
   /** `indoors`: the room itself, with the sun in its window and its corners in the dark. */
   look(scene: Scene, camera: Camera, indoors: boolean): void {

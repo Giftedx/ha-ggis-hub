@@ -25,6 +25,15 @@ ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace(
   '$1if ( directLight.visible ) $2'
 );
 
+/**
+ * For a picture that is painted once and then handed to the card. Left to itself the browser
+ * paints it on the card, and everything waits while it is fetched back to be sent there again.
+ */
+export const ONCE: CanvasRenderingContext2DSettings = { willReadFrequently: true };
+
+/** `renderOrder` for a sky. It is the dearest thing to draw, so only where nothing has hidden it. */
+export const LAST = 10;
+
 export const rng = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

@@ -23,6 +23,7 @@ import {
   Float32BufferAttribute,
 } from 'three';
 import {
+  LAST,
   at,
   Mesher,
   NOISE,
@@ -110,7 +111,7 @@ export class Moor implements Beyond {
           gl_FragColor = vec4(c + star * vec3(1.5, 1.6, 2.1) * (.6 + .4 * sin(t * 3. + n.x * 900.)), 1.); }`,
       })
     );
-    sky.renderOrder = -10;
+    sky.renderOrder = LAST;
     this.world.add(sky);
 
     const land = new Mesher(),
