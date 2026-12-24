@@ -1,7 +1,7 @@
 // What Tattie does. She sleeps by the fire until something is worth getting up for, then keeps him
 // company. No drawing in here, no clock and no random numbers: `tattie.ts` draws her.
 import { BOUNDS, DOORS, HEARTH, SOLIDS, type DoorPlan } from './plan.ts';
-import { HAGGIS, push, type Loose, type Room } from './sim.ts';
+import { HAGGIS, push, putOut, type Loose, type Room } from './sim.ts';
 
 /** Where she sleeps: on the end of the rug, out of the way of the neeps. */
 export const BED = { x: 1.72, z: -1.72, yaw: -0.85 };
@@ -116,12 +116,7 @@ export class Dog {
       z: d.z + d.wall.nz * 1.15 + d.wall.dz * 1.15 * TO_ONE_SIDE[d.id],
     };
     // And not in the log basket.
-    for (const s of SOLIDS) {
-      const hit = push(s, p.x, p.z, HIT + 0.04);
-      if (!hit) continue;
-      p.x += hit.nx * hit.by;
-      p.z += hit.nz * hit.by;
-    }
+    for (const s of SOLIDS) putOut(p, s, HIT + 0.04);
     return p;
   }
 
@@ -330,31 +325,16 @@ export class Dog {
   private fence(loose: readonly Loose[]): void {
     for (const t of loose) {
       if (t.away > 0 || t.y > 0.6) continue;
-      const hit = push({ kind: 'round', x: t.x, z: t.z, r: t.r }, this.x, this.z, HIT * 0.8);
-      if (!hit) continue;
-      this.x += hit.nx * hit.by;
-      this.z += hit.nz * hit.by;
+      putOut(this, { kind: 'round', x: t.x, z: t.z, r: t.r }, HIT * 0.8);
     }
-    for (const s of SOLIDS) {
-      const hit = push(s, this.x, this.z, HIT);
-      if (!hit) continue;
-      this.x += hit.nx * hit.by;
-      this.z += hit.nz * hit.by;
-    }
-    for (const w of BOUNDS) {
-      const out = (this.x - w.ax) * w.nx + (this.z - w.az) * w.nz;
-      if (out >= HIT) continue;
-      this.x += w.nx * (HIT - out);
-      this.z += w.nz * (HIT - out);
-    }
+    for (const s of [...SOLIDS, ...BOUNDS]) putOut(this, s, HIT);
     // Not into the fire.
     if (Math.abs(this.x) < HEARTH.half) this.z = Math.max(this.z, HEARTH.front + HIT + 0.15);
   }
 }
 
 const squeezed = (x: number, z: number): boolean =>
-  SOLIDS.some((s) => push(s, x, z, HIT - 0.06) !== null) ||
-  BOUNDS.some((w) => (x - w.ax) * w.nx + (z - w.az) * w.nz < HIT - 0.06);
+  [...SOLIDS, ...BOUNDS].some((s) => push(s, x, z, HIT - 0.06) !== null);
 
 /** Which side of each door has room for a dog. */
 const TO_ONE_SIDE: Record<DoorPlan['id'], number> = {

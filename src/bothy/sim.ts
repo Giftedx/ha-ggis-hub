@@ -14,7 +14,12 @@ import {
   type DoorPlan,
   type Shape,
   type Solid,
+  type Wall,
 } from './plan.ts';
+
+/** What a loose thing may roll up against. */
+const THINGS = [...SOLIDS, NOOK],
+  STILL = [...BOUNDS, ...THINGS];
 
 export const HAGGIS = { long: 0.74, short: 0.5, hit: 0.56 };
 const GRAVITY = 17;
@@ -44,6 +49,10 @@ export interface Loose {
   away: number;
   homeX: number;
   homeZ: number;
+  /** It has come to rest, and has been looked at to see whether he can get behind it. */
+  lying?: boolean;
+  /** He cannot, so it is on its way out of its corner. */
+  rolling?: boolean;
 }
 
 export type Happening =
@@ -301,10 +310,8 @@ export class Room {
 
   private solids(): void {
     for (const s of SOLIDS) {
-      const hit = push(s, this.x, this.z, HAGGIS.hit);
+      const hit = putOut(this, s, HAGGIS.hit);
       if (hit === null) continue;
-      this.x += hit.nx * hit.by;
-      this.z += hit.nz * hit.by;
       const into = this.vx * hit.nx + this.vz * hit.nz;
       if (into < 0) {
         this.vx -= hit.nx * into * 1.35;
@@ -328,7 +335,7 @@ export class Room {
     const was = this.loose.map((t) =>
       t.away > 0 ? { x: t.homeX, z: t.homeZ } : { x: t.x, z: t.z }
     );
-    for (const t of this.loose) {
+    for (const [i, t] of this.loose.entries()) {
       if (t.away > 0) {
         t.away -= dt;
         if (t.away <= 0) {
@@ -354,6 +361,7 @@ export class Room {
         if (off < HOUSE.rings[3] + t.r)
           this.happenings.push({ kind: 'house', ring: ring < 0 ? 3 : ring });
       }
+      this.outOfCorner(t, v, dt);
       t.vy -= GRAVITY * dt;
       t.x += t.vx * dt;
       t.y += t.vy * dt;
@@ -366,25 +374,19 @@ export class Room {
       spin(t, dt);
 
       // A neep that goes in the fire feeds it.
-      if (t.kind === 'neep' && t.z < HEARTH.front - 0.05 && Math.abs(t.x) < HEARTH.mouth) {
-        if (t.z < HEARTH.front - 0.4) {
-          t.away = 5;
-          this.happenings.push({ kind: 'burn' });
-          continue;
-        }
-      } else {
-        for (const w of BOUNDS) {
-          const out = (t.x - w.ax) * w.nx + (t.z - w.az) * w.nz;
-          if (out < t.r) this.bounce(t, w.nx, w.nz, t.r - out);
-        }
+      const mouth = Math.abs(t.x) < HEARTH.mouth,
+        fire = t.kind === 'neep' && t.z < HEARTH.front - 0.05 && mouth;
+      if (fire && t.z < HEARTH.front - 0.4) {
+        t.away = 5;
+        this.happenings.push({ kind: 'burn' });
+        continue;
       }
-      for (const s of [...SOLIDS, NOOK]) {
-        const hit = push(s, t.x, t.z, t.r);
-        if (hit !== null) this.bounce(t, hit.nx, hit.nz, hit.by);
-      }
-      if (t.kind === 'stone' && t.z < HEARTH.front + t.r && Math.abs(t.x) < HEARTH.mouth) {
-        this.bounce(t, 0, 1, HEARTH.front + t.r - t.z);
-      }
+      for (const s of fire ? THINGS : STILL) this.bounce(t, push(s, t.x, t.z, t.r));
+      if (t.kind === 'stone' && t.z < HEARTH.front + t.r && Math.abs(t.x) < HEARTH.mouth)
+        this.bounce(t, { nx: 0, nz: 1, by: HEARTH.front + t.r - t.z });
+
+      // Two of them in one corner do not hold each other there.
+      if (t.rolling && this.sunk(t.x, t.z, t) <= 0.01) was[i] = { x: t.x, z: t.z };
 
       const [nx, nz, gap] = towards(t.x - this.x, t.z - this.z),
         near = HAGGIS.hit + t.r;
@@ -436,7 +438,7 @@ export class Room {
       if (moved && this.sunk(t.x, t.z, t) > Math.max(0.01, this.sunk(x, z, t))) {
         t.x = x;
         t.z = z;
-        t.vx = t.vz = 0;
+        if (!t.rolling) t.vx = t.vz = 0;
       }
       const [nx, nz, gap] = towards(t.x - this.x, t.z - this.z),
         near = HAGGIS.hit + t.r;
@@ -457,22 +459,63 @@ export class Room {
     }
   }
 
+  /**
+   * The old floor dips towards the middle of the room. A thing that he cannot get behind would lie
+   * where it is for good, so once he is out of its way it rolls to where he can.
+   */
+  private outOfCorner(t: Loose, v: number, dt: number): void {
+    const his = Math.hypot(t.x - this.x, t.z - this.z) < HAGGIS.hit + t.r + 0.25;
+    if (his || (v > 0 && !t.rolling)) t.lying = t.rolling = false;
+    else if (t.rolling || (!t.lying && t.y === 0)) {
+      t.lying = true;
+      t.rolling = this.cornered(t);
+    }
+    if (!t.rolling) return;
+    // Away from all that is near it, and towards the middle.
+    const [mx, mz] = towards(-t.x, 1 - t.z),
+      way = { x: mx * 0.2, z: mz * 0.2 };
+    for (const s of STILL) {
+      const hit = push(s, t.x, t.z, t.r + 0.6);
+      way.x += hit ? hit.nx * hit.by : 0;
+      way.z += hit ? hit.nz * hit.by : 0;
+    }
+    const [nx, nz] = towards(way.x, way.z),
+      k = Math.min(1, 2.5 * dt);
+    t.vx += (nx - t.vx) * k;
+    t.vz += (nz - t.vz) * k;
+  }
+  /** Wherever he fits beside it, he cannot push it towards the middle of the room. */
+  private cornered(t: Loose): boolean {
+    const near = HAGGIS.hit + t.r + 0.02,
+      [mx, mz] = towards(-t.x, 1 - t.z);
+    return WAYS.every(([nx, nz]) => {
+      if (this.sunk(t.x - nx * near, t.z - nz * near) > 0.01) return true;
+      // It slides along whatever it is up against.
+      const p = { x: t.x + nx * 0.2, z: t.z + nz * 0.2 };
+      for (const s of [...STILL, ...STILL]) putOut(p, s, t.r);
+      return (p.x - t.x) * mx + (p.z - t.z) * mz < 0.1;
+    });
+  }
+
   /** How far he, or a loose thing, would be into a wall or something solid at (x, z). */
   private sunk(x: number, z: number, t?: Loose): number {
     const r = t?.r ?? HAGGIS.hit,
       door = t === undefined ? null : Room.doorAt(x, z, r),
       mouth = t !== undefined && Math.abs(x) < HEARTH.mouth;
-    let most = mouth && t.kind === 'stone' ? HEARTH.front + r - z : 0;
     // An open door is not a wall, and a neep may go in the fire.
-    if (!mouth || t.kind === 'stone' || z >= HEARTH.front - 0.05)
-      for (const w of BOUNDS)
-        if (door === null || door.wall !== w || !this.open.has(door.id))
-          most = Math.max(most, r - (x - w.ax) * w.nx - (z - w.az) * w.nz);
-    for (const s of SOLIDS) most = Math.max(most, push(s, x, z, r)?.by ?? 0);
-    return t === undefined ? most : Math.max(most, push(NOOK, x, z, r)?.by ?? 0);
+    const walls =
+      mouth && t.kind === 'neep' && z < HEARTH.front - 0.05
+        ? []
+        : BOUNDS.filter((w) => door?.wall !== w || !this.open.has(door.id));
+    return Math.max(
+      mouth && t.kind === 'stone' ? HEARTH.front + r - z : 0,
+      ...[...walls, ...(t ? THINGS : SOLIDS)].map((s) => push(s, x, z, r)?.by ?? 0)
+    );
   }
 
-  private bounce(t: Loose, nx: number, nz: number, by: number): void {
+  private bounce(t: Loose, hit: Hit | null): void {
+    if (hit === null) return;
+    const { nx, nz, by } = hit;
     t.x += nx * by;
     t.z += nz * by;
     const into = t.vx * nx + t.vz * nz;
@@ -489,13 +532,30 @@ function towards(dx: number, dz: number): [nx: number, nz: number, far: number] 
   return far > 0 ? [dx / far, dz / far, far] : [1, 0, 0];
 }
 
+const WAYS = Array.from({ length: 24 }, (_, i) => {
+  const a = (i / 24) * TAU;
+  return [Math.cos(a), Math.sin(a)] as const;
+});
+
+export interface Hit {
+  nx: number;
+  nz: number;
+  by: number;
+}
+/** Put something back beside what it is partly in, and say which way that was. */
+export function putOut(p: { x: number; z: number }, s: Shape | Wall, r: number): Hit | null {
+  const hit = push(s, p.x, p.z, r);
+  if (hit === null) return null;
+  p.x += hit.nx * hit.by;
+  p.z += hit.nz * hit.by;
+  return hit;
+}
 /** Push a circle out of something solid. */
-export function push(
-  s: Shape,
-  x: number,
-  z: number,
-  r: number
-): { nx: number; nz: number; by: number } | null {
+export function push(s: Shape | Wall, x: number, z: number, r: number): Hit | null {
+  if ('len' in s) {
+    const by = r - (x - s.ax) * s.nx - (z - s.az) * s.nz;
+    return by > 0 ? { nx: s.nx, nz: s.nz, by } : null;
+  }
   const dx = x - s.x,
     dz = z - s.z;
   if (s.kind === 'round') {

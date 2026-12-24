@@ -145,10 +145,15 @@ async function start(): Promise<void> {
   gl.toneMapping = NoToneMapping;
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = PCFShadowMap;
-  gl.setClearColor(0x13090f);
+  const dark = (): void => {
+    gl.setClearColor(0x13090f);
+  };
+  dark();
   // The card can be taken away, when a laptop wakes or a phone is short of memory. three.js puts
   // everything back when it returns. Until then there is nothing to draw on.
   let broken = false,
+    /** There was music when the room went. */
+    piped = false,
     /** What was drawn has been wiped, or never was. */
     blank = true,
     beat = 0,
@@ -170,7 +175,10 @@ async function start(): Promise<void> {
     if (document.body.classList.replace('flat', 'lit')) {
       hush();
       sound.on = settings.load().sfx.enabled;
+      if (piped) tunes.carryOn(true);
+      piped = false;
     }
+    dark(); // It comes back black.
     beat = 0; // Every shadow afresh.
     blank = true;
     lens.look(scene, camera, true);
@@ -288,7 +296,7 @@ async function start(): Promise<void> {
     settings.save({ ...was, music: { ...was.music, trackIndex: tunes.track } });
   };
   quiet = () => {
-    tunes.stop();
+    piped = tunes.stop() || piped;
     sound.on = false;
   };
   sound.on = settings.load().sfx.enabled;
