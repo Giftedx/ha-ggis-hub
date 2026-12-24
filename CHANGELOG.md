@@ -22,6 +22,11 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
 
 ### Fixed
 
+- A neep or the curling stone that rolled into a corner, where he could not get behind it, stayed there for good.
+  It now rolls out to where he can push it.
+- If the graphics card was away for more than four seconds, the music did not play again when the room came back.
+  The colour behind the room was black.
+- The coach on the moor appeared from nowhere in plain sight on a wide screen. It now comes from out of the picture.
 - On a device that draws 30 pictures a second and no more, such as a phone that saves its battery, the room
   got plainer or softer each time it was opened. It now remembers that less detail did not help.
 - A click on the moor door did nothing if he was in the corner between the stool and the back wall. He pushed at

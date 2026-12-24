@@ -355,7 +355,8 @@ export class Moor implements Beyond {
       z = HILL.z + Math.sin(a) * rad;
     this.wild.position.set(x, moorHeight(x, z) + Math.abs(Math.sin(t * 9)) * 0.22, z);
     this.wild.rotation.set(0, Math.atan2(-Math.sin(a), Math.cos(a)), Math.sin(t * 9) * 0.1);
-    const bx = -15 + ((t * 0.55) % 26),
+    // From out of the picture, however wide it is, to behind the hill.
+    const bx = -32 + ((17 + t * 0.55) % 43),
       bz = -30;
     this.bus.position.set(bx, moorHeight(bx, bz) - 0.1, bz);
     this.bus.rotation.z = Math.sin(t * 3.1) * 0.015;

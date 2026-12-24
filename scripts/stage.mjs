@@ -56,7 +56,9 @@ export async function stage() {
         if (!['http:', 'https:'].includes(asked.protocol)) return route.continue();
         if (GAMES.includes(asked.pathname))
           return route.fulfill({ contentType: 'text/html', body: '<title>A game</title>' });
-        const res = await route.fetch({ url: new URL(asked.pathname + asked.search, url).href });
+        // On a busy computer the preview server can drop a connection, or be slow to answer.
+        const from = new URL(asked.pathname + asked.search, url).href;
+        const res = await route.fetch({ url: from, maxRetries: 3, timeout: 60_000 });
         const headers = { ...res.headers(), 'content-security-policy': CSP };
         return route.fulfill({ response: res, headers });
       });

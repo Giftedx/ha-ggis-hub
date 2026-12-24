@@ -1,5 +1,6 @@
 // Leaves out of the bundle the parts of three.js that this page never runs: headsets, reflections
-// of a surrounding picture, and the shaders of materials that are not used here.
+// of a surrounding picture or a blurred one behind the scene, and the shaders of materials that are
+// not used here.
 //
 // three.js cannot be tree-shaken that far, because its renderer imports all of it. So the page is
 // built from three's own source files, and the ones below are swapped for something that does
@@ -112,6 +113,7 @@ const CHUNKS = [
 const INSTEAD = new Map<string, string>([
   ['src/renderers/webxr/WebXRManager.js', NO_HEADSET],
   ['src/renderers/webgl/WebGLEnvironments.js', NO_SURROUNDINGS],
+  ['src/extras/BackgroundBlurGenerator.js', 'export class BackgroundBlurGenerator {}'],
   ...SHADERS.map((s): [string, string] => [
     `src/renderers/shaders/ShaderLib/${s}.glsl.js`,
     `export const vertex = '';\nexport const fragment = '';`,

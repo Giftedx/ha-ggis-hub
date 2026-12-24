@@ -451,3 +451,78 @@ test('a kick takes from him only what it gives the neep', () => {
     assert.ok(now > was * 0.95, `going ${way.toFixed(1)}: ${was} before, ${now} after`);
   }
 });
+
+/** How far towards the middle of the room he can push it in one go, from wherever he fits beside it. */
+const shove = (t: Loose): number => {
+  let far = 0;
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
+    const r = new Room(),
+      it = r.loose.find(({ kind }) => kind === t.kind)!,
+      [wx, wz] = [Math.cos(a), Math.sin(a)],
+      gap = HAGGIS.hit + t.r + 0.02;
+    r.loose = [Object.assign(it, { x: t.x, z: t.z })];
+    r.open.clear();
+    Object.assign(r, { x: t.x - wx * gap, z: t.z - wz * gap });
+    if (
+      BOUNDS.some((w) => (r.x - w.ax) * w.nx + (r.z - w.az) * w.nz < HAGGIS.hit) ||
+      SOLIDS.some((s) => push(s, r.x, r.z, HAGGIS.hit) !== null)
+    )
+      continue;
+    go(r, wx, wz, 0.5);
+    far = Math.max(far, Math.hypot(t.x, t.z - 1) - Math.hypot(it.x, it.z - 1));
+  }
+  return far;
+};
+test('what lies in a corner, where he cannot get behind it, rolls out to where he can', () => {
+  for (const kind of ['neep', 'stone'] as const)
+    for (const [x, z] of [
+      [-8, 3.7],
+      [8, 3.7],
+      [-7.3, -0.85],
+      [7.3, -0.85],
+      [-3.1, -3.55],
+      [3, -3.6],
+      [7.8, 2.95],
+    ] as const) {
+      const r = new Room(),
+        t = r.loose.find((t) => t.kind === kind)!,
+        where = `${kind} at ${x}, ${z}`;
+      r.loose = [t];
+      r.putBack([x, z, 0, 0, 0, 1].join());
+      const before = shove(t);
+      assert.ok(before < 0.3, `${where} is stuck: ${before}`);
+      go(r, 0, 0, 12);
+      assert.equal(Math.hypot(t.vx, t.vz), 0, `${where} comes to rest`);
+      const after = shove(t);
+      assert.ok(after > 0.5, `${where} is not stuck: ${after}`);
+      assert.ok(!r.happenings.some((h) => h.kind === 'house'), 'nobody sent it');
+    }
+});
+test('what he can get behind stays where it is, and so does what he is standing at', () => {
+  const r = new Room(),
+    t = r.loose[0]!;
+  r.loose = [t];
+  for (const [x, z] of [
+    [-3.3, -1.7],
+    [0, 3.87],
+    [-8, 2.4],
+  ] as const) {
+    r.putBack([x, z, 0, 0, 0, 1].join());
+    const was = { x: t.x, z: t.z };
+    go(r, 0, 0, 5);
+    assert.deepEqual({ x: t.x, z: t.z }, was, `at ${x}, ${z}`);
+  }
+  r.putBack([8.1, 3.8, 0, 0, 0, 1].join());
+  [r.x, r.z] = [7.4, 3.5];
+  const { x, z } = t;
+  go(r, 0, 0, 5);
+  assert.ok(Math.hypot(t.x - x, t.z - z) < 0.1);
+});
+test('two in one corner do not hold each other there', () => {
+  const r = new Room(),
+    [a, b] = r.loose as [Loose, Loose];
+  r.loose = [a, b];
+  [a.x, a.z, b.x, b.z] = [-8, 3.87, -8.11, 3.51];
+  go(r, 0, 0, 8);
+  assert.ok(a.x > -7.2 && b.z < 2.8, `${a.x}, ${a.z} and ${b.x}, ${b.z}`);
+});

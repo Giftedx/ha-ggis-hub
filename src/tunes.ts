@@ -85,18 +85,22 @@ export class Tunes {
       }
     );
   }
-  /** For good, or until it is asked for again. */
-  stop(): void {
+  /** For good, or until it is asked for again. True if there was something to stop. */
+  stop(): boolean {
+    const was = this.playing || this.cutShort;
     this.tune.pause();
     this.cutShort = false;
+    return was;
   }
   /** The page has gone out of sight. */
   rest(): void {
     this.cutShort = this.playing;
     this.tune.pause();
   }
-  /** And come back. */
-  carryOn(): void {
+  /** And come back. With `stopped`, also after `stop`: now, or once the page is looked at. */
+  carryOn(stopped = false): void {
+    if (stopped) this.cutShort = true;
+    if (document.hidden) return;
     if (this.cutShort && this.tune.src) void this.tune.play().catch(() => undefined);
     this.cutShort = false;
   }

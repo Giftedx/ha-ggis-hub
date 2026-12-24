@@ -975,6 +975,55 @@ await report('browser', set, {
     set.problems.splice(0); // It says so in the console, as it should.
     await page.context().close(); // It would go on drawing.
   },
+  async 'music and the dark behind the room come back with the graphics card'() {
+    const page = await open({
+      ...WIDE,
+      search: '?q=0' + '&awake',
+      ready: false,
+      init: () => {
+        const { play } = HTMLMediaElement.prototype,
+          { clearColor } = WebGL2RenderingContext.prototype;
+        HTMLMediaElement.prototype.play = function () {
+          window.tune = this;
+          return play.call(this);
+        };
+        window.colours = new Set();
+        WebGL2RenderingContext.prototype.clearColor = function (...rgba) {
+          window.colours.add(rgba.map((v) => v.toFixed(3)).join());
+          return clearColor.apply(this, rgba);
+        };
+      },
+    });
+    await page.route('**/music/*', (r) => r.fulfill({ contentType: 'audio/wav', body: silence }));
+    await firstPicture(page);
+    const colours = () => page.evaluate(() => [...window.colours].sort());
+    const before = await colours();
+    await page.locator('#music').press('Enter');
+    await page.waitForFunction(() => window.tune && !window.tune.paused);
+    await card(page, 'loseContext');
+    await page.waitForSelector('body.flat', { timeout: 20000 });
+    assert.equal(await page.evaluate(() => window.tune.paused), true);
+    await page.evaluate(() => window.colours.clear());
+    await card(page, 'restoreContext');
+    await page.waitForFunction(() => !window.tune.paused);
+    assert.equal(await page.locator('#music').getAttribute('aria-pressed'), 'true');
+    await page.waitForTimeout(500);
+    const after = await colours();
+    for (const c of before) assert.ok(after.includes(c), `${c} of ${before.join(' ')}`);
+    // Stopped by hand, it stays stopped.
+    await page.locator('#music').press('Enter');
+    await page.waitForFunction(() => window.tune.paused);
+    await card(page, 'loseContext');
+    await page.waitForFunction(() => document.body.classList.contains('flat'), null, {
+      timeout: 20000,
+    });
+    await card(page, 'restoreContext');
+    await page.waitForFunction(() => !document.body.classList.contains('flat'));
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.tune.paused), true);
+    set.problems.splice(0); // It says so in the console, as it should.
+    await page.context().close(); // It would go on drawing.
+  },
   async 'the room behind the book is drawn again if the window changes, or the card comes back'() {
     const page = await open({ ...WIDE, search: '?q=0' + '&awake', ready: false, init: count });
     await firstPicture(page);
