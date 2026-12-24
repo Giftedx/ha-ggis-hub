@@ -15,7 +15,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
-import { Mesher, RELIEF, SEEN, clamp, ease, lerp, paint, rng, vary } from './kit.ts';
+import { ONCE, Mesher, RELIEF, SEEN, clamp, ease, lerp, paint, rng, vary } from './kit.ts';
 import { HAGGIS, type Room } from './sim.ts';
 
 // The same blocky letters as the old sprite.
@@ -40,7 +40,7 @@ function skin(): CanvasTexture {
     cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
-  const g = cv.getContext('2d')!,
+  const g = cv.getContext('2d', ONCE)!,
     r = rng(3);
   const tones = [
     '#7a5626',

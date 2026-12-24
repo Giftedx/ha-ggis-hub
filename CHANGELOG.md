@@ -11,6 +11,14 @@ All notable changes to ha.ggis Hub. Date-ordered, newest first. Format inspired 
   game links to it.
 - `build:all` builds both from the one checkout, and fails if a game was built for another address.
 
+### Faster
+
+- The graphics card draws the room in 1.2 ms. It took 2.0 ms. What stands in front is drawn first, then the walls and
+  the floor, then the hills and the sky, so what is hidden is not worked out. Measured at 1920x1080, in turn, in one run.
+- All shaders are ready before the room is shown, the ones for the shadows and the glow as well. The page waited 95 ms
+  for them. It waits 13 ms.
+- The canvas has its full size before the graphics card gets it. To change the size later could take over 100 ms.
+
 ### Security
 
 - pnpm is 10.34.10 and pinned by hash. The old one, 10.12.1, had 26 published holes, some of them

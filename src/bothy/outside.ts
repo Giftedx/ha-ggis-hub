@@ -17,6 +17,7 @@ import {
 } from 'three';
 import type { Season } from '../app/almanac.ts';
 import {
+  LAST,
   at,
   Mesher,
   NOISE,
@@ -175,7 +176,7 @@ export function buildOutside(season: Season): Outside {
     })
   );
   sky.position.set(0, 90, -190);
-  sky.renderOrder = -10;
+  sky.renderOrder = LAST;
   g.add(sky);
 
   /* ---------- hills ---------- */
@@ -310,7 +311,8 @@ export function buildOutside(season: Season): Outside {
   }
 
   const flat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
-  g.add(new Mesh(land.build([], false), flat), new Mesh(tufts.build([], false), flat));
+  const ground = [land, tufts].map((m) => new Mesh(m.build([], false), flat));
+  g.add(...ground);
 
   /* ---------- the loch, and the mist on it ---------- */
   const loch = new Mesh(
@@ -336,6 +338,8 @@ export function buildOutside(season: Season): Outside {
       }`,
     })
   );
+  // After the walls: most of it is behind them.
+  for (const o of [loch, ...ground]) o.renderOrder = 2;
   loch.rotation.x = -Math.PI / 2;
   loch.position.set(0, -2.35, -105);
   g.add(loch);

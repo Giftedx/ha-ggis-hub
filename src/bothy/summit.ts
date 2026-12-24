@@ -27,6 +27,7 @@ import {
 } from 'three';
 import type { Beyond } from './beyond.ts';
 import {
+  LAST,
   at,
   Mesher,
   NOISE,
@@ -133,7 +134,7 @@ export class Summit implements Beyond {
         })
       )
     );
-    this.world.children[0]!.renderOrder = -10;
+    this.world.children[0]!.renderOrder = LAST;
 
     /* ---------- the hill ---------- */
     const land = new Mesher(),
