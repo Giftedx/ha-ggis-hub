@@ -90,7 +90,9 @@ export class Doors {
     const all = new Doors(quality);
     for (const d of DOORS) {
       await breath();
-      all.hang(d, quality, day);
+      const beyond = all.beyond(d, quality, day);
+      await breath();
+      all.hang(d, beyond);
     }
     return all;
   }
@@ -102,14 +104,18 @@ export class Doors {
     });
   }
 
-  private hang(d: DoorPlan, quality: number, day: Occasion | null): void {
-    const part = new Vector4(),
-      hole = this.hole(part);
-    const beyond: Record<DoorPlan['id'], () => Beyond> = {
+  private beyond(d: DoorPlan, quality: number, day: Occasion | null): Beyond {
+    const made: Record<DoorPlan['id'], () => Beyond> = {
       'wild-haggis-survivors': () => new Moor([3500, 8000, 15000][quality]!),
       'just-five-more-minutes': () => new Bedroom(),
       'roll-n-haggis': () => new Summit(quality, day === 'yule'),
     };
+    return made[d.id]();
+  }
+
+  private hang(d: DoorPlan, b: Beyond): void {
+    const part = new Vector4(),
+      hole = this.hole(part);
     const wood = matter({ kind: 'wood', grain: 0.55, rough: 0.7 }),
       iron = matter({ grain: 0.3, scale: 14, rough: 0.45, metal: 0.7 });
     const frame = new Group();
@@ -134,7 +140,6 @@ export class Doors {
       m.castShadow = m.receiveShadow = true;
     });
     hinge.add(leafOf);
-    const b = beyond[d.id]();
     const spill = new PointLight(b.spill.colour, 16, 6.5, 1.6);
     spill.position.set(0.1, 1.25, 0.35);
     const w = new Mesh(hole.geometry, hole.material);
