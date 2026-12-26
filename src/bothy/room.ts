@@ -5,6 +5,7 @@ import {
   CatmullRomCurve3,
   Color,
   CylinderGeometry,
+  Float32BufferAttribute,
   DoubleSide,
   Group,
   IcosahedronGeometry,
@@ -383,6 +384,33 @@ export async function buildRoom(
   flagstones(floor, r);
 
   group.add(buildRoof(roof, green, r));
+  // A wheel of brass petals where the two braces meet the ridge post.
+  const zBoss = BACK_Z + 0.55;
+  for (const s of [-1, 1])
+    roof.add(
+      chunk(2.66, 0.15, 0.13, 0.02, 0.03, 4, 6, 1, 1),
+      at(s * 1.2, 5.39, zBoss - 0.18, 0, 0, s * 0.43),
+      grainy(OAK, 0)
+    );
+  roof.add(
+    chunk(0.22, 1.98, 0.2, 0.02, 0.03, 2, 1, 6, 1),
+    at(0, 5.8, zBoss - 0.16),
+    grainy(OAK, 1)
+  );
+  wood.add(
+    new CylinderGeometry(0.46, 0.48, 0.13, 16),
+    at(0, 4.99, zBoss, Math.PI / 2),
+    paint(0x642331)
+  );
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    metal.add(
+      new OctahedronGeometry(0.105).scale(0.68, 1.55, 0.42),
+      at(-Math.sin(a) * 0.28, 4.99 + Math.cos(a) * 0.28, zBoss + 0.07, 0, 0, a),
+      paint(i % 2 ? 0xc67b2e : 0xffd982)
+    );
+  }
+  metal.add(new OctahedronGeometry(0.13), at(0, 4.99, zBoss + 0.08), paint(0xffda85));
   hangings({ soft, green, metal, glaze });
 
   /* ---------- furniture ---------- */
@@ -993,14 +1021,14 @@ function fern(out: Mesher, m: Matrix4, r: () => number): void {
 
 type Sett = [string, number][];
 const DAWN: Sett = [
-  ['#3b1f4a', 26],
+  ['#822439', 26],
   ['#6d2f73', 10],
   ['#3b1f4a', 6],
-  ['#c78a35', 3],
+  ['#ffb74d', 5],
   ['#3b1f4a', 6],
   ['#6d2f73', 10],
   ['#2f4a34', 22],
-  ['#8c3a44', 5],
+  ['#e69c62', 5],
   ['#2f4a34', 22],
 ];
 
@@ -1058,9 +1086,20 @@ function rug(aniso: number): Group {
     uv.setXY(i, x * 0.62, z * 0.62);
   }
   geo.computeVertexNormals();
+  // Rows of stepped lozenges follow the folds on the long edges.
+  const thread = new Color(4.2, 2.7, 1.35);
+  const dye = new Color(0.68, 0.35, 0.35);
+  const stitch = [];
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.abs(p.getZ(i));
+    const edge = Math.abs(a - 0.8) + Math.abs(((i % 41) % 4) - 2) * 0.1;
+    const colour = a < 0.55 ? new Color() : edge < 0.08 || edge > 0.31 ? thread : dye;
+    stitch.push(colour.r, colour.g, colour.b);
+  }
+  geo.setAttribute('color', new Float32BufferAttribute(stitch, 3));
   const top = new Mesh(
     geo,
-    new MeshStandardMaterial({ map: tartan(DAWN, 1, aniso), roughness: 1 })
+    new MeshStandardMaterial({ map: tartan(DAWN, 1, aniso), vertexColors: true, roughness: 1 })
   );
   top.receiveShadow = true;
   top.material.onBeforeCompile = shaded;

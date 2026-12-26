@@ -633,7 +633,7 @@ async function start(): Promise<void> {
   /* ---------- run ---------- */
   let last = performance.now(),
     touched = last,
-    skip = false;
+    nextRestFrame = 0;
   for (const k of ['pointerdown', 'pointermove', 'keydown'] as const)
     addEventListener(k, () => (touched = performance.now()), { passive: true });
   const frame = (now: number): void => {
@@ -649,12 +649,14 @@ async function start(): Promise<void> {
       again();
       return;
     }
-    // Rest at half rate, at most 30 pictures per second even on fast displays.
+    // Carry the fractional interval on screens such as 75 Hz. Skipping alternate
+    // callbacks as well as capping the rate would only give 18.75 Hz there.
     const dozing = now - touched > 45_000 && !going && !hands.goal && room.speed < 0.05;
-    if (dozing && !blank && ((skip = !skip) || now - last < 1000 / 30 - 0.5)) {
+    if (dozing && !blank && now < nextRestFrame - 0.5) {
       again();
       return;
     }
+    nextRestFrame = dozing ? Math.max(nextRestFrame, now - 16) + 1000 / 30 : now + 1000 / 30;
     const raw = (now - last) / 1000,
       dt = Math.min(0.05, raw);
     last = now;
