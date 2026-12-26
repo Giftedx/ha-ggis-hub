@@ -368,6 +368,15 @@ export async function buildRoom(
   );
   // Mantel: one great oak beam.
   wood.add(chunk(3.9, 0.22, 1.06, 0.05, 0.06, 5, 14, 2, 4), at(0, 1.4, -3.5), grainy(OAK, 0));
+  // Brass bosses between the carved diamonds on the front of the beam.
+  for (let i = -8; i <= 8; i++) {
+    const x = i * 0.205;
+    metal.add(
+      new OctahedronGeometry(i % 2 ? 0.036 : 0.071),
+      at(x, 1.4, -2.963),
+      paint(i % 2 ? 0x9e623a : 0xe7ad58)
+    );
+  }
   block(at(0, 0.65, -3.5), 1.62, 0.65, 0.5);
 
   /* ---------- floor ---------- */

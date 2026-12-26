@@ -19,6 +19,7 @@ something he could come home to.
 Light does most of the work.
 
 - The sun is low and behind the back window. It throws the long shadows across the floor.
+- The viaduct frames the loch below the sun. Its arches stay open to the water.
 - The fire and the lanterns are warm and close. The far corners are allowed to go dark.
 - Behind the audience it is still night: over the cut edge of the thatch there are stars.
 - Each open door spills its own colour onto the floor in front of it: cold blue from the

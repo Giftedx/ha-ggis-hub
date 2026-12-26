@@ -649,9 +649,9 @@ async function start(): Promise<void> {
       again();
       return;
     }
-    // Nobody has touched it for a while: every other picture will do, and the battery lasts.
+    // Rest at half rate, at most 30 pictures per second even on fast displays.
     const dozing = now - touched > 45_000 && !going && !hands.goal && room.speed < 0.05;
-    if (dozing && !blank && (skip = !skip)) {
+    if (dozing && !blank && ((skip = !skip) || now - last < 1000 / 30 - 0.5)) {
       again();
       return;
     }
