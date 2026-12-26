@@ -310,6 +310,52 @@ export function buildOutside(season: Season): Outside {
     );
   }
 
+  // The morning train's viaduct bends around the head of the loch. Keep the
+  // arches open to the water and put the soffits in the same mesh as the land.
+  const face = paint(0x815566),
+    shadow = paint(0x553956),
+    coping = paint(season === 'winter' ? 0xf6dde1 : 0xdc9169);
+  for (let span = -3; span <= 3; span++) {
+    const mid = span * 3.6;
+    // A straight deck between piers on the parabola z = -34 + 0.027 x².
+    const bridge = (x: number, y: number, depth = 0): Vector3 =>
+      V(x, y, -34 + 0.027 * (1.8 ** 2 + mid * (2 * x - mid)) - depth);
+    const strip = (x: number, w: number, y: number, h: number, c: Color): void => {
+      land.quad(bridge(x, y), bridge(x + w, y), bridge(x + w, y + h), bridge(x, y + h), c);
+    };
+    strip(mid - 1.8, 3.6, 2, 0.065, shadow);
+    strip(mid - 1.8, 3.6, 2.065, 0.175, face);
+    for (let j = 0; j < 6; j++) strip(mid - 1.8 + j * 0.6, 0.06, 2.33, 0.16, shadow);
+    strip(mid - 1.8, 3.6, 2.49, 0.044, shadow);
+    strip(mid - 1.8, 3.6, 2.24, 0.09, coping);
+    for (const s of [-1, 1]) {
+      const x = mid + s * 1.51;
+      strip(x, s * 0.29, -3.5, 3.5, s < 0 ? face : paint(0x724862));
+      strip(mid + s * 1.68, s * 0.12, 0, 2, face);
+      land.quad(bridge(x, -3.5), bridge(x, 0), bridge(x, 0, 1.2), bridge(x, -3.5, 1.2), shadow);
+      land.quad(
+        bridge(x, -0.12, -0.015),
+        bridge(x + s * 0.29, -0.12, -0.015),
+        bridge(x + s * 0.29, 0, -0.015),
+        bridge(x, 0, -0.015),
+        shadow
+      );
+    }
+    const arch = (j: number, radius: number, depth = 0) => {
+      const a = (j * Math.PI) / 12;
+      return bridge(mid + Math.cos(a) * radius, Math.sin(a) * radius, depth);
+    };
+    for (let j = 0; j < 12; j++) {
+      const a = arch(j, 1.51),
+        b = arch(j + 1, 1.51),
+        c = arch(j, 1.68),
+        d = arch(j + 1, 1.68);
+      land.quad(a, b, arch(j + 1, 1.51, 1.2), arch(j, 1.51, 1.2), shadow);
+      land.quad(a, b, d, c, j % 2 ? paint(0x976574) : paint(0xb37772));
+      land.quad(c, d, bridge(d.x, 2), bridge(c.x, 2), face);
+    }
+  }
+
   const flat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
   const ground = [land, tufts].map((m) => new Mesh(m.build([], false), flat));
   g.add(...ground);
