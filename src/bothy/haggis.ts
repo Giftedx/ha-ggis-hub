@@ -177,9 +177,16 @@ function cloth(map: CanvasTexture): MeshStandardMaterial {
         float wool = smoothstep(.36, .62, diffuseColor.r);
         float strand = mix(.6, abs(sin((vMapUv.x * 1.48 + vMapUv.y * 3.14) * 330.)), seen(105.));
         float high = mix(weave * .0042, .006 + strand * .0025, wool);
-        diffuseColor.rgb *= mix(.76 + .56 * weave, .8 + .26 * strand, wool);`
+        diffuseColor.rgb *= mix(.76 + .56 * weave, 1. + .3 * strand, wool);`
       )
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`);
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        // The nap catches more of the light along the silhouette.
+        float fuzz = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+        diffuseColor.rgb += vec3(.35, .17, .06) * fuzz * fuzz;
+        ${RELIEF}`
+      );
   };
   return m;
 }

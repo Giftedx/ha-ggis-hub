@@ -24,7 +24,7 @@ Light does most of the work.
 - Each open door spills its own colour onto the floor in front of it: cold blue from the
   snow, purple from the moor, amber from the bedroom. That is how you can tell from across
   the room which are open.
-- A shut door is dark.
+- As a door swings open, its pool of light reaches further across the flags. A shut door is dark.
 
 ## Colour
 
@@ -39,7 +39,8 @@ The page around the room uses few colours, set in `src/style.css`:
 | oak   | `#4d251b` | The signboards                                         |
 
 Each door's own paint goes round the picture on its signboard: ice blue, heather purple, and the
-cream gloss of a bedroom door.
+cream gloss of a bedroom door. The wooden signs above the arches use the same paint along their
+edges and the same short names as the boards below.
 
 In the room, every surface varies a little from stone to stone and plank to plank. No large
 area is one flat colour. Colours live beside the shapes they belong to, in `src/bothy/`.
