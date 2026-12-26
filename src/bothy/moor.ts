@@ -67,7 +67,7 @@ export class Moor implements Beyond {
   scene = new Scene();
   world = new Group();
   tip = 0.225;
-  spill = { colour: new Color(1, 0.38, 0.42), low: 3, high: 7 };
+  spill = { colour: new Color(0.83, 0.28, 1), low: 2, high: 7 };
   walk = { u: 1.3, n: -7.2 };
   shots = {
     from: [

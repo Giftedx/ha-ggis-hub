@@ -140,8 +140,8 @@ export class Doors {
       m.castShadow = m.receiveShadow = true;
     });
     hinge.add(leafOf);
-    const spill = new PointLight(b.spill.colour, 16, 6.5, 1.6);
-    spill.position.set(0.1, 1.25, 0.35);
+    const spill = new PointLight(b.spill.colour, 0, 5, 1.6);
+    spill.position.set(0, 1.05, 0.35);
     const w = new Mesh(hole.geometry, hole.material);
     w.position.z = SILL_Z;
     frame.add(board(d), hinge, spill, w);
@@ -221,7 +221,10 @@ export class Doors {
       p.hinge.rotation.y = p.side * p.swing * 1.95;
       // It comes forward as it opens, or it would swing through the stones at its side.
       p.hinge.position.z = lerp(LEAF_Z + 0.06, 0.2, smooth(0.1, 0.8, p.swing));
-      p.spill.intensity = lerp(p.beyond.spill.low, p.beyond.spill.high, p.swing);
+      // The patch of light reaches further over the flags as the door swings clear.
+      const { low, high } = p.beyond.spill;
+      p.spill.intensity = smooth(0, 0.32, p.swing) * lerp(low, high, p.swing);
+      p.spill.position.z = lerp(0.35, 1.18, p.swing);
       p.beyond.world.rotation.x = -p.tip;
       p.beyond.world.position.set(0, 0, SILL_Z);
       const v = this.shudder.get(d.id);
@@ -296,9 +299,10 @@ export class Doors {
       const r = p.swing < 0.01 ? null : this.frameOf(p, camera);
       return r ? [{ p, r }] : [];
     });
-    const wide = seen.reduce((s, { r }) => s + r[2] + 2, 0),
+    // The two-pixel gutters stay full size even when the pictures shrink.
+    const wide = seen.reduce((s, { r }) => s + r[2], 0),
       tall = Math.max(1, ...seen.map(({ r }) => r[3])),
-      k = Math.min(this.sharp, T.width / wide, T.height / tall);
+      k = Math.min(this.sharp, (T.width - 2 * (seen.length - 1)) / wide, T.height / tall);
     let left = 0;
     T.scissorTest = true;
     for (const { p, r } of seen) {
@@ -470,31 +474,43 @@ function label(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
 
 function board(d: DoorPlan): Group {
   const g = new Group(),
-    w = 2.08,
-    h = 0.4,
+    w = 2.26,
+    h = 0.46,
     m = new Mesher();
-  m.add(chunk(w, h, 0.07, 0.03, 0.03, d.u, 9, 2, 1), at(0, 0, 0), grainy(paint(0x5a3720), 0));
+  m.add(chunk(w, h, 0.07, 0.03, 0.03, d.u, 9, 2, 1), at(0, 0, 0), grainy(paint(0x482617), 0));
   const face = new Mesh(m.build([], false), matter({ kind: 'wood', grain: 0.5, rough: 0.76 }));
   face.castShadow = true;
   const t = label(1024, 200, (c) => {
+    // Match the painted rims of the links below the room.
+    const link = document.querySelector(`#doors > .${d.id}`)!;
+    c.fillStyle = getComputedStyle(link).getPropertyValue('--paint').trim();
+    for (const y of [12, 180]) c.fillRect(22, y, 980, 8);
+    for (const x of [34, 990]) {
+      c.fillStyle = '#170c08';
+      c.beginPath();
+      c.arc(x, 100, 17, 0, 2 * Math.PI);
+      c.fill();
+      c.fillStyle = '#f3bf79';
+      c.fillRect(x - 7, 91, 11, 8);
+    }
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     let size = 136;
     do {
       c.font = `${size}px "Young Serif", Georgia, serif`;
       size -= 2;
-    } while (c.measureText(d.title).width > 960);
+    } while (c.measureText(d.short).width > 900);
     c.fillStyle = 'rgba(20,8,4,.75)';
-    c.fillText(d.title, 515, 109);
-    c.fillStyle = '#ffe3ae';
-    c.fillText(d.title, 512, 104);
+    c.fillText(d.short, 517, 111);
+    c.fillStyle = '#fff0ca';
+    c.fillText(d.short, 512, 104);
   });
   const paintwork = new MeshStandardMaterial({
     map: t,
     transparent: true,
     roughness: 0.6,
     emissive: 0xffffff,
-    emissiveIntensity: 0.45,
+    emissiveIntensity: 0.64,
   });
   // Seen from across the room the letters are small, and the card would sooner blur them than let
   // them crawl. They hold still, so it can take the next sharper picture.

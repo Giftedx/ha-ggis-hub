@@ -70,7 +70,7 @@ export class Summit implements Beyond {
   scene = new Scene();
   world = new Group();
   tip = 0.25;
-  spill = { colour: new Color(0.5, 0.78, 1), low: 1.2, high: 3 };
+  spill = { colour: new Color(0.32, 0.69, 1), low: 1.6, high: 6 };
   walk = { u: -0.15, n: -9.2 };
   shots = {
     from: [

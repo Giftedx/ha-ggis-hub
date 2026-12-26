@@ -52,7 +52,7 @@ export class Bedroom implements Beyond {
   scene = new Scene();
   world = new Group();
   tip = 0.05;
-  spill = { colour: new Color(1, 0.72, 0.42), low: 0.7, high: 1.9 };
+  spill = { colour: new Color(1, 0.58, 0.25), low: 1.2, high: 4.8 };
   walk = { u: -0.3, n: -2.2 };
   shots = {
     from: [
