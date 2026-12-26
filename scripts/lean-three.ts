@@ -149,6 +149,20 @@ export function leanThree(): Plugin {
     },
     transform(code, id) {
       const file = inThree(id);
+      // The book stores plain progress, never Three scene files. Keep this list
+      // small and stop the build if the pinned classes change shape.
+      const methods: Record<string, number> = {
+        'src/materials/Material.js': 2,
+        'src/core/Object3D.js': 1,
+        'src/core/BufferGeometry.js': 1,
+        'src/textures/Texture.js': 1,
+      };
+      if (methods[file]) {
+        const json = /^\t(?:to|from)JSON\([^\n]*\) \{\r?\n[\s\S]*?^\t\}$/gm;
+        if (code.match(json)?.length !== methods[file])
+          throw new Error('Unexpected JSON methods in ' + file);
+        return code.replace(json, '');
+      }
       return file.startsWith('src/') && file.endsWith('.glsl.js') ? squeeze(code) : undefined;
     },
     buildEnd(error) {

@@ -257,8 +257,8 @@ export function buildOutside(season: Season): Outside {
   };
   grid(land, -34, 34, -52, -4.6, 70, 46, near, braeColour);
 
-  const r = rng(77),
-    tufts = new Mesher();
+  // Tufts use the same vertex colours, depth and material as the hills.
+  const r = rng(77);
   for (let i = 0; i < 2600; i++) {
     const z = -5.2 - r() ** 1.7 * 30,
       x = (r() - 0.5) * lerp(13, 52, (-z - 5) / 30),
@@ -278,7 +278,7 @@ export function buildOutside(season: Season): Outside {
         w = s * 0.16;
       const top = V(x + Math.cos(a) * s * l, y + s * (1.05 - l * 0.5), z + Math.sin(a) * s * l),
         mid = y - 0.04;
-      tufts.tri(
+      land.tri(
         V(x + Math.cos(a) * s * 0.2 - w, mid, z),
         V(x + Math.cos(a) * s * 0.2 + w, mid, z),
         top,
@@ -299,14 +299,14 @@ export function buildOutside(season: Season): Outside {
   ] as const) {
     // Every third one is a larch, which is the only one to notice what month it is.
     const [dark, rim] = Math.round(s * 10) % 3 ? look.pine : look.larch;
-    pine(tufts, x, near(x, z) - 0.2, z, s, r, haze(V(x, 3, z)), dark, rim, season === 'winter');
+    pine(land, x, near(x, z) - 0.2, z, s, r, haze(V(x, 3, z)), dark, rim, season === 'winter');
   }
   for (let i = 0; i < 46; i++) {
     // boulders
     const z = -7 - r() * 24,
       x = (r() - 0.5) * 34,
       s = lerp(0.2, 0.9, r() ** 2);
-    tufts.add(
+    land.add(
       new ConeGeometry(s, s * 1.1, 6, 2),
       at(x, near(x, z) + s * 0.15, z, r() * 6, r() * 0.4, r() * 0.4),
       braeColour
@@ -360,8 +360,8 @@ export function buildOutside(season: Season): Outside {
   }
 
   const flat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
-  const ground = [land, tufts].map((m) => new Mesh(m.build([], false), flat));
-  g.add(...ground);
+  const ground = new Mesh(land.build([], false), flat);
+  g.add(ground);
 
   // The morning train. All three coaches share the engine's mesh. The
   // dark roof and lit windows read even through the opening on a phone.
@@ -425,7 +425,7 @@ export function buildOutside(season: Season): Outside {
     })
   );
   // After the walls: most of it is behind them.
-  for (const o of [loch, ...ground]) o.renderOrder = 2;
+  for (const o of [loch, ground]) o.renderOrder = 2;
   loch.rotation.x = -Math.PI / 2;
   loch.position.set(0, -2.35, -105);
   g.add(loch);
@@ -460,8 +460,15 @@ export function buildOutside(season: Season): Outside {
       const x = ((t * 1.04 + 10) % 39) - 13;
       engine.visible = x < 20;
       const mid = x - 3.3;
-      engine.position.set(x, 0, -34.6 + 0.027 * (x * x - 5));
-      engine.rotation.y = -Math.atan(0.054 * mid);
+      // Put the middle of the consist on the curve. Pivoting at the
+      // engine left the rear carriage off the deck at the bend.
+      const yaw = -Math.atan(0.054 * mid);
+      engine.position.set(
+        mid + 3.3 * Math.cos(yaw),
+        0,
+        -34.37 + 0.027 * mid * mid - 3.3 * Math.sin(yaw)
+      );
+      engine.rotation.y = yaw;
     },
     nightfall(to) {
       dark.value = to;

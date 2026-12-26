@@ -19,6 +19,13 @@ describe('leanThree', () => {
     );
   });
 
+  it('omits scene export and preserves rendering methods in pinned modules', () => {
+    const file = idOf(THREE, 'src', 'core', 'Object3D.js');
+    const code = 'class Obj {\n\ttoJSON( meta ) {\n\t\treturn {};\n\t}\n\tupdate() {}\n}';
+    expect(transform(code, file)).toBe('class Obj {\n\n\tupdate() {}\n}');
+    expect(() => transform('class Obj {}', file)).toThrow(/JSON/);
+  });
+
   it('leaves everything else as it is', () => {
     expect(transform(SHADER, idOf(THREE, 'src', 'Three.js'))).toBeUndefined();
     expect(transform(SHADER, idOf(THREE, '..', 'ours', 'src', 'fog.glsl.js'))).toBeUndefined();
