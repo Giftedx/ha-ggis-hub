@@ -728,6 +728,7 @@ async function start(): Promise<void> {
     const pulse = calm ? 0 : tunes.beat;
     wireless.update(dt, tunes.playing, tunes.track, pulse);
     coo.update(dt, time.value, tmp.set(room.x, room.y + 0.6, room.z), pulse);
+    outside.train(time.value);
     light.flicker(time.value);
     sound.update(
       dt,

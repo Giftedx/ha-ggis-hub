@@ -2,7 +2,9 @@
 // because the colours matter more than the physics out there.
 import {
   AdditiveBlending,
+  BoxGeometry,
   BufferGeometry,
+  CylinderGeometry,
   Color,
   ConeGeometry,
   DoubleSide,
@@ -108,6 +110,7 @@ const LOOKS: Readonly<Record<Season, Look>> = {
 
 export interface Outside {
   readonly group: Group;
+  train(t: number): void;
   /** Takes the sun down behind the hills: 0 is as it was, 1 is night. */
   nightfall(to: number): void;
 }
@@ -360,6 +363,43 @@ export function buildOutside(season: Season): Outside {
   const ground = [land, tufts].map((m) => new Mesh(m.build([], false), flat));
   g.add(...ground);
 
+  // The morning train. All three coaches share the engine's mesh. The
+  // dark roof and lit windows read even through the opening on a phone.
+  const rail = new Mesher();
+  const coach = (x: number, y: number, w: number, h: number, c: number) => {
+    rail.add(new BoxGeometry(w, h, 0.65), at(x, y, 0), paint(c));
+  };
+  const black = 0x2c2536;
+  for (let i = 0; i < 4; i++) {
+    const x = -i * 2.2;
+    coach(x, 2.55, 2.19, 0.16, black);
+    for (const side of [-1, 1])
+      rail.add(
+        new CylinderGeometry(0.19, 0.19, 0.7, 10),
+        at(x + 0.66 * side, 2.49, 0, 0, Math.PI / 2),
+        paint(black)
+      );
+    if (i) {
+      coach(x, 2.91, 2.09, 0.71, 0x993638);
+      coach(x, 3.33, 2.14, 0.15, black);
+      for (let j = -2; j <= 2; j++)
+        rail.add(new BoxGeometry(0.25, 0.29, 0.68), at(x + j * 0.37, 3, 0), paint(0xffce78));
+    }
+  }
+  coach(-0.7, 2.97, 0.7, 0.86, 0x255451);
+  coach(-0.7, 3.46, 0.91, 0.12, black);
+  rail.add(
+    new CylinderGeometry(0.34, 0.34, 1.38, 10),
+    at(0.33, 2.91, 0, 0, 0, Math.PI / 2),
+    paint(black)
+  );
+  coach(0.71, 3.35, 0.19, 0.57, black);
+  coach(0.71, 3.67, 0.32, 0.12, black);
+  rail.add(new BoxGeometry(0.32, 0.31, 0.68), at(-0.68, 3.14, 0), paint(0xffce78));
+  coach(1.04, 2.88, 0.13, 0.15, 0xffe587);
+  const engine = new Mesh(rail.build([], false), flat);
+  g.add(engine);
+
   /* ---------- the loch, and the mist on it ---------- */
   const loch = new Mesh(
     new PlaneGeometry(240, 150),
@@ -416,6 +456,13 @@ export function buildOutside(season: Season): Outside {
   const [day, night] = [new Color(1, 1, 1), new Color(0.095, 0.15, 0.2)];
   return {
     group: g,
+    train(t) {
+      const x = ((t * 1.04 + 10) % 39) - 13;
+      engine.visible = x < 20;
+      const mid = x - 3.3;
+      engine.position.set(x, 0, -34.6 + 0.027 * (x * x - 5));
+      engine.rotation.y = -Math.atan(0.054 * mid);
+    },
     nightfall(to) {
       dark.value = to;
       SUN.y = UP - 26 * to;
