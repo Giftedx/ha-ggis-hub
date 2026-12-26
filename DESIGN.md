@@ -48,6 +48,7 @@ area is one flat colour. Colours live beside the shapes they belong to, in `src/
 
 ## Close up
 
+- A small steam train with lit carriages crosses the viaduct beyond the hearth.
 - Brass petals catch the light above the hearth. Rows of diamonds trim the red tartan rug.
 
 - Wood has grain that runs along the plank, and rings on a cut end. Stone has lumps and pits. Both
