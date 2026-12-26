@@ -48,6 +48,8 @@ area is one flat colour. Colours live beside the shapes they belong to, in `src/
 
 ## Close up
 
+- Brass petals catch the light above the hearth. Rows of diamonds trim the red tartan rug.
+
 - Wood has grain that runs along the plank, and rings on a cut end. Stone has lumps and pits. Both
   are worked out in the shader (`matter` in `src/bothy/kit.ts`) and fade out with distance, so
   that nothing shimmers from across the room.
