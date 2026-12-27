@@ -531,16 +531,20 @@ export class Bedroom implements Beyond {
   ground = (): number => 0;
   lift = 0;
 
-  update(eye: Vector3): void {
+  update(eye: Vector3, _him: Vector3, _dt: number, share: number): void {
     const t = time.value;
     this.telly.play(t);
     this.crt.intensity = 0.9 + 0.9 * noise(t * 7, 1) + (Math.floor(t * 1.6667) % 5 === 0 ? 0.4 : 0);
+    // Fade the three wisps in as the mug becomes legible through the door.
+    const steam = smooth(0.4, 0.65, share);
     this.steam.forEach((s, i) => {
+      s.visible = steam > 0;
+      if (!s.visible) return;
       const k = (t * 0.35 + i / 3) % 1;
       s.position.y = 1.06 + k * 0.24;
       s.position.x = -0.4 + Math.sin(t * 1.3 + i * 2 + k * 3) * 0.03;
       s.rotation.y = Math.atan2(eye.x - s.position.x, eye.z - s.position.z);
-      (s.material as MeshBasicMaterial).opacity = Math.sin(k * Math.PI) * 0.16;
+      (s.material as MeshBasicMaterial).opacity = Math.sin(k * Math.PI) * 0.16 * steam;
     });
   }
 }
