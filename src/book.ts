@@ -78,12 +78,18 @@ export const light = (): void => {
 const dialog = $('ledger') as HTMLDialogElement;
 export const reading = (): boolean => dialog.open;
 
+let opener: HTMLElement | null = null;
+dialog.addEventListener('close', () => {
+  const focus = document.activeElement;
+  const target = opener?.isConnected ? opener : $('book');
+  opener = null;
+  if (focus === document.body || focus === null || dialog.contains(focus)) {
+    target.focus({ preventScroll: true });
+  }
+});
+
 export const shutBook = (): void => {
   dialog.close();
-  // Chromium can keep focus on the hidden Close button until the next paint.
-  // Leave it alone if the browser has already returned it to the opener.
-  const focus = document.activeElement;
-  if (focus instanceof HTMLElement && dialog.contains(focus)) focus.blur();
 };
 
 const button = (cls: string, text: string, press: () => void): HTMLButtonElement => {
@@ -150,7 +156,10 @@ export function openBook(
   night: () => void
 ): void {
   opened++;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : $('book');
+    dialog.showModal();
+  }
   const b = book.load(),
     { visits, doorEntries } = progress.load(),
     fresh = new Set(unread(b)),
