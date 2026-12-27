@@ -133,6 +133,21 @@ h1 {
   opacity: 1;
   visibility: visible;
 }
+#warming {
+  position: absolute;
+  inset: auto 20px 104px;
+  font-size: 16px;
+  text-align: center;
+  color: var(--dim);
+  text-shadow: 0 1px 6px #000c;
+  pointer-events: none;
+  transition: opacity 0.35s, visibility 0.35s;
+}
+.ready #warming,
+.flat #warming {
+  opacity: 0;
+  visibility: hidden;
+}
 h1 i {
   font-style: normal;
   color: var(--ember);
