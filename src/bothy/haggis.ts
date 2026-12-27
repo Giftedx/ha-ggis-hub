@@ -257,6 +257,23 @@ export function crownGeometry(hex = 0x1440a8): BufferGeometry {
       } else {
         m.quad(v[0], v[1], v[2], v[3], c);
         m.quad(v[3], v[2], t1, t0, c.clone().multiplyScalar(1.12));
+        // A line of foil and folded diamonds, part of the paper mesh.
+        const foil = paint(hex === 0x1440a8 ? 0xffce68 : 0xfff1bc);
+        m.quad(
+          p(a, 0.037, 0.281),
+          p(b, 0.037, 0.281),
+          p(b, 0.063, 0.286),
+          p(a, 0.063, 0.286),
+          foil
+        );
+        if (i % 2) {
+          const l = p(a - 0.114, 0.189, 0.315),
+            right = p(a + 0.114, 0.189, 0.315);
+          const top = p(a, 0.29, 0.326),
+            bottom = p(a, 0.098, 0.298);
+          m.tri(l, bottom, top, foil);
+          m.tri(bottom, right, top, paint(0xff8f39));
+        }
       }
     }
   return m.build([], false);

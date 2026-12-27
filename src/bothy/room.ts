@@ -411,6 +411,36 @@ export async function buildRoom(
     );
   }
   metal.add(new OctahedronGeometry(0.13), at(0, 4.99, zBoss + 0.08), paint(0xffda85));
+  // Leaded fanlight behind the king post. Each ray ends on the sloping
+  // timber, leaving the full view of the loch below the tie beam.
+  const glass = new Mesher();
+  const pane = (a: number, reach: number): Vector3 => {
+    const dx = Math.cos(a),
+      dy = Math.sin(a);
+    const r = reach * Math.min(1.92 / (dy + 0.44 * Math.abs(dx)), OPENING.half / Math.abs(dx));
+    return new Vector3(r * dx, 4.77 + r * dy, BACK_Z + 0.14);
+  };
+  const rays = [0x236373, 0x28ada8, 0x94dbba, 0xffb655, 0xed6650, 0xb43d60, 0x374884];
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 24,
+      b = ((i + 1) * Math.PI) / 24;
+    const j = Math.min(i, 23 - i);
+    glass.tri(pane(a, 0), pane(a, 1), pane(b, 1), paint(0x311b30));
+    for (const [lo, hi, c] of [
+      [0.035, 0.46, 0xffb237],
+      [0.49, 0.8, rays[j % 7]!],
+      [0.83, 0.99, rays[(j + 3) % 7]!],
+    ] as const) {
+      const q = (angle: number, r: number) => pane(angle, r).add(new Vector3(0, 0, 0.007));
+      glass.quad(q(a + 0.007, lo), q(a + 0.007, hi), q(b - 0.007, hi), q(b - 0.007, lo), paint(c));
+    }
+  }
+  group.add(
+    new Mesh(
+      glass.build([], false),
+      new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+    )
+  );
   hangings({ soft, green, metal, glaze });
 
   /* ---------- furniture ---------- */
