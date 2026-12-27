@@ -53,11 +53,12 @@ export class Bedroom implements Beyond {
   world = new Group();
   tip = 0.05;
   spill = { colour: new Color(1, 0.58, 0.25), low: 1.2, high: 4.8 };
-  walk = { u: -0.3, n: -2.2 };
+  walk = { u: 0.44, n: -2.05 };
   shots = {
     from: [
-      [-0.05, 1.7, 3.0],
-      [-0.1, 1.6, 0.1],
+      // Pass above his left shoulder before closing in on the monitor.
+      [0.34, 1.55, 3.0],
+      [-0.66, 1.86, 0.1],
       [-1.05, 1.45, -2.65],
     ],
     to: [
@@ -571,15 +572,15 @@ class Mudwick {
   private field: HTMLCanvasElement;
   private beat = -1;
   private folk = [
-    [4, 6, '#b33a3a'],
+    [6, 6, '#b33a3a'],
     [9, 4, '#7a4ac0'],
     [12, 9, '#3a6ac0'],
-    [6, 11, '#c08a3a'],
+    [6, 8, '#c08a3a'],
   ].map(([x, y, c]) => ({ x: x as number, y: y as number, c: c as string }));
   private goblins = [
     { x: 15, y: 5 },
-    { x: 14, y: 11 },
-    { x: 3, y: 9 },
+    { x: 14, y: 7 },
+    { x: 3, y: 5 },
   ];
   private r = rng(600);
   private hits: { x: number; y: number; n: number }[] = [];
@@ -590,71 +591,102 @@ class Mudwick {
     const [f, q] = canvas(256, 192, {});
     this.field = f;
     const r = rng(31);
-    for (let x = 0; x < 19; x++)
-      for (let y = 0; y < 16; y++) {
-        q.fillStyle = ['#3f7d2c', '#458432', '#3a7528', '#4b8a36'][Math.floor(r() * 4)]!;
-        q.fillRect(x * 10, y * 10, 10, 10);
-      }
-    for (let i = 0; i < 90; i++) {
-      q.fillStyle = r() < 0.5 ? '#5aa03e' : '#2f6420';
-      q.fillRect(Math.floor(r() * 188), Math.floor(r() * 158), 1, 2);
+    // The clearing, camp and south roof occupy the same part of the tube as
+    // they do when Mike sits down. Paint the terrain once and reuse it on the map.
+    const rect = (colour: string, x: number, y: number, w: number, h: number) => {
+      q.fillStyle = colour;
+      q.fillRect(x, y, w, h);
+    };
+    rect('#689347', 0, 0, 190, 136);
+    for (let i = 0; i < 380; i++) {
+      rect(
+        r() < 0.5 ? '#7d9f5044' : '#336e4444',
+        Math.floor(r() * 188),
+        Math.floor(r() * 134),
+        9,
+        6
+      );
     }
-    q.fillStyle = '#8a6a44';
-    q.fillRect(0, 74, 190, 11);
-    q.fillRect(98, 0, 11, 160);
-    q.fillStyle = '#3a6ab0';
-    q.fillRect(120, 116, 70, 44);
-    q.fillStyle = '#5c8cd0';
-    for (let i = 0; i < 9; i++) q.fillRect(124 + Math.floor(r() * 60), 120 + i * 4, 6, 1);
-    for (const [x, y] of [
-      [20, 20],
-      [44, 14],
-      [70, 34],
-      [24, 118],
-      [60, 132],
-      [150, 26],
-      [168, 60],
-      [88, 100],
-      [132, 58],
-    ] as const) {
-      q.fillStyle = '#4a2e18';
-      q.fillRect(x + 4, y + 12, 3, 6);
-      q.fillStyle = '#1f5520';
-      q.fillRect(x, y, 11, 13);
-      q.fillStyle = '#2f7a2c';
-      q.fillRect(x + 2, y + 1, 6, 6);
+    for (let y = 0; y < 136; y++) {
+      const centre = Math.round(130 + 12 * Math.sin(y / 23) - y * 0.24);
+      const half = 10 + Math.floor(r() * 4);
+      rect('#978253', centre - half - 2, y, half * 2 + 4, 1);
+      rect('#b79462', centre - half, y, half * 2, 1);
+      rect('#cca675', centre + Math.floor(r() * 16) - 8, y, 3, 1);
     }
-    // Side panel and chat.
-    q.fillStyle = '#5a4630';
-    q.fillRect(190, 0, 66, 192);
-    q.fillStyle = '#cdb98c';
-    q.fillRect(193, 3, 60, 186);
-    q.fillStyle = '#20301a';
-    q.fillRect(196, 6, 54, 38);
-    q.fillStyle = '#4b8a36';
-    q.fillRect(198, 8, 50, 34);
-    q.fillStyle = '#3a6ab0';
-    q.fillRect(230, 28, 18, 14);
-    for (let i = 0; i < 5; i++)
-      for (let j = 0; j < 7; j++) {
-        q.fillStyle = '#a8946a';
-        q.fillRect(197 + i * 11, 62 + j * 11, 9, 9);
-        if (r() < 0.55) {
-          q.fillStyle = ['#8a5a30', '#d0b040', '#b04a3a', '#7a8a96', '#5a9a4a'][
-            Math.floor(r() * 5)
-          ]!;
-          q.fillRect(199 + i * 11, 64 + j * 11, 5, 5);
+    for (let i = 0; i < 230; i++) {
+      const x = Math.floor(r() * 188),
+        y = Math.floor(r() * 112);
+      if (Math.abs(x - 125) < 28) continue;
+      rect('#456d37', x, y, 1, 3);
+      rect(i % 7 === 0 ? '#ffe38e' : i % 3 ? '#9aba56' : '#b4d2f5', x, y, 2, 1);
+    }
+    const fir = (x: number, y: number) => {
+      rect('#513821', x - 1, y - 6, 3, 6);
+      for (let j = 0; j < 3; j++) {
+        for (let k = 0; k < 9; k++) {
+          const w = Math.floor(k * 0.8);
+          rect('#193d2c', x - w, y - 12 - j * 5 + k, 2 * w + 1, 1);
+          rect('#32653c', x - w, y - 12 - j * 5 + k, w + 1, 1);
+          if (k % 2 === 0) rect('#658f44', x - w, y - 12 - j * 5 + k, 2, 1);
         }
       }
-    q.fillStyle = '#d8b030';
+    };
+    for (const x of [4, 17, 32, 48, 66, 81, 95, 139, 155, 171, 186])
+      fir(x, 97 + Math.floor(r() * 6));
+    for (const x of [10, 24, 172, 186]) fir(x, 16 + Math.floor(r() * 9));
+    rect('#563424', 16, 110, 61, 26);
+    for (let i = 0; i < 8; i++) {
+      rect('#542e20', 21 - i, 102 + i * 3, 52 + 2 * i, 3);
+      rect('#a75234', 22 - i, 102 + i * 3, 50 + 2 * i, 2);
+    }
+    rect('#d6ac6b', 19, 126, 55, 10);
+    for (const x of [26, 55]) {
+      rect('#472c21', x, 110, 12, 12);
+      rect('#ffe093', x + 2, 112, 8, 8);
+      rect('#764631', x + 5, 112, 2, 8);
+      rect('#764631', x + 2, 115, 8, 2);
+      for (let j = 0; j < 7; j++) rect('#77362a', x + 6 - j, 104 + j, 2 * j + 1, 1);
+    }
+    rect('#684525', 81, 12, 3, 18);
+    rect('#553819', 74, 11, 18, 10);
+    rect('#bb864b', 75, 12, 16, 8);
+    rect('#ffe4af', 79, 15, 8, 2);
+    rect('#ffe4af', 84, 14, 2, 4);
+    const glow = q.createRadialGradient(43, 74, 1, 43, 74, 20);
+    glow.addColorStop(0, '#ffb13a');
+    glow.addColorStop(1, '#ec722000');
+    q.fillStyle = glow;
+    q.fillRect(23, 54, 40, 40);
+    rect('#503123', 37, 78, 13, 3);
+    // The round map and the three tabs are still recognisable through the door.
+    rect('#251f19', 190, 0, 66, 192);
+    rect('#483b2f', 192, 2, 63, 188);
+    q.save();
     q.beginPath();
-    q.arc(203, 53, 4, 0, 7);
-    q.fill();
-    q.fillStyle = '#3a2a1a';
-    q.font = 'bold 9px monospace';
-    q.fillText('74 gp', 211, 56);
-    q.fillStyle = 'rgba(0,0,0,.72)';
-    q.fillRect(0, 158, 190, 34);
+    q.arc(225, 32, 29, 0, Math.PI * 2);
+    q.clip();
+    q.drawImage(f, 0, 0, 190, 136, 192, 3, 66, 58);
+    rect('#fff4bb', 224, 31, 3, 3);
+    q.restore();
+    q.strokeStyle = '#1e150e';
+    q.lineWidth = 3;
+    q.stroke();
+    q.font = 'bold 8px monospace';
+    q.fillStyle = '#ffb346';
+    q.fillText('Bronze Sword', 194, 72);
+    q.fillText('Dinner', 194, 84);
+    q.fillStyle = '#ffe4ac';
+    q.fillText('5:00', 231, 84);
+    for (const [i, name] of ['Pack', 'Skills', 'Orders'].entries()) {
+      rect(i === 0 ? '#932f26' : '#30231c', 193 + i * 21, 92, 20, 13);
+      q.fillStyle = '#ffd067';
+      q.fillText(name, 194 + i * 21, 101, 18);
+    }
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 7; j++) rect('#352b24', 193 + i * 15, 108 + j * 11, 14, 10);
+    rect('#382c22', 0, 135, 190, 57);
+    rect('#e8d7ad', 1, 137, 188, 53);
     this.texture = texture(c);
     this.texture.magFilter = NearestFilter;
     this.play(0);
@@ -667,7 +699,7 @@ class Mudwick {
     const { g, r } = this;
     const step = (o: { x: number; y: number }, x: number, y: number): void => {
       o.x = clamp(o.x + Math.sign(x), 1, 17);
-      o.y = clamp(o.y + Math.sign(y), 1, 14);
+      o.y = clamp(o.y + Math.sign(y), 1, 7);
     };
     this.hits = [];
     this.folk.forEach((f, i) => {
@@ -679,12 +711,19 @@ class Mudwick {
         this.hits.push({ x: foe.x, y: foe.y, n: Math.floor(r() * 4) });
         if (r() < 0.14) {
           foe.x = 2 + Math.floor(r() * 15);
-          foe.y = 2 + Math.floor(r() * 9);
+          foe.y = 2 + Math.floor(r() * 6);
         }
       }
     });
     for (const o of this.goblins) if (r() < 0.3) step(o, r() - 0.5, r() - 0.5);
     g.drawImage(this.field, 0, 0);
+    for (let i = 0; i < 5; i++) {
+      const height = 5 + ((beat * 3 + i * 7) % 8);
+      g.fillStyle = i % 2 ? '#ffdc48' : '#f67629';
+      g.fillRect(38 + 2 * i, 78 - height, 3, height);
+    }
+    g.fillStyle = '#fff1a6';
+    g.fillRect(42, 71, 3, 7);
     const man = (x: number, y: number, body: string, skin: string): void => {
       g.fillStyle = 'rgba(0,0,0,.3)';
       g.fillRect(x + 1, y + 11, 8, 2);
@@ -721,8 +760,8 @@ class Mudwick {
       'mum: DINNER',
     ];
     for (let i = 0; i < 3; i++) {
-      g.fillStyle = ['#e8d060', '#fff', '#80e0e0'][((beat >> 3) + i) & 1 ? 1 : i]!;
-      g.fillText(chat[((beat >> 3) + i) % chat.length]!, 4, 168 + i * 10);
+      g.fillStyle = ['#715235', '#392b23', '#26667c'][((beat >> 3) + i) & 1 ? 1 : i]!;
+      g.fillText(chat[((beat >> 3) + i) % chat.length]!, 4, 164 + i * 10);
     }
     g.fillStyle = 'rgba(0,0,0,.13)';
     for (let y = 0; y < 192; y += 2) g.fillRect(0, y, 256, 1);

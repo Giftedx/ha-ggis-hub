@@ -25,7 +25,7 @@ const doors = (times, view) =>
   );
 /** What is worth seeing at the size of a thumbnail: 11 wide by 14 high. */
 const crop = (left, top, width) => ({ left, top, width, height: Math.round((width * 14) / 11) });
-const CROPS = { roll: crop(225, 170, 330), wild: crop(240, 325, 340), five: crop(150, 215, 380) };
+const CROPS = { roll: crop(225, 170, 330), wild: crop(590, 724, 194), five: crop(150, 215, 380) };
 const BARE = '#stage > :not(canvas) { display: none }';
 const CARD = `#stage > :not(canvas, header), .tools { display: none } header { inset: 0; padding: 34px 48px; align-items: start } h1 { font-size: 92px }`;
 const SHOTS = DOCS
@@ -50,7 +50,13 @@ const SHOTS = DOCS
       ...Object.fromEntries(
         Object.entries(IDS).map(([k, door]) => [
           `look-${k}`,
-          { view: [660, 840], door, css: BARE, crop: CROPS[k], to: `src/doors/${door}.webp` },
+          {
+            // Photograph the wild haggis while he is still looking through the arch.
+            ...(k === 'wild' ? { view: [2560, 1600] } : { view: [660, 840], door }),
+            css: BARE,
+            crop: CROPS[k],
+            to: `src/doors/${door}.webp`,
+          },
         ])
       ),
       // Him on a home screen.

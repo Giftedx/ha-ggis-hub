@@ -50,8 +50,9 @@ area is one flat colour. Colours live beside the shapes they belong to, in `src/
 
 - A small steam train with lit carriages crosses the viaduct beyond the hearth.
 - A leaded fanlight sits above the tie beam. Its glass rays leave the view of the train and loch open.
-- Foil diamonds follow the folds of the paper crown.
+- The partyhat is a strip of vivid blue cracker paper with a straight lower edge, an open top and six broad zigzag points. The folds catch the light. Keep the reverse dark blue and the paper free of trim and jewels.
 - Brass petals catch the light above the hearth. Rows of diamonds trim the red tartan rug.
+- Each dresser door has a sunburst in pale wood. Brass rings hang from the drawers and a gold line runs round the rim of each blue and white plate.
 
 - Wood has grain that runs along the plank, and rings on a cut end. Stone has lumps and pits. Both
   are worked out in the shader (`matter` in `src/bothy/kit.ts`) and fade out with distance, so
@@ -80,7 +81,7 @@ Both are served from this site. What the bothy says is 17 px or more. Signboards
 ## The haggis
 
 He is a pudding: a brown egg of coarse woven patches with yellow tied ends, "Haggis." stitched in
-pale wool on his front, a seam up his back and a blue paper crown. The stitches stand up from the
+pale wool on his front, a seam up his back and a blue paper partyhat. The stitches stand up from the
 cloth. No legs and no face. All of his character is in how he moves.
 
 - He can only roll about his long side, so he turns before he goes.
@@ -108,18 +109,21 @@ Each place is a stand-in for that game's own title screen, so walking through fe
 arriving. When a game changes its look, change the place to match. It must be drawn well
 enough to be gone into, and it must not be a picture on a card.
 
+In the bedroom he rolls to the right of the computer. The camera passes over his left shoulder
+and settles on Mudwick, leaving the blue partyhat clear of the screen.
+
 | Door                   | Place                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | Roll 'n' Haggis        | A summit in fresh snow, with the Chef and his net                                     |
-| Wild Haggis            | A moor at dusk: a domed hill, a burning cairn, a wild haggis going round it clockwise |
-| Just Five More Minutes | A bedroom at sunset in October 2004, with the game on a beige computer                |
+| Wild Haggis            | A moor at dusk: a domed hill, a burning cairn, a wild haggis watching the door before setting off clockwise as you approach |
+| Just Five More Minutes | A bedroom at sunset in October 2004, with Mudwick’s campfire, firs, roof and round map on a beige computer                |
 
 ## Coming back
 
 - The first time he comes home from a game there is something from it in his pocket. It drops onto
   the mantel and stays: a snow globe with the Chef in it, a clockwork wild haggis that goes round
   clockwise, a small beige computer with Mudwick on it. A bump against the hearth shakes the snow.
-- When all three are there, the coo gets a paper crown.
+- When all three are there, the coo gets a matching blue paper partyhat.
 - The room is as he left it: the neeps and the stone lie where they stopped. Somebody tidies up once the
   tab is shut.
 - What he does is written in [the bothy book](#the-bothy-book).
@@ -136,7 +140,7 @@ and has a button at the top of the page and the key B.
 - Doing it writes it in, with a stamp and the day. A slip of paper in the corner says so, a page of
   the book turns, and its button is lit until it has been read.
 - Below that: times here, times through a door, the best stone, and the days he was here for.
-- When every line is written in his crown is gold from then on, and [night falls](#night) for him. The
+- When every line is written in he keeps a taller eight-point blue paper partyhat, and [night falls](#night) for him. The
   book has a button after that to bring it on again.
 - It looks like a book: cream pages, oxblood boards, a gutter down the middle. One page on a phone.
 - It says that it is kept in the browser and nowhere else, and it can be emptied, if asked twice.

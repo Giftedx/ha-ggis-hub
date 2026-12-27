@@ -785,6 +785,35 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
     for (const x of [-0.9, 0.9]) plank(0.06, 1.2, 0.26, on(x, 1.54, -0.15), PINE, 1);
     for (const y of [1.36, 1.78, 2.14]) plank(1.86, 0.05, 0.28, on(0, y, -0.15), PINE, 0);
     plank(1.8, 1.2, 0.03, on(0, 1.54, -0.27), OAK, 1);
+    // The joiner's best work. Stepped cornice, plate stops and two sunbursts
+    // cut from lighter wood. Keep the stops below the painted part of each plate.
+    const honey = paint(0xdb994f),
+      brass = paint(0xefbc62);
+    wood.add(chunk(2, 0.09, 0.38, 0.02, 0), on(0, 2.2, -0.15), grainy(OAK, 0));
+    wood.add(chunk(1.94, 0.035, 0.36, 0.01, 0), on(0, 2.15, -0.15), honey);
+    for (const y of [1.41, 1.83])
+      wood.add(new BoxGeometry(1.8, 0.05, 0.045), on(0, y, -0.116), grainy(OAK, 0));
+    for (const x of [-0.47, 0.47]) {
+      wood.add(chunk(0.65, 0.41, 0.04, 0.014, 0), on(x, 0.35, 0.293), grainy(OAK, 1));
+      wood.add(chunk(0.59, 0.35, 0.035, 0.012, 0), on(x, 0.35, 0.312), grainy(PINE, 1));
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        const petal = on(x, 0.35, 0.33, 0, 0, a)
+          .multiply(at(0, 0.088, 0))
+          .scale(new Vector3(0.034, 0.073, 0.018));
+        wood.add(new OctahedronGeometry(), petal, honey);
+      }
+      metal.add(new SphereGeometry(0.04, 8, 5), on(x, 0.35, 0.33), brass);
+      metal.add(new TorusGeometry(0.052, 0.012, 5, 12), on(x, 0.715, 0.329), brass);
+      for (const side of [-1, 1]) {
+        wood.add(new BoxGeometry(0.2, 0.022, 0.018), on(x + side * 0.21, 0.76, 0.289), honey);
+        metal.add(
+          new BoxGeometry(0.043, 0.043, 0.02),
+          on(x + side * 0.31, 0.76, 0.294, 0, 0, Math.PI / 4),
+          brass
+        );
+      }
+    }
     // Books that have been read, and a loaf nobody will admit to.
     let x = -0.82;
     for (const c of [0x7a2f2a, 0x2f4a3b, 0xb0813c, 0x3a3f66, 0x6d3b52, 0x8a5a33]) {
@@ -1299,7 +1328,8 @@ function crockery(mat: MeshStandardMaterial): Mesh[] {
             [band - 0.14, 0.0],
             [band, 0.0],
             [0.66, 0.02],
-            [0.86, 0.1],
+            [0.83, 0.09],
+            [0.94, 0.13],
             [1, 0.14],
           ]
             .reverse()
@@ -1309,7 +1339,8 @@ function crockery(mat: MeshStandardMaterial): Mesh[] {
         at(0, 0, 0),
         (p) => {
           const k = Math.hypot(p.x, p.z) / rad;
-          return k > 0.93 || Math.abs(k - band) < 0.02 ? blue : white;
+          if (k > 0.98) return paint(0xe9b353);
+          return k > 0.92 || Math.abs(k - band) < 0.02 ? blue : white;
         }
       );
       const o = new Mesh(m.build([], false), mat);

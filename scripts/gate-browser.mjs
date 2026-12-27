@@ -803,7 +803,7 @@ await report('browser', set, {
     await beside(2.6, -1.9);
     await page.getByRole('dialog', { name: 'The Bothy Book' }).waitFor();
   },
-  async 'a full book gets him the good crown, for good'() {
+  async 'a full book gets him the festival partyhat, for good'() {
     const page = await open({
       ...WIDE,
       init: () => {
@@ -812,7 +812,7 @@ await report('browser', set, {
       },
     });
     await run(page, 0.1);
-    const crown = () => page.evaluate(() => window.bothy.haggis.gold);
+    const crown = () => page.evaluate(() => window.bothy.haggis.festive);
     assert.equal(await crown(), false);
     await page.evaluate(() => {
       for (const id of window.fill) window.bothy.did(id);

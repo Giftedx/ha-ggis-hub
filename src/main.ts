@@ -333,10 +333,10 @@ async function start(): Promise<void> {
 
   /* ---------- the bothy book ---------- */
   const celebrate = (): void => {
-    haggis.gild();
-    twin.gild();
+    haggis.celebrate();
+    twin.celebrate();
     coo.jump();
-    say('That’s the book full. He’s got a better crown for it.', 7);
+    say('That’s the book full. He’s got a festival partyhat for it.', 7);
     night.begin();
   };
   /** He was on his way out when it was filled, and is back. */
@@ -584,8 +584,8 @@ async function start(): Promise<void> {
   if (mantel.all) coo.crown();
   const brought = lastDoor !== null && home(lastDoor, 1.2);
   if (full(book.load(), DEEDS)) {
-    haggis.gild();
-    twin.gild();
+    haggis.celebrate();
+    twin.celebrate();
     if (back) wellDone(back.id);
   }
   const house = {
