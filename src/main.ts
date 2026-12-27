@@ -612,6 +612,14 @@ async function start(): Promise<void> {
     shot.opening = 0;
     doors.close();
   } else settleTitle();
+  if (lastDoor === null && !query.has('still')) {
+    const controlsHint = touchy
+      ? 'Drag to roll · tap things to poke · B for the book'
+      : 'WASD or arrows to roll · Space to hop · E to poke · B for the book';
+    window.setTimeout(() => {
+      if (!moved && !going && !reading()) say(controlsHint, 6);
+    }, 3200);
+  }
   const frameRoom = (dt: number, snap = false): void => {
     const opening = shot.opening < 1,
       hurry = moved || hands.goal !== null || hands.held,
@@ -803,6 +811,7 @@ async function start(): Promise<void> {
     blank = false;
     if (!drawn) {
       drawn = true;
+      document.body.classList.add('ready');
       performance.mark('hubFirstFrame');
     }
   };
