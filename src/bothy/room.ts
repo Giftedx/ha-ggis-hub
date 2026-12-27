@@ -18,6 +18,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   RepeatWrapping,
+  ShaderMaterial,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
@@ -41,11 +42,13 @@ import { buildRoof, hangings } from './roof.ts';
 import {
   ONCE,
   Mesher,
+  NOISE,
   at,
   chunk,
   clamp,
   fbm,
   grainy,
+  grit,
   lerp,
   matter,
   noise,
@@ -56,6 +59,7 @@ import {
   vary,
   type Block,
 } from './kit.ts';
+import { dark, time } from './outside.ts';
 
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -323,6 +327,16 @@ export async function buildRoom(
   }
 
   /* ---------- hearth ---------- */
+  // Subtle peat-smoke patina near the firebox mouth stops the stonework clipping under firelight.
+  const smoked =
+    (base: Color) =>
+    (p: Vector3): Color => {
+      const near = Math.hypot(p.x * 0.85, p.y - 0.62, (p.z + 3.25) * 1.15);
+      return base
+        .clone()
+        .lerp(paint(0x3a261e), smooth(1.45, 0.52, near) * 0.42)
+        .multiplyScalar(0.88);
+    };
   for (const s of [-1, 1]) {
     let y = 0;
     for (let i = 0; y < 1.24; i++) {
@@ -332,12 +346,12 @@ export async function buildRoom(
       hearth.add(
         chunk(split - 0.03, h - 0.03, 1.1, 0.06, 0.05, r() * 90),
         at(s * (HEARTH.mouth + split / 2), y + h / 2, -3.5),
-        vary(pick(STONE, r), r, 0.12)
+        smoked(vary(pick(STONE, r), r, 0.12))
       );
       hearth.add(
         chunk(whole - split - 0.03, h - 0.03, 1.06, 0.06, 0.05, r() * 90),
         at(s * (HEARTH.mouth + split + (whole - split) / 2), y + h / 2, -3.5),
-        vary(pick(STONE, r), r, 0.12)
+        smoked(vary(pick(STONE, r), r, 0.12))
       );
       y += h;
     }
@@ -348,7 +362,7 @@ export async function buildRoom(
     hearth.add(
       chunk(0.27, 0.34, 1.04, 0.05, 0.03, r() * 90),
       at(a * 0.79, 1.11 - a * a * 0.07, -3.5, 0, 0, -a * 0.2),
-      vary(ARCH, r, 0.1)
+      smoked(vary(ARCH, r, 0.1))
     );
   }
   // Firebox, sooty.
@@ -365,7 +379,7 @@ export async function buildRoom(
   hearth.add(
     chunk(2.0, 0.07, 0.62, 0.03, 0.03, 3, 6, 1, 2),
     at(0, 0.02, -2.86),
-    vary(ARCH, r, 0.05)
+    smoked(vary(paint(0x7c6d64), r, 0.06))
   );
   // Mantel: one great oak beam.
   wood.add(chunk(3.9, 0.22, 1.06, 0.05, 0.06, 5, 14, 2, 4), at(0, 1.4, -3.5), grainy(OAK, 0));
@@ -420,14 +434,15 @@ export async function buildRoom(
     const r = reach * Math.min(1.92 / (dy + 0.44 * Math.abs(dx)), OPENING.half / Math.abs(dx));
     return new Vector3(r * dx, 4.77 + r * dy, BACK_Z + 0.14);
   };
-  const rays = [0x236373, 0x28ada8, 0x94dbba, 0xffb655, 0xed6650, 0xb43d60, 0x374884];
+  // Highland cathedral-glass tones: amber, dawn rose, heather amethyst and loch teal.
+  const rays = [0x2c6372, 0x3b8085, 0x769f92, 0xe8a54c, 0xd46750, 0x9c4568, 0x4b477e];
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI) / 24,
       b = ((i + 1) * Math.PI) / 24;
     const j = Math.min(i, 23 - i);
-    glass.tri(pane(a, 0), pane(a, 1), pane(b, 1), paint(0x311b30));
+    glass.tri(pane(a, 0), pane(a, 1), pane(b, 1), paint(0x231420));
     for (const [lo, hi, c] of [
-      [0.035, 0.46, 0xffb237],
+      [0.035, 0.46, 0xeea33e],
       [0.49, 0.8, rays[j % 7]!],
       [0.83, 0.99, rays[(j + 3) % 7]!],
     ] as const) {
@@ -438,7 +453,29 @@ export async function buildRoom(
   group.add(
     new Mesh(
       glass.build([], false),
-      new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+      new ShaderMaterial({
+        uniforms: { dark, t: time, grit },
+        side: DoubleSide,
+        vertexShader: /* glsl */ `attribute vec3 color; varying vec3 vCol, vPos;
+          void main() { vCol = color; vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        fragmentShader: /* glsl */ `uniform float dark, t; varying vec3 vCol, vPos; ${NOISE}
+          void main() {
+            float lead = step(dot(vCol, vec3(1.)), .08);
+            float radial = length((vPos.xy - vec2(0., 4.77)) * vec2(.42, .62));
+            // Frosted antique glass texture and warm sunrise glow behind the centre boss.
+            float mottle = .82 + .34 * vnoise(vec3(vPos.xy * 5.5, 2.));
+            float dawnBack = mix(1.48, .66, smoothstep(.05, 1.05, radial));
+            vec3 dayCol = vCol * mottle * dawnBack + vec3(.32, .14, .03) * exp(-radial * 2.6);
+            // At night, dim into jewel-toned moonlit glass catching aurora and hearth firelight.
+            float shimmer = .5 + .5 * vnoise(vec3(vPos.x * .6 + t * .04, vPos.y * .4, 3.));
+            vec3 aurora = mix(vec3(.07, .34, .22), vec3(.26, .12, .42), shimmer);
+            vec3 nightCol = vCol * mottle * (.16 + .12 * (1. - smoothstep(.1, 1.1, radial)))
+              + vCol * aurora * .55
+              + vec3(.14, .055, .018) * smoothstep(1.2, .15, radial);
+            vec3 c = mix(mix(dayCol, nightCol, dark), vCol * mix(.9, .35, dark), lead);
+            gl_FragColor = vec4(c, 1.);
+          }`,
+      })
     )
   );
   hangings({ soft, green, metal, glaze });
@@ -946,7 +983,7 @@ function furnish({ wood, soft, green, metal, glaze, r }: Shop): void {
     }
     // The bothy book, open, and propped up so that it can be seen from across the room.
     const page = BOOK.clone().multiply(at(0, 0.02, 0)),
-      cream = paint(0xf3e6c4),
+      cream = paint(0xe2d2aa),
       ink = paint(0x4a3440);
     soft.add(chunk(0.7, 0.03, 0.46, 0.012, 0), BOOK, paint(0x6b1f24));
     for (const s of [-1, 1]) {
@@ -1146,7 +1183,7 @@ function rug(aniso: number): Group {
   }
   geo.computeVertexNormals();
   // Rows of stepped lozenges follow the folds on the long edges.
-  const thread = new Color(4.2, 2.7, 1.35);
+  const thread = new Color(2.1, 1.38, 0.7);
   const dye = new Color(0.68, 0.35, 0.35);
   const stitch = [];
   for (let i = 0; i < p.count; i++) {
@@ -1240,8 +1277,8 @@ const CLOCK = at(0.848, 1.71, -3.2, -0.12);
 /** Black iron, on a chain. It hangs from its own origin, so that it can swing. */
 function kettle(group: Group): Mesh {
   const m = new Mesher(),
-    iron = paint(0x2a2526),
-    worn = paint(0x4a4344);
+    iron = paint(0x352926),
+    worn = paint(0x885838);
   for (let i = 0; i < 3; i++)
     m.add(
       new TorusGeometry(0.016, 0.005, 5, 9),

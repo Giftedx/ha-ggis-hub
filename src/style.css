@@ -22,7 +22,6 @@
   --dim: #e6cdb0;
   --night: #13090f;
   --ember: #ffb454;
-  --heather: #6d3a72;
   /* What a notch or a home bar takes up. */
   --top: env(safe-area-inset-top, 0px);
   --right: env(safe-area-inset-right, 0px);
@@ -78,7 +77,9 @@ h1 {
     400 27px/1 'Young Serif',
     Georgia,
     serif;
-  text-shadow: 0 2px 10px #0009;
+  text-shadow:
+    0 2px 14px #1b0418,
+    0 1px 3px #1b0418;
 }
 /* Until the room is lit the name is the whole page: big, in the middle, over the glow of the fire. */
 /* How big it is goes in steps: not every browser can divide one length by another. */
@@ -152,6 +153,7 @@ h1 i {
   font-style: normal;
   color: var(--ember);
   padding: 0 0.06em;
+  text-shadow: 0 0 14px #ffb454aa;
 }
 button,
 a {
@@ -194,6 +196,7 @@ a {
 }
 .tools button:hover {
   color: var(--ink);
+  background: #1c0e17d9;
 }
 :focus-visible {
   outline: 3px solid var(--ember);
@@ -226,17 +229,18 @@ a {
   transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 #doors span {
+  --wood:
+    radial-gradient(circle at calc(100% - 9px) 9px, #0c0507 0 2px, #0000 2.6px),
+    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #0c0507 0 2px, #0000 2.6px),
+    repeating-linear-gradient(178.6deg, #0000 0 5px, #1d090755 5px 6px, #0000 6px 11px),
+    linear-gradient(#6b3420, #45201a 82%, #2e1412);
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-height: 56px;
   padding: 6px 20px 7px 80px;
   border-radius: 6px;
-  background:
-    radial-gradient(circle at calc(100% - 9px) 9px, #0c0507 0 2px, #0000 2.6px),
-    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #0c0507 0 2px, #0000 2.6px),
-    repeating-linear-gradient(178.6deg, #0000 0 5px, #1d090755 5px 6px, #0000 6px 11px),
-    linear-gradient(#6b3420, #45201a 82%, #2e1412);
+  background: var(--wood);
   background-color: #4d251b;
   box-shadow:
     inset 0 1px 0 #b0694266,
@@ -291,7 +295,16 @@ a {
 #doors > .near img,
 #doors > :focus-visible img {
   border-color: var(--ember);
+  box-shadow:
+    0 4px 14px #000a,
+    0 0 12px #ffb454aa;
   transform: scale(1.14);
+}
+#doors > *:hover span,
+#doors > .near span {
+  box-shadow:
+    inset 0 1px 0 #ffb454aa,
+    0 8px 20px #000a;
 }
 #doors > .near {
   transform: translateY(-6px);
@@ -304,8 +317,10 @@ a {
   max-width: min(620px, calc(100% - 32px));
   transform: translate(-50%, 8px);
   padding: 9px 17px;
+  border: 1px solid #c08a4a55;
   border-radius: 9px;
   background: #1c0e17e0;
+  box-shadow: 0 6px 20px #000a;
   font-size: 19px;
   text-align: center;
   text-wrap: balance;
@@ -330,7 +345,9 @@ a {
 #arrive {
   position: absolute;
   inset: auto 0 0;
-  padding: 0 calc(20px + var(--right)) calc(max(9vh, 40px) + var(--bottom)) calc(20px + var(--left));
+  padding: 64px calc(20px + var(--right)) calc(max(9vh, 40px) + var(--bottom))
+    calc(20px + var(--left));
+  background: linear-gradient(#0000, #13090fb8 72%);
   text-align: center;
   animation: rise 0.7s both;
   pointer-events: none;
@@ -365,14 +382,16 @@ a {
   padding: 0 24px;
   display: flex;
   align-items: center;
-  border: 0;
+  border: 1px solid #c08a4a55;
   border-radius: 10px;
   font-size: 19px;
   text-decoration: none;
   background: #1c0e17d9;
+  box-shadow: 0 6px 18px #000a;
 }
 #arrive .go {
   background: var(--ember);
+  border-color: var(--ember);
   color: #2a1206;
   font-weight: 700;
 }
@@ -466,8 +485,13 @@ body.flat .tools {
   #doors span {
     align-self: stretch;
     min-height: 60px;
-    padding: 10px 5px 7px;
+    padding: 10px 14px 7px;
     text-align: center;
+    background:
+      radial-gradient(circle at 9px 9px, #0c0507 0 2px, #0000 2.6px),
+      radial-gradient(circle at 9px calc(100% - 9px), #0c0507 0 2px, #0000 2.6px),
+      var(--wood);
+    background-color: #4d251b;
   }
   #doors b {
     font-size: clamp(14px, 4vw, 17px);
@@ -538,6 +562,8 @@ body.flat .tools {
     min-height: 44px;
     padding: 4px 14px 5px 53px;
     text-align: left;
+    background: var(--wood);
+    background-color: #4d251b;
   }
   #doors b {
     font-size: 16px;
@@ -653,6 +679,8 @@ body.flat .tools {
   background: linear-gradient(#7a2529, #571619);
   box-shadow:
     inset 0 0 0 2px #c08a4a55,
+    inset 0 0 0 5px #571619,
+    inset 0 0 0 6px #c08a4a55,
     0 24px 70px #000c;
   color: #3a2028;
   overflow: auto;
@@ -669,13 +697,13 @@ body.flat .tools {
 #ledger section {
   padding: 30px 38px 24px;
   background:
-    linear-gradient(90deg, #0000 86%, #8a5a3240),
+    linear-gradient(90deg, #0000 84%, #8a5a3240 98%, #5a2a1a80),
     radial-gradient(120% 90% at 30% 20%, #f9efd3, #eedcb4) #eedcb4;
   border-radius: 5px 0 0 5px;
 }
 #ledger section + section {
   background:
-    linear-gradient(270deg, #0000 86%, #8a5a3240),
+    linear-gradient(270deg, #0000 84%, #8a5a3240 98%, #5a2a1a80),
     radial-gradient(120% 90% at 70% 20%, #f9efd3, #eedcb4) #eedcb4;
   border-radius: 0 5px 5px 0;
 }
@@ -715,6 +743,7 @@ body.flat .tools {
 }
 #ledger .done svg {
   border: 2.5px solid #a32f2a;
+  background: var(--rule);
   stroke: #a32f2a;
   rotate: -9deg;
 }
@@ -752,6 +781,8 @@ body.flat .tools {
 }
 #ledger dl {
   margin: 18px 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--rule);
 }
 #ledger dl div {
   display: flex;
@@ -766,17 +797,27 @@ body.flat .tools {
   font-size: 15px;
   color: #5f4334;
 }
-#ledger .go {
-  display: inline-block;
+#ledger .go,
+#ledger .shut-book {
   min-height: 44px;
-  margin: 0 12px 8px 0;
-  padding: 9px 22px;
   border: 0;
   border-radius: 22px;
   background: #7a2529;
+  box-shadow:
+    inset 0 1px 0 #c08a4a55,
+    0 3px 10px #0008;
   color: var(--ink);
+}
+#ledger .go {
+  display: inline-block;
+  margin: 0 12px 8px 0;
+  padding: 9px 22px;
   font-weight: 700;
   text-decoration: none;
+}
+#ledger .go:hover,
+#ledger .shut-book:hover {
+  filter: brightness(1.15);
 }
 #ledger .card {
   text-align: center;
@@ -804,13 +845,8 @@ body.flat .tools {
   float: right;
   z-index: 1;
   top: 0;
-  min-height: 44px;
   margin: 8px 10px -52px 0;
   padding: 0 18px;
-  border: 0;
-  border-radius: 22px;
-  background: #7a2529;
-  color: var(--ink);
 }
 @media (max-width: 860px) {
   #ledger {
@@ -830,6 +866,7 @@ body.flat .tools {
     border-radius: 5px 5px 0 0;
   }
   #ledger section + section {
+    border-top: 1px solid var(--rule);
     border-radius: 0 0 5px 5px;
   }
 }

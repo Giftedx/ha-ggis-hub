@@ -250,8 +250,11 @@ export function crownGeometry(festive = false): BufferGeometry {
       b = corner(i + 1, false);
     const c = corner(i + 1, true),
       d = corner(i, true);
-    m.quad(a, b, c, d, paint(i % 2 ? 0x3055ff : 0x1938ec));
-    m.quad(b, a, d, c, paint(i % 2 ? 0x111895 : 0x1828bb));
+    const front = paint(i % 2 ? 0x3b66ff : 0x1632dc);
+    const back = paint(i % 2 ? 0x0e1686 : 0x1627b2);
+    // Creased tissue paper catches light toward the zigzag peaks and darkens gently at the base.
+    m.quad(a, b, c, d, (p) => front.clone().multiplyScalar(0.82 + 0.32 * clamp(p.y / 0.36)));
+    m.quad(b, a, d, c, (p) => back.clone().multiplyScalar(0.75 + 0.3 * clamp(p.y / 0.36)));
   }
   return m.build([], false);
 }
@@ -302,7 +305,7 @@ export class Haggis {
         vertexColors: true,
         roughness: 1, // Any shine on paper this thin is a line of sparks along its edge.
         emissive: 0x1226ec,
-        emissiveIntensity: 0.25,
+        emissiveIntensity: 0.12,
       })
     ));
     for (const m of [body, tied, paper]) m.castShadow = m.receiveShadow = true;
@@ -319,7 +322,7 @@ export class Haggis {
     if (this.festive) return;
     this.festive = true;
     paper.geometry = festivalHat();
-    paper.material.emissiveIntensity = 0.3;
+    paper.material.emissiveIntensity = 0.16;
   }
 
   copy(from: Haggis): void {

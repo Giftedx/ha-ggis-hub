@@ -228,6 +228,12 @@ export class Bedroom implements Beyond {
       at(SCREEN.x, SCREEN.y + 0.01, SCREEN.z - 0.075),
       beige
     );
+    // Dark recessed bezel rim framing the curved CRT tube.
+    things.add(
+      chunk(0.79, 0.6, 0.024, 0.012, 0, 0, 2, 2, 1),
+      at(SCREEN.x, SCREEN.y, SCREEN.z - 0.012),
+      paint(0x2b2722)
+    );
     things.add(
       chunk(0.82, 0.66, 0.34, 0.09, 0, 0, 4, 4, 2),
       at(SCREEN.x, SCREEN.y, SCREEN.z - 0.26),
@@ -498,10 +504,11 @@ export class Bedroom implements Beyond {
     );
     const pips = new Mesher(); // Lights that glow whatever is shining on them.
     pips.add(
-      new SphereGeometry(0.012, 8, 6),
-      at(SCREEN.x + 0.38, SCREEN.y - 0.33, SCREEN.z + 0.002),
+      new SphereGeometry(0.013, 8, 6),
+      at(SCREEN.x + 0.37, SCREEN.y - 0.315, SCREEN.z + 0.01),
       new Color(0.4, 3, 0.6)
     );
+    pips.add(new SphereGeometry(0.036, 8, 6), at(-0.65, 1.27, -4.55), new Color(3.2, 2.2, 1.1));
     const star = rng(9);
     for (let i = 0; i < 34; i++)
       pips.add(

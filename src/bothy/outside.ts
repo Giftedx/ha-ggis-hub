@@ -38,7 +38,7 @@ export const SUN = new Vector3(-7, 13, -185);
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 export const time = { value: 0 };
 /** 0 is dawn, as it always is here but for the bells, and 1 is the middle of the night. */
-const dark = { value: 0 };
+export const dark = { value: 0 };
 /** How high the sun is when it is up. */
 export const UP = SUN.y;
 
@@ -132,13 +132,13 @@ export function buildOutside(season: Season): Outside {
       vec3 dancers(float h) {
         vec3 c = vec3(0.);
         for (int i = 0; i < 2; i++) {
-          float k = float(i), x = p.x * .016 + k * 3.7;
-          float fold = fbm(vec3(x * 1.5 + t * .022, t * .03, 5. + k)) - .5;
-          float up = h - .20 - k * .15 - fold * .55;
-          float rays = .35 + .65 * vnoise(vec3((x + fold * .9) * 26., t * .22, k * 9.));
-          float some = smoothstep(.22, .6, vnoise(vec3(x * 1.3 - t * .03, 3. + t * .02, k * 5.)));
-          float a = smoothstep(-.012, .03, up) * exp(-max(up, 0.) * mix(5.5, 3.4, rays)) * rays * some;
-          c += mix(vec3(.10, .95, .42), vec3(.55, .16, .85), smoothstep(.05, .42, up)) * a * mix(1.5, .9, k);
+          float k = float(i), x = p.x * .017 + k * 3.7;
+          float fold = fbm(vec3(x * 1.45 + t * .022, t * .03, 5. + k)) - .5;
+          float up = h - .095 - k * .085 - fold * .38;
+          float rays = .38 + .62 * vnoise(vec3((x + fold * .9) * 26., t * .22, k * 9.));
+          float some = smoothstep(.18, .58, vnoise(vec3(x * 1.3 - t * .03, 3. + t * .02, k * 5.)));
+          float a = smoothstep(-.01, .026, up) * exp(-max(up, 0.) * mix(6.2, 3.8, rays)) * rays * some;
+          c += mix(vec3(.12, 1.05, .48), vec3(.62, .20, .92), smoothstep(.04, .32, up)) * a * mix(1.55, .95, k);
         }
         return c;
       }
@@ -398,6 +398,7 @@ export function buildOutside(season: Season): Outside {
   rail.add(new BoxGeometry(0.32, 0.31, 0.68), at(-0.68, 3.14, 0), paint(0xffce78));
   coach(1.04, 2.88, 0.13, 0.15, 0xffe587);
   const engine = new Mesh(rail.build([], false), flat);
+  engine.add(trainSteam());
   g.add(engine);
 
   /* ---------- the loch, and the mist on it ---------- */
@@ -476,6 +477,52 @@ export function buildOutside(season: Season): Outside {
       flat.color.copy(day).lerp(night, to);
     },
   };
+}
+
+/** Soft backlit puffs trailing back from the morning train's chimney. */
+function trainSteam(): Points {
+  const n = 30,
+    r = rng(1897),
+    seeds: number[] = [];
+  for (let i = 0; i < n; i++) seeds.push(i / n, r(), r());
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(seeds, 3));
+  const m = new Points(
+    g,
+    new ShaderMaterial({
+      uniforms: { t: time, dark },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `uniform float t; varying float a, warm;
+        void main() {
+          float age = fract(position.x + t * .38);
+          float drift = age * 4.2;
+          vec3 p = vec3(
+            .71 - drift - (position.y - .5) * .35 * age,
+            3.76 + pow(age, .68) * 1.75 + sin(t * 1.8 + position.z * 9. + age * 4.5) * .22 * age,
+            (position.z - .5) * (.22 + age * .85)
+          );
+          vec4 v = modelViewMatrix * vec4(p, 1.);
+          gl_Position = projectionMatrix * v;
+          gl_PointSize = clamp(projectionMatrix[1][1] * (.55 + age * 1.85) * 260. / max(1., -v.z), 6., 48.);
+          a = smoothstep(0., .08, age) * pow(1. - age, 1.65) * .22;
+          warm = 1. - age * .45;
+        }`,
+      fragmentShader: /* glsl */ `uniform float dark; varying float a, warm;
+        void main() {
+          vec2 q = gl_PointCoord - .5;
+          float d = length(q), soft = pow(smoothstep(.5, .04, d), 1.4);
+          // Plum belly and sunlit dawn crown so puffs read clearly against bright horizon sky.
+          float lit = smoothstep(.38, -.38, q.y - q.x * .35);
+          vec3 day = mix(vec3(.50, .27, .38), mix(vec3(.96, .66, .56), vec3(1.42, 1.02, .74), warm), lit);
+          vec3 nit = mix(vec3(.13, .18, .32), vec3(.48, .64, .82), lit);
+          gl_FragColor = vec4(mix(day, nit, dark), a * soft);
+        }`,
+    })
+  );
+  m.renderOrder = 3;
+  m.frustumCulled = false;
+  return m;
 }
 
 /** Not much of a fall. It is on its way over the hill. */

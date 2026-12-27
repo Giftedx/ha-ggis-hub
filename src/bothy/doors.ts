@@ -132,12 +132,13 @@ export class Doors {
       const icy = d.id === 'roll-n-haggis';
       const [planks, straps] = icy
         ? leaf([0x9fb2b8, 0x8ba3ad, 0xb1bfc0], 0x39434c, false)
-        : leaf([0x6d3a72, 0x7c4680, 0x5d3266], 0x2c2523, true);
+        : leaf([0x5b3060, 0x693a6e, 0x4b2652], 0x2c2523, true);
       leafOf.add(new Mesh(planks, wood), new Mesh(straps, iron));
       if (icy) frame.add(snow());
     }
     leafOf.traverse((m) => {
-      m.castShadow = m.receiveShadow = true;
+      m.castShadow = !m.userData.flat;
+      m.receiveShadow = true;
     });
     hinge.add(leafOf);
     const spill = new PointLight(b.spill.colour, 0, 5, 1.6);
@@ -354,14 +355,16 @@ function leaf(tones: number[], ironHex: number, ring: boolean) {
     const pw = (DOOR.half * 2 - 0.02) / n,
       x = -DOOR.half + 0.01 + pw * (i + 0.5),
       h = Math.min(archTop(x - pw / 2), archTop(x + pw / 2));
-    const g = chunk(pw - 0.012, h - 0.02, 0.09, 0.014, 0.012, i * 9, 2, 9, 1);
+    const g = chunk(pw - 0.002, h - 0.02, 0.09, 0.014, 0.011, i * 9, 2, 9, 1);
     arched(g, x, pw, h);
     w.add(g, at(x, h / 2 + 0.01, 0), grainy(vary(paint(tones[i % tones.length]!), r, 0.16), 1));
   }
   for (const y of [0.42, 1.62]) {
-    m.add(chunk(1.46, 0.085, 0.03, 0.012, 0.012, y, 8, 1, 1), at(-0.06, y, 0.055), vary(iron, r));
+    // Wrap iron straps through both faces so swung-open doors keep forged ironwork on the back.
+    m.add(chunk(1.46, 0.085, 0.125, 0.012, 0.01, y, 8, 1, 1), at(-0.06, y, 0), vary(iron, r));
     for (let i = 0; i < 6; i++)
-      m.add(new SphereGeometry(0.024, 7, 5), at(-0.68 + i * 0.25, y, 0.072), iron);
+      for (const s of [-1, 1])
+        m.add(new SphereGeometry(0.022, 6, 4), at(-0.68 + i * 0.25, y, s * 0.068), iron);
   }
   if (ring)
     m.add(new TorusGeometry(0.075, 0.014, 6, 16), at(0.58, 1.05, 0.085, 0, 0.12), paint(0x5a4a3a));
@@ -373,7 +376,7 @@ function leaf(tones: number[], ironHex: number, ring: boolean) {
 /** Somebody's bedroom door, 2004. */
 function bedroomDoor(): Mesh[] {
   const p = new Mesher(),
-    white = paint(0xe9e2d2),
+    white = paint(0xe0d6c2),
     n = 8;
   for (let i = 0; i < n; i++) {
     const w = (DOOR.half * 2) / n,
@@ -392,23 +395,22 @@ function bedroomDoor(): Mesh[] {
         p.add(
           chunk(0.5, h, 0.03, 0.02, 0, 0, 1, 1, 1),
           at(x, y, s * 0.03),
-          white.clone().multiplyScalar(0.8)
+          white.clone().multiplyScalar(0.74)
         );
         p.add(chunk(0.38, h - 0.12, 0.04, 0.02, 0, 0, 1, 1, 1), at(x, y, s * 0.038), white);
       }
-  const brass = new MeshStandardMaterial({ color: 0xd8a848, metalness: 0.9, roughness: 0.25 });
-  const knobs = [-1, 1].map((s) => {
-    const k = new Mesh(new SphereGeometry(0.052, 14, 10), brass);
-    k.position.set(0.66, 1.0, s * 0.1);
-    return k;
-  });
+  const brass = new MeshStandardMaterial({ color: 0xd8a848, metalness: 0.9, roughness: 0.25 }),
+    km = new Mesher(),
+    one = paint(0xffffff);
+  for (const s of [-1, 1]) km.add(new SphereGeometry(0.052, 14, 10), at(0.66, 1.0, s * 0.1), one);
+  const knobs = new Mesh(km.build([], false), brass);
   // The front says one thing. The side you see once it is open says the other.
   const inside = note('SHUT', 'the door', '(were you born', 'in a barn)');
   inside.position.z = -0.066;
   inside.rotation.y = Math.PI;
   return [
     new Mesh(p.build([], false), matter({ grain: 0.06, scale: 3, rough: 0.45 })),
-    ...knobs,
+    knobs,
     note('KEEP OUT', 'homework', '(actual homework)'),
     inside,
   ];
@@ -483,7 +485,11 @@ function board(d: DoorPlan): Group {
   const t = label(1024, 200, (c) => {
     // Match the painted rims of the links below the room.
     const link = document.querySelector(`#doors > .${d.id}`)!;
-    c.fillStyle = getComputedStyle(link).getPropertyValue('--paint').trim();
+    const trim = getComputedStyle(link).getPropertyValue('--paint').trim();
+    c.strokeStyle = 'rgba(20, 8, 4, .45)';
+    c.lineWidth = 6;
+    c.strokeRect(14, 18, 996, 164);
+    c.fillStyle = trim;
     for (const y of [12, 180]) c.fillRect(22, y, 980, 8);
     for (const x of [34, 990]) {
       c.fillStyle = '#170c08';
@@ -500,9 +506,9 @@ function board(d: DoorPlan): Group {
       c.font = `${size}px "Young Serif", Georgia, serif`;
       size -= 2;
     } while (c.measureText(d.short).width > 900);
-    c.fillStyle = 'rgba(20,8,4,.75)';
+    c.fillStyle = 'rgba(20,8,4,.82)';
     c.fillText(d.short, 517, 111);
-    c.fillStyle = '#fff0ca';
+    c.fillStyle = '#fff2d0';
     c.fillText(d.short, 512, 104);
   });
   const paintwork = new MeshStandardMaterial({
@@ -521,7 +527,7 @@ function board(d: DoorPlan): Group {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
   };
   const text = new Mesh(new PlaneGeometry(w * 0.97, h * 0.97), paintwork);
-  text.position.z = 0.055;
+  text.position.z = 0.056;
   g.add(face, text);
   g.position.set(0, DOOR.spring + DOOR.half + 0.5, 0.24);
   g.rotation.set(0.12, 0, ((d.u % 1) - 0.5) * 0.05);
@@ -552,6 +558,7 @@ function note(title: string, ...lines: string[]): Mesh {
     new PlaneGeometry(0.5, 0.38),
     new MeshStandardMaterial({ map: t, roughness: 1 })
   );
+  m.userData.flat = true;
   m.position.set(0.05, 1.62, 0.066);
   m.rotation.z = 0.07;
   return m;

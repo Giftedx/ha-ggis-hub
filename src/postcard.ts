@@ -18,6 +18,13 @@ export function postcard(
   c.fillStyle = '#f6ebcf';
   c.fillRect(0, 0, WIDE, HIGH);
   c.drawImage(room, EDGE, EDGE, PICTURE.w, PICTURE.h);
+  // Crisp hairline print mat framing the bothy photograph.
+  c.strokeStyle = '#7a252955';
+  c.lineWidth = 2;
+  c.strokeRect(EDGE - 7, EDGE - 7, PICTURE.w + 14, PICTURE.h + 14);
+  c.strokeStyle = '#3a202866';
+  c.lineWidth = 1.5;
+  c.strokeRect(EDGE, EDGE, PICTURE.w, PICTURE.h);
   c.fillStyle = '#7a2529';
   c.font = '400 60px "Young Serif", Georgia, serif';
   c.fillText('Frae the bothy', EDGE + 6, 918);
@@ -31,9 +38,15 @@ export function postcard(
     c.save();
     c.translate(WIDE - EDGE - 34 - (stamps.length - 1 - i) * 74, 916);
     c.rotate(i % 2 ? 0.12 : -0.16);
-    c.lineWidth = 3;
+    c.fillStyle = '#a32f2a10';
     c.beginPath();
     c.arc(0, 0, 32, 0, 7);
+    c.fill();
+    c.lineWidth = 3;
+    c.stroke();
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(0, 0, 27, 0, 7);
     c.stroke();
     c.scale(1.55, 1.55);
     c.translate(-12, -12);

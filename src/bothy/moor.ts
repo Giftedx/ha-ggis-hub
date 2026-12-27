@@ -131,21 +131,28 @@ export class Moor implements Beyond {
         .lerp(paint(0x7a5a40), path * 0.8);
       return fog(c.multiplyScalar(0.42 + 0.9 * clamp(n.dot(L) + 0.42)), p.z);
     });
-    // Farther hills, one behind another.
+    // Farther hills, one behind another, with dusk haze rising toward the crests.
     for (let k = 0; k < 3; k++) {
       const z = -66 - k * 20,
-        c = [new Color(0.075, 0.025, 0.09), new Color(0.17, 0.05, 0.12), new Color(0.38, 0.1, 0.1)][
-          k
-        ]!;
-      for (let i = 0; i < 76; i++) {
-        const x0 = -140 + i * 3.7,
+        foot = [
+          new Color(0.055, 0.018, 0.075),
+          new Color(0.12, 0.036, 0.1),
+          new Color(0.28, 0.075, 0.095),
+        ][k]!,
+        crest = [
+          new Color(0.11, 0.038, 0.13),
+          new Color(0.23, 0.07, 0.15),
+          new Color(0.46, 0.13, 0.12),
+        ][k]!;
+      for (let i = 0; i < 84; i++) {
+        const x0 = -155 + i * 3.7,
           h = (x: number): number => 1 + k * 3 + fbm(x * 0.035 + k * 7, k * 3, 0, 4) * (9 + k * 5);
         land.quad(
           V(x0, -8, z),
           V(x0 + 3.7, -8, z),
           V(x0 + 3.7, h(x0 + 3.7), z),
           V(x0, h(x0), z),
-          c
+          (p) => foot.clone().lerp(crest, smooth(-3, 9 + k * 4, p.y))
         );
       }
     }
@@ -194,7 +201,8 @@ export class Moor implements Beyond {
           // Narrow at the root, widest a third of the way up, and drawn out to a point.
           float wide = .30 * smoothstep(-.12, .26, u.y) * pow(max(1. - u.y, 0.), .75);
           float f = (1. - smoothstep(wide * .25, wide, abs(x))) * (1. - smoothstep(.3, .95, u.y + (n - .5) * .7)) * smoothstep(0., .05, u.y);
-          vec3 c = mix(vec3(1.9, .26, .03), vec3(3.6, 1.35, .16), smoothstep(.15, .55, f)); c = mix(c, vec3(4., 1.8, .5), smoothstep(.55, 1., f)); gl_FragColor = vec4(c, f); }`,
+          float halo = exp(-length(vec2(x * 3.1, (u.y - .3) * 2.2)) * 2.4) * .28;
+          vec3 c = mix(vec3(1.9, .26, .03), vec3(3.6, 1.35, .16), smoothstep(.15, .55, f)); c = mix(c, vec3(4.2, 2.0, .58), smoothstep(.55, 1., f)); gl_FragColor = vec4(c + vec3(1.8, .55, .08) * halo, clamp(f + halo, 0., 1.)); }`,
       })
     );
     this.flame.position.set(HILL.x, top + 1.62, HILL.z);
