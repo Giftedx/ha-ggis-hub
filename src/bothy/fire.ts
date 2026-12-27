@@ -23,7 +23,7 @@ import { time } from './outside.ts';
 
 export class Fire {
   group = new Group();
-  light = new PointLight(new Color(1, 0.47, 0.16), 60, 15, 1.7);
+  light = new PointLight(new Color(1, 0.44, 0.13), 48, 15, 1.48);
   private heat = { value: 1 };
   private flare = 0;
   private sparks: InstancedMesh;
@@ -63,9 +63,9 @@ export class Fire {
             float tall = .52 + .30 * heat + (vnoise(vec3(u.x * 5. + seed, t * 1.4, seed)) - .5) * .5;
             float f = body * (1. - smoothstep(tall * .25, tall, y + (fine - .5) * .55)) * smoothstep(0., .06, y);
             f *= .55 + fine * .9;
-            vec3 c = mix(vec3(1.5, .16, .02), vec3(3.4, 1.05, .12), smoothstep(.12, .55, f));
-            c = mix(c, vec3(5., 3.0, 1.0), smoothstep(.55, 1.05, f));
-            gl_FragColor = vec4(c * f * .55, 1.);
+            vec3 c = mix(vec3(1.7, .14, .02), vec3(3.6, 1.02, .10), smoothstep(.10, .52, f));
+            c = mix(c, vec3(5.6, 3.4, 1.15), smoothstep(.54, 1.02, f));
+            gl_FragColor = vec4(c * f * .58, 1.);
           }`,
         })
       );
@@ -163,7 +163,7 @@ export class Fire {
     );
     this.sparks.frustumCulled = false;
     this.group.add(this.sparks);
-    this.light.position.set(0, 0.62, -2.42);
+    this.light.position.set(0, 0.68, -2.66);
     this.light.castShadow = shadows;
     this.light.shadow.mapSize.setScalar(512);
     this.light.shadow.camera.near = 0.15;
@@ -197,7 +197,7 @@ export class Fire {
     this.flare = ease(this.flare, 0, 1.1, dt);
     this.heat.value = 1 + this.flare * 1.6;
     const gutter = 0.84 + 0.22 * noise(t * 5.5, 0.5) + 0.13 * noise(t * 14, 7.5);
-    this.light.intensity = 22 * gutter * (1 + this.flare * 1.7);
+    this.light.intensity = 17.5 * gutter * (1 + this.flare * 1.7);
     this.light.position.x = (noise(t * 3, 3.5) - 0.5) * 0.06;
     if (Math.random() < dt * 9) this.spark(1.2);
     const m = new Matrix4();
@@ -240,7 +240,7 @@ export function buildBeams(): { group: Group; dark: { value: number } } {
       void main() {
         float bars = fbm(vec3(u.x * 5. + seed, seed, t * .05)), a = smoothstep(.42, .75, bars);
         a *= smoothstep(0., .22, u.x) * smoothstep(1., .78, u.x) * smoothstep(1., .9, u.y) * pow(max(u.y, 0.), 1.5) * smoothstep(0., .1, u.y);
-        gl_FragColor = vec4(vec3(1., .54, .25) * a * .026 * (1. - dark), 1.);
+        gl_FragColor = vec4(vec3(1., .56, .26) * a * .035 * (1. - dark), 1.);
       }`,
     });
   for (let i = 0; i < 5; i++) {
@@ -281,7 +281,7 @@ export function buildBeams(): { group: Group; dark: { value: number } } {
         gl_PointSize = (1.4 + s * 2.6) * 16. / -v.z; gl_Position = projectionMatrix * v;
       }`,
       fragmentShader:
-        'varying float a; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(1.5, .92, .5) * max(a, 0.) * smoothstep(.5, .1, d) * .8, 1.); }',
+        'varying float a; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(1.6, .96, .52) * max(a, 0.) * smoothstep(.5, .1, d) * .85, 1.); }',
     })
   );
   dust.frustumCulled = false;

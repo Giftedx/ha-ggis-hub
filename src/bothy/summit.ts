@@ -141,9 +141,10 @@ export class Summit implements Beyond {
       r = rng(1746);
     const snow = (p: Vector3, n: Vector3): Color => {
       const lit = clamp(n.dot(SUN) * 1.15),
-        shade = new Color(0.17, 0.29, 0.62),
-        sunny = new Color(0.86, 0.79, 0.73);
-      const c = shade.lerp(sunny, smooth(0.12, 0.95, lit));
+        shade = new Color(0.16, 0.3, 0.65),
+        sunny = new Color(0.9, 0.83, 0.76);
+      const drift = (fbm(p.x * 0.45, p.z * 0.35, 3, 2) - 0.5) * 0.18;
+      const c = shade.lerp(sunny, smooth(0.1, 0.94, lit + drift));
       const d = Math.abs(p.x - run(p.z)),
         track =
           smooth(0.75, 0.35, d + (noise(p.x * 5, p.z * 5) - 0.5) * 0.5) * smooth(-19, -13, p.z);
@@ -327,8 +328,9 @@ export class Summit implements Beyond {
       b.add(new CylinderGeometry(0.165, 0.165, 0.07, 10), at(s * 0.29, 0.46, 0), red);
       ball(b, s * 0.3, 0.06, 0.1, 0.13, 0.1, 0.24, paint(0x1e1714), 9);
     }
-    // One fist on the hip.
+    // One fist on the hip, with a rounded sleeve elbow where upper and lower arm meet.
     b.add(new CylinderGeometry(0.16, 0.18, 0.62, 10), at(-0.86, 1.86, 0.02, 0, 0, -0.75), white);
+    ball(b, -1.03, 1.66, 0.07, 0.17, 0.17, 0.17, white, 9);
     b.add(new CylinderGeometry(0.13, 0.16, 0.56, 10), at(-0.86, 1.46, 0.12, 0, 0.1, 0.85), white);
     ball(b, -0.66, 1.29, 0.17, 0.15, 0.14, 0.15, skin, 9);
     this.man.add(mesh(b));

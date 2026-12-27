@@ -132,6 +132,10 @@ export class Coo {
       (p) => nose.clone().lerp(paint(0x8a5b52), noise(p.x * 12, p.y * 12, 3) * 0.6),
       { round: true }
     );
+    const eyes = new Mesher(),
+      glints = new Mesher(),
+      lids = new Mesher(),
+      white = paint(0xffffff);
     for (const s of [-1, 1]) {
       const nos = new SphereGeometry(0.03, 7, 6);
       nos.scale(1.25, 0.85, 0.5);
@@ -184,24 +188,25 @@ export class Coo {
       e.add(mesh(ear));
       e.position.set(s * 0.2, 0.12, -0.12);
       this.head.add(e);
-      const eye = new Mesh(
-        new SphereGeometry(0.05, 14, 11),
-        new MeshStandardMaterial({ color: 0x120a08, roughness: 0.08 })
-      );
-      eye.position.set(s * 0.185, 0.03, 0.2);
-      const glint = new Mesh(
-        new SphereGeometry(0.013, 8, 6),
-        new MeshStandardMaterial({ color: 0, emissive: 0xffe2b8, emissiveIntensity: 2.4 })
-      );
-      glint.position.set(s * 0.197, 0.052, 0.243);
-      const lid = new Mesh(
-        new SphereGeometry(0.055, 12, 9),
-        new MeshStandardMaterial({ color: 0x5e2c14, roughness: 1 })
-      );
-      lid.position.copy(eye.position);
-      this.lids.push(lid);
-      this.head.add(eye, glint, lid);
+      eyes.add(new SphereGeometry(0.05, 14, 11), at(s * 0.185, 0.03, 0.2), white);
+      glints.add(new SphereGeometry(0.013, 8, 6), at(s * 0.197, 0.052, 0.243), white);
+      lids.add(new SphereGeometry(0.055, 12, 9), at(s * 0.185, 0, 0.2), white);
     }
+    const eye = new Mesh(
+      eyes.build([], false),
+      new MeshStandardMaterial({ color: 0x120a08, roughness: 0.08 })
+    );
+    const glint = new Mesh(
+      glints.build([], false),
+      new MeshStandardMaterial({ color: 0, emissive: 0xffe2b8, emissiveIntensity: 2.4 })
+    );
+    const lid = new Mesh(
+      lids.build([], false),
+      new MeshStandardMaterial({ color: 0x5e2c14, roughness: 1 })
+    );
+    lid.position.y = 0.03;
+    this.lids.push(lid);
+    this.head.add(eye, glint, lid);
     // The fringe. Mostly fringe.
     for (let i = 0; i < 250; i++) {
       const x = (r() - 0.5) * 0.4,

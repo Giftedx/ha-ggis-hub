@@ -199,33 +199,38 @@ export function stone(): Group {
     new Vector3(-0.13, 0.392, 0),
     new Vector3(-0.2, 0.383, 0),
   ]);
-  const bar = new Mesh(new TubeGeometry(neck, 22, 0.022, 10), red),
-    end = new Mesh(
-      turned(
-        [
-          [0.001, -0.022],
-          [0.016, -0.016],
-          [0.022, 0],
-          [0.016, 0.016],
-          [0.001, 0.022],
-        ],
-        12
-      ),
-      red
+  const h = new Mesher(),
+    white = paint(0xffffff);
+  h.add(new TubeGeometry(neck, 22, 0.022, 10), at(0, 0, 0), white);
+  h.add(
+    turned(
+      [
+        [0.001, -0.022],
+        [0.016, -0.016],
+        [0.022, 0],
+        [0.016, 0.016],
+        [0.001, 0.022],
+      ],
+      12
     ),
-    foot = new Mesh(
-      turned(
-        [
-          [0.075, 0],
-          [0.072, 0.01],
-          [0.04, 0.018],
-          [0.026, 0.03],
-          [0.022, 0.034],
-        ],
-        22
-      ),
-      red
+    at(-0.2, 0.383, 0),
+    white
+  );
+  h.add(
+    turned(
+      [
+        [0.075, 0],
+        [0.072, 0.01],
+        [0.04, 0.018],
+        [0.026, 0.03],
+        [0.022, 0.034],
+      ],
+      22
     ),
+    at(0, 0.274, 0),
+    white
+  );
+  const handle = new Mesh(h.build([], false), red),
     bolt = new Mesh(
       turned(
         [
@@ -237,11 +242,11 @@ export function stone(): Group {
       ),
       steel
     );
-  end.position.set(-0.2, 0.383, 0);
-  foot.position.y = 0.274;
   bolt.position.set(-0.004, 0.392, 0);
   bolt.rotation.z = r() * 0.1;
-  g.add(granite, bar, end, foot, bolt);
+  bolt.receiveShadow = true;
+  handle.add(bolt);
+  g.add(granite, handle);
   return g;
 }
 
