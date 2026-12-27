@@ -260,7 +260,7 @@ export class Coo {
   crown(): void {
     if (this.hat) return;
     const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-    this.hat = new Mesh(crownGeometry(0xc23a2a), m);
+    this.hat = new Mesh(crownGeometry(), m);
     this.hat.castShadow = true;
     this.hat.scale.setScalar(0.62);
     this.hat.position.set(0.03, 0.27, -0.03);

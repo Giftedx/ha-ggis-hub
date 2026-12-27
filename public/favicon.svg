@@ -5,6 +5,9 @@
   <path d="M5.5 20.5 1 17v7zM26.5 20.5 31 17v7z" fill="#8a4a12"/>
   <ellipse cx="16" cy="20.5" rx="11.5" ry="8" fill="#5b3017"/>
   <path d="M8 16h4v3H8zM14 22h4v3h-4zM21 17h4v3h-4zM7 21h3v3H7zM16 15h3v3h-3zM20 23h3v3h-3z" fill="#83491f"/>
-  <path d="M10.5 14 9.5 3.500l4.5 4L16.5 2l3 5.500 4.5-3-1.5 10q-6 2-12-.5z" fill="#2b3fe0"/>
-  <path d="M16.5 2l3 5.500 4.5-3-1.5 10q-3 1-6 .6z" fill="#1c2aa8"/>
+  <g transform="rotate(8 17 11)">
+    <path fill="#101898" d="M9 13V5l4 3 4-5 4 5 4-3v8Z"/>
+    <path fill="#284bff" d="M9 5l4 5 4-6 4 6 4-5v9l-8 1-8-1Z"/>
+    <path fill="#1528cd" d="M9 5l4 5v4.5L9 14Zm8-1 4 6v4.5l-4 .5Z"/>
+  </g>
 </svg>

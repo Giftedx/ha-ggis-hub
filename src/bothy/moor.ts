@@ -89,6 +89,8 @@ export class Moor implements Beyond {
   private bushy = { value: 1 };
   private him = { value: V(0, 0, 9) };
   private wild = new Group();
+  private lap = 0;
+  private last = 0;
   private flame: Mesh;
   private glow: PointLight;
   private bus = new Group();
@@ -203,7 +205,7 @@ export class Moor implements Beyond {
 
     /* ---------- the wild one ---------- */
     this.wild.add(new Mesh(wildOne(), lit));
-    this.wild.scale.setScalar(1.35);
+
     this.world.add(this.wild);
 
     /* ---------- a coach party ---------- */
@@ -319,7 +321,8 @@ export class Moor implements Beyond {
         x = (r() - 0.44) * lerp(7, 40, -z / 34);
       const path = Math.abs(x - 0.35 * Math.sin(z * 0.4)) < 0.42 * smooth(-9, -4, z) ? 0.35 : 1;
       const k = patch(x, z),
-        s = lerp(0.3, 0.78, r()) * path * lerp(0.42, 1, smooth(-1, -8, z));
+        trail = smooth(0.3, 1.5, Math.abs(Math.hypot(x - HILL.x, z - HILL.z) - 3.5)),
+        s = lerp(0.3, 0.78, r()) * (0.32 + 0.68 * trail) * path * lerp(0.42, 1, smooth(-1, -8, z));
       m.copy(at(x, moorHeight(x, z) - 0.03, z, r() * 6.3)).scale(V(s * 1.35, s, s * 1.35));
       mesh.setMatrixAt(i, m);
       const c =
@@ -349,13 +352,22 @@ export class Moor implements Beyond {
       eye.x - this.flame.position.x,
       eye.z - this.flame.position.z
     );
-    // Clockwise, the only way his legs allow: the hill is always on his right.
-    const a = t * 0.85,
-      rad = 3.9,
-      x = HILL.x + Math.cos(a) * rad,
-      z = HILL.z + Math.sin(a) * rad;
-    this.wild.position.set(x, moorHeight(x, z) + Math.abs(Math.sin(t * 9)) * 0.22, z);
-    this.wild.rotation.set(0, Math.atan2(-Math.sin(a), Math.cos(a)), Math.sin(t * 9) * 0.1);
+    // From the room he waits on the near slope, looking through the arch.
+    // As the doorway fills the view he turns and sets off clockwise.
+    const near = smooth(0.32, 0.85, share);
+    // Only advance while the runner is in view. Opening a door after a long
+    // idle spell must never skip ahead to the far side of the hill.
+    this.lap = near ? this.lap + Math.min(t - this.last, 0.1) * near * 0.85 : 0;
+    this.last = t;
+    const stride = Math.sin(t * 9);
+    const ready = 1.76 + 0.036 * Math.sin(t * 1.8);
+    const a = ready + this.lap;
+    const rad = lerp(4.33, 3.9, near);
+    const x = HILL.x + Math.cos(a) * rad;
+    const z = HILL.z + Math.sin(a) * rad;
+    this.wild.scale.setScalar(lerp(1.63, 1.35, near));
+    this.wild.position.set(x, moorHeight(x, z) + Math.abs(stride) * lerp(0.06, 0.22, near), z);
+    this.wild.rotation.set(0, lerp(-0.4 + 0.26 * Math.sin(t * 1.8), -a, near), stride * 0.08);
     // From out of the picture, however wide it is, to behind the hill.
     const bx = -32 + ((17 + t * 0.55) % 43),
       bz = -30;

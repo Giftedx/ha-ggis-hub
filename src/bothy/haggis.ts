@@ -233,49 +233,26 @@ function knots(): BufferGeometry {
   return m.build([], false);
 }
 
-/** A paper crown out of a cracker. */
-export function crownGeometry(hex = 0x1440a8): BufferGeometry {
-  const m = new Mesher(),
-    r = rng(8),
-    n = 7,
-    blue = paint(hex);
-  for (const inner of [false, true])
-    for (let i = 0; i < n * 2; i++) {
-      const a = (i / (n * 2)) * Math.PI * 2,
-        b = ((i + 1) / (n * 2)) * Math.PI * 2;
-      const k = inner ? 0.98 : 1;
-      const p = (ang: number, y: number, w: number): Vector3 =>
-        new Vector3(Math.sin(ang) * w * k, y, Math.cos(ang) * w * k);
-      const tip = (q: number): number => (q % 2 ? 0.43 + 0.05 * Math.sin(q * 2.3) : 0.2);
-      const c = vary(blue, r, 0.16).multiplyScalar(inner ? 0.5 : 1);
-      const v = [p(a, 0, 0.27), p(b, 0, 0.27), p(b, 0.13, 0.295), p(a, 0.13, 0.295)] as const;
-      const t0 = p(a, tip(i), 0.33),
-        t1 = p(b, tip(i + 1), 0.33);
-      if (inner) {
-        m.quad(v[1], v[0], v[3], v[2], c);
-        m.quad(v[2], v[3], t0, t1, c.clone().multiplyScalar(0.9));
-      } else {
-        m.quad(v[0], v[1], v[2], v[3], c);
-        m.quad(v[3], v[2], t1, t0, c.clone().multiplyScalar(1.12));
-        // A line of foil and folded diamonds, part of the paper mesh.
-        const foil = paint(hex === 0x1440a8 ? 0xffce68 : 0xfff1bc);
-        m.quad(
-          p(a, 0.037, 0.281),
-          p(b, 0.037, 0.281),
-          p(b, 0.063, 0.286),
-          p(a, 0.063, 0.286),
-          foil
-        );
-        if (i % 2) {
-          const l = p(a - 0.114, 0.189, 0.315),
-            right = p(a + 0.114, 0.189, 0.315);
-          const top = p(a, 0.29, 0.326),
-            bottom = p(a, 0.098, 0.298);
-          m.tri(l, bottom, top, foil);
-          m.tri(bottom, right, top, paint(0xff8f39));
-        }
-      }
-    }
+/** One thin strip of blue cracker paper. Six big points, three facing
+ * the player. A darker reverse shows through the open top. */
+export function crownGeometry(festive = false): BufferGeometry {
+  const m = new Mesher();
+  const points = festive ? 8 : 6;
+  const corner = (i: number, top: boolean) => {
+    const a = ((i % (points * 2)) * Math.PI) / points;
+    const high = i % 2 === 0;
+    const r = (high ? 0.355 : 0.341) * (top ? 1.025 : 1);
+    const h = high ? (festive ? 0.43 : 0.36) : 0.175;
+    return new Vector3(Math.sin(a) * r, top ? h : 0, Math.cos(a) * r);
+  };
+  for (let i = 0; i < points * 2; i++) {
+    const a = corner(i, false),
+      b = corner(i + 1, false);
+    const c = corner(i + 1, true),
+      d = corner(i, true);
+    m.quad(a, b, c, d, paint(i % 2 ? 0x3055ff : 0x1938ec));
+    m.quad(b, a, d, c, paint(i % 2 ? 0x111895 : 0x1828bb));
+  }
   return m.build([], false);
 }
 
@@ -290,9 +267,9 @@ const shared = (() => {
     (s ??= { body: bodyGeometry(), knots: knots(), crown: crownGeometry(), skin: skin() });
 })();
 
-const goldCrown = (() => {
+const festivalHat = (() => {
   let g: BufferGeometry | null = null;
-  return () => (g ??= crownGeometry(0xe0a020));
+  return () => (g ??= crownGeometry(true));
 })();
 
 export class Haggis {
@@ -300,7 +277,7 @@ export class Haggis {
   private egg = new Group();
   private turn = new Group();
   private crown = new Group();
-  gold = false;
+  festive = false;
   private paper: Mesh<BufferGeometry, MeshStandardMaterial>;
   // The crown is only balanced there: it lifts, tips and catches up.
   private lift = 0;
@@ -324,25 +301,24 @@ export class Haggis {
       new MeshStandardMaterial({
         vertexColors: true,
         roughness: 1, // Any shine on paper this thin is a line of sparks along its edge.
-        emissive: 0x0a2a80,
-        emissiveIntensity: 0.12,
+        emissive: 0x1226ec,
+        emissiveIntensity: 0.25,
       })
     ));
     for (const m of [body, tied, paper]) m.castShadow = m.receiveShadow = true;
     this.egg.add(body, tied);
     this.turn.add(this.egg);
-    paper.rotation.y = 0.2; // So that no fold is seen dead edge-on when he is at rest, which only sparkles.
+    paper.rotation.y = 0.08; // So that no fold is seen dead edge-on when he is at rest, which only sparkles.
     this.crown.add(paper);
     this.root.add(this.turn, this.crown);
   }
 
   /** The better crown, for somebody who has done everything there is to do. */
-  gild(): void {
+  celebrate(): void {
     const { paper } = this;
-    if (this.gold) return;
-    this.gold = true;
-    paper.geometry = goldCrown();
-    paper.material.emissive.set(0x8a4a08);
+    if (this.festive) return;
+    this.festive = true;
+    paper.geometry = festivalHat();
     paper.material.emissiveIntensity = 0.3;
   }
 
@@ -388,12 +364,12 @@ export class Haggis {
     );
     this.crown.userData.squint = squint;
     this.crown.position.set(
-      0.17 * squint * Math.cos(s.yaw),
-      top - lerp(0.075, 0.13, squint) + this.lift,
-      -0.17 * squint * Math.sin(s.yaw)
+      0.12 * squint * Math.cos(s.yaw),
+      top - lerp(0.085, 0.114, squint) + this.lift,
+      -0.12 * squint * Math.sin(s.yaw)
     );
     this.crown.quaternion
       .copy(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), this.tipX))
-      .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), this.tipZ - 0.27 * squint));
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), this.tipZ - 0.16 * squint));
   }
 }

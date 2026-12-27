@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./docs/images/room.jpg" alt="A stone bothy at dawn with a fire lit. A round brown haggis in a blue paper crown sits on the flagstones. Three doors stand open: snow behind one, a purple moor behind the next, a bedroom behind the last." width="100%" />
+<img src="./docs/images/room.jpg" alt="A stone bothy at dawn with a fire lit. A round brown haggis in a blue paper partyhat sits on the flagstones. Three doors stand open: snow behind one, a purple moor behind the next, a bedroom behind the last." width="100%" />
 
 # ha&middot;ggis Hub
 

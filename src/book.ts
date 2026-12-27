@@ -80,6 +80,10 @@ export const reading = (): boolean => dialog.open;
 
 export const shutBook = (): void => {
   dialog.close();
+  // Chromium can keep focus on the hidden Close button until the next paint.
+  // Leave it alone if the browser has already returned it to the opener.
+  const focus = document.activeElement;
+  if (focus instanceof HTMLElement && dialog.contains(focus)) focus.blur();
 };
 
 const button = (cls: string, text: string, press: () => void): HTMLButtonElement => {
@@ -171,7 +175,7 @@ export function openBook(
       return;
     }
     forget();
-    dialog.close();
+    shutBook();
     torn();
   });
   const make = button('go', 'Make a postcard', () => {
@@ -187,7 +191,7 @@ export function openBook(
   });
   // For whoever has filled it, as often as they like.
   const again = button('go', 'Bring on the night', () => {
-    dialog.close();
+    shutBook();
     night();
   });
   const title = el('h2', '', 'The Bothy Book');
@@ -219,7 +223,7 @@ export function openBook(
           'tally',
           done < DEEDS.length
             ? `${done} of ${DEEDS.length} written in`
-            : 'Every line written in. That’s him got his good crown.'
+            : 'Every line written in. That’s him got his festival partyhat.'
         ),
         page(half, DEEDS.length),
         el('dl', '', ...facts.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))),
@@ -252,5 +256,5 @@ dialog.addEventListener('pointerdown', (e) => {
   outside = e.target === dialog;
 });
 dialog.addEventListener('click', (e) => {
-  if (e.target === dialog && outside) dialog.close();
+  if (e.target === dialog && outside) shutBook();
 });
