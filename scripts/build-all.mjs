@@ -43,24 +43,53 @@ function must(what, { status, error }) {
   if (status !== 0) throw new Error(`${what} failed`);
 }
 
+// pnpm exports its settings to scripts. npm treats the pnpm-only ones as invalid.
+const PNPM_ONLY = new Set([
+  '_jsr_registry',
+  'manage_package_manager_versions',
+  'minimum_release_age',
+  'npm_globalconfig',
+  'strict_dep_builds',
+  'trust_policy',
+  'verify_deps_before_run',
+]);
+export function npmEnvironment(env) {
+  const original = Object.keys(env).find((k) => k.toLowerCase() === 'npm_config_npm_globalconfig');
+  const result = Object.fromEntries(
+    Object.entries(env).filter(
+      ([key]) =>
+        !/^npm_config_/i.test(key) ||
+        (!(original && key.toLowerCase() === 'npm_config_globalconfig') &&
+          !PNPM_ONLY.has(key.slice(11).toLowerCase().replaceAll('-', '_')))
+    )
+  );
+  // pnpm replaces npm's global config with its own rc and exports the original separately.
+  if (original && env[original]) result.npm_config_globalconfig = env[original];
+  return result;
+}
+
+function runBuild(tool, script, cwd, env) {
+  // On Windows these tools are .cmd launchers. Only fixed script names enter cmd.
+  if (!['build', 'build:hub'].includes(script)) throw new Error('Unknown build script');
+  const options = { cwd, stdio: 'inherit', env };
+  return process.platform === 'win32'
+    ? spawnSync('cmd.exe', ['/d', '/c', tool, 'run', script], options)
+    : spawnSync(tool, ['run', script], options);
+}
+
 async function main() {
   const hubRoot = resolve(process.cwd());
   const missing = missingGames(hubRoot);
   if (missing.length > 0) throw new Error(`nothing was built.\n  ${missing.join('\n  ')}`);
 
   const here = { cwd: hubRoot, stdio: 'inherit' };
-  const windows = process.platform === 'win32'; // Where these are .cmd files, which need a shell.
-  must('the hub build', spawnSync('pnpm', ['run', 'build'], { ...here, shell: windows }));
+  must('the hub build', runBuild('pnpm', 'build', hubRoot, process.env));
+  const npmEnv = npmEnvironment(process.env);
   for (const mount of GAME_MOUNTS) {
     const { app } = locate(mount, hubRoot);
     must(
       `the ${mount.id} build`,
-      spawnSync('npm', ['run', mount.buildScript], {
-        cwd: app,
-        stdio: 'inherit',
-        shell: windows,
-        env: { ...process.env, ...mount.buildEnv },
-      })
+      runBuild('npm', mount.buildScript, app, { ...npmEnv, ...mount.buildEnv })
     );
     await mountGame(mount, hubRoot);
   }

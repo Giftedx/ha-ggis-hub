@@ -25,6 +25,7 @@ import {
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { SUN, UP } from './outside.ts';
+import { compile } from './compile.ts';
 
 const LEVELS = 6;
 /** Which of the halvings the beams are cut from: a quarter of the size is plenty. */
@@ -190,8 +191,9 @@ export class Lens {
       // A program for the window is not the one for a film, so each is asked for where it is used.
       ask = (what: Object3D, to: WebGLRenderTarget | null, among?: Scene): Promise<unknown> => {
         gl.setRenderTarget(to);
-        return gl.compileAsync(what, camera, among);
+        return compile(gl, what, camera, among);
       };
+    const previous = gl.getRenderTarget();
     const all = [
       ask(scene, this.film),
       ask(shades(scene), this.film, scene),
@@ -199,6 +201,7 @@ export class Lens {
       ask(new Mesh(sheet, this.grade), this.print),
       ask(new Mesh(sheet, this.tidy), null),
     ];
+    gl.setRenderTarget(previous);
     await Promise.all(all);
   }
   /** `indoors`: the room itself, with the sun in its window and its corners in the dark. */

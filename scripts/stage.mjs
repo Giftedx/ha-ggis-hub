@@ -1,5 +1,6 @@
 // Everything the browser gates share: the built page on a local server, a browser that can
 // draw it without a graphics card, and a page that reports what went wrong.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, readFileSync } from 'node:fs';
 import * as browsers from 'playwright';
 import { preview } from 'vite';
@@ -26,8 +27,10 @@ const LAUNCH = {
   webkit: {},
 };
 /** Said by drivers and test setups, not by the page. */
-const NOISE =
-  /GPU stall|swiftshader|GL Driver|KHR_parallel_shader_compile|WEBGL_debug_renderer_info/i;
+const NOISE = /GPU stall|swiftshader|GL Driver|WEBGL_debug_renderer_info/i;
+
+// Each concurrent check owns its contexts and its expected console messages.
+const current = new AsyncLocalStorage();
 
 /** The policy the page really ships with, so a gate fails if the page would be blocked. */
 export const CSP = /Content-Security-Policy: (.+)/.exec(readFileSync('public/_headers', 'utf8'))[1];
@@ -40,14 +43,19 @@ export async function stage() {
   const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
   const url = server.resolvedUrls.local[0];
   const browser = await browsers[BROWSER].launch(LAUNCH[BROWSER]);
-  const problems = [];
+  const shared = [];
   return {
     url,
     browser,
-    problems,
+    get problems() {
+      return current.getStore()?.problems ?? shared;
+    },
     /** Opens the page. `at` pretends it is being served from another site. */
     async open({ search = '?still&q=0', at = url, ready = true, init, ...context } = {}) {
       const ctx = await browser.newContext({ viewport: { width: 400, height: 640 }, ...context });
+      const check = current.getStore();
+      check?.contexts.push(ctx);
+      const problems = check?.problems ?? shared;
       const page = await ctx.newPage();
       page.setDefaultTimeout(60_000); // Without a graphics card, a room can take 30 s to draw again.
       if (init) await page.addInitScript(init);
@@ -96,7 +104,14 @@ export async function report(name, set, checks, atOnce = 4) {
     Array.from({ length: atOnce }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         try {
-          const note = await next[1]();
+          const check = { contexts: [], problems: [] };
+          let note;
+          try {
+            note = await current.run(check, next[1]);
+          } finally {
+            await Promise.all(check.contexts.map((ctx) => ctx.close()));
+            set.problems.push(...check.problems);
+          }
           console.log('ok  ', next[0], note ?? '');
         } catch (e) {
           failed++;

@@ -23,6 +23,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import type { Occasion } from '../app/almanac.ts';
+import { compile } from './compile.ts';
 import { DOOR, DOORS, type DoorPlan } from './plan.ts';
 import {
   ONCE,
@@ -239,9 +240,10 @@ export class Doors {
 
   /** Get every place ready to draw before anyone looks through a door at it. */
   async ready(gl: WebGLRenderer, camera: PerspectiveCamera): Promise<void> {
+    const previous = gl.getRenderTarget();
     gl.setRenderTarget(this.target);
-    const all = [...this.portals.values()].map((p) => gl.compileAsync(p.beyond.scene, camera));
-    gl.setRenderTarget(null);
+    const all = [...this.portals.values()].map((p) => compile(gl, p.beyond.scene, camera));
+    gl.setRenderTarget(previous);
     await Promise.all(all);
   }
 
