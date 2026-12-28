@@ -482,7 +482,7 @@ async function start(): Promise<void> {
     shot.follow();
     settleTitle();
     hands.goal = null;
-    hands.held = false;
+    hands.letGo();
     document.body.classList.add('passing');
     hush();
     sound.creak();

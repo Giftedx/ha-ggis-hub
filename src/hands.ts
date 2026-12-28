@@ -42,6 +42,7 @@ export class Hands {
   private hop = false;
   private padHop = false;
   private padUse = false;
+  private pointer: number | null = null;
   private ray = new Raycaster();
   private floor = new Plane(new Vector3(0, 1, 0), 0);
   private spot = new Vector3();
@@ -74,8 +75,9 @@ export class Hands {
       this.letGo();
     });
     canvas.addEventListener('pointerdown', (e) => {
-      if (house.busy() || !e.isPrimary || e.button !== 0) return;
+      if (house.busy() || house.reading() || this.held || !e.isPrimary || e.button !== 0) return;
       canvas.setPointerCapture(e.pointerId);
+      this.pointer = e.pointerId;
       this.aim(e);
       this.down = { at: performance.now(), x: e.clientX, y: e.clientY };
       this.held = true;
@@ -83,7 +85,7 @@ export class Hands {
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!e.isPrimary) return;
-      if (this.held) this.aim(e);
+      if (this.held && this.pointer === e.pointerId) this.aim(e);
       else if (e.pointerType === 'mouse' && !house.busy()) {
         // Show what will answer before it is clicked.
         this.aim(e);
@@ -96,7 +98,8 @@ export class Hands {
       house.point(null);
     });
     canvas.addEventListener('pointerup', (e) => {
-      if (!this.held || !e.isPrimary) return;
+      if (!this.held || this.pointer !== e.pointerId) return;
+      this.pointer = null;
       this.held = false;
       const { at, x, y } = this.down;
       if (performance.now() - at > TAP.ms || Math.hypot(e.clientX - x, e.clientY - y) > TAP.px)
@@ -104,9 +107,13 @@ export class Hands {
       this.aim(e);
       this.tap();
     });
-    canvas.addEventListener('pointercancel', () => {
+    const cancel = (e: PointerEvent): void => {
+      if (this.pointer !== e.pointerId) return;
+      this.pointer = null;
       this.held = false;
-    });
+    };
+    canvas.addEventListener('pointercancel', cancel);
+    canvas.addEventListener('lostpointercapture', cancel);
     canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
     });
@@ -114,6 +121,8 @@ export class Hands {
 
   letGo(): void {
     this.keys.clear();
+    this.hop = false;
+    this.pointer = null;
     this.held = false;
   }
   /** For keys and pads, which cannot point: whatever he is beside. */
@@ -232,6 +241,8 @@ export class Hands {
       const asks = !!pad.buttons[2]?.pressed;
       if (asks && !this.padUse) this.useNearest();
       this.padUse = asks;
+    } else {
+      this.padHop = this.padUse = false;
     }
     lean = level(lean);
     if (this.held && performance.now() - this.down.at > 110) {
@@ -252,7 +263,7 @@ export class Hands {
 /** The first pad there is. A page inside another may not be allowed to ask. */
 export function firstPad(): Gamepad | null {
   try {
-    return navigator.getGamepads().find((p) => p) ?? null;
+    return navigator.getGamepads().find((p) => p?.connected) ?? null;
   } catch {
     return null;
   }
