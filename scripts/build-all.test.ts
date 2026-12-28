@@ -10,6 +10,7 @@ interface Mount {
 }
 type Env = Record<string, string>;
 interface BuildAllModule {
+  npmEnvironment: (env: Env) => Env;
   missingGames: (hubRoot: string, env?: Env) => string[];
   mountGame: (mount: Mount, hubRoot: string, env?: Env) => Promise<void>;
 }
@@ -24,7 +25,25 @@ interface MountsModule {
 
 const load = async <T>(file: string): Promise<T> =>
   (await import(new URL(file, import.meta.url).href)) as T;
-const { missingGames, mountGame } = await load<BuildAllModule>('./build-all.mjs');
+const { missingGames, mountGame, npmEnvironment } = await load<BuildAllModule>('./build-all.mjs');
+
+it('keeps paths and npm configuration when building siblings from pnpm', () => {
+  const settings = { PATH: 'bin', npm_config_registry: 'registry', WHS_BASE: '/wild-survivors/' };
+  expect(
+    npmEnvironment({
+      ...settings,
+      NPM_CONFIG_STRICT_DEP_BUILDS: 'true',
+      npm_config__jsr_registry: 'unused',
+    })
+  ).toEqual(settings);
+});
+it('passes the original npm settings to npm and leaves a standalone run alone', () => {
+  const npm = { npm_config_globalconfig: 'npmrc' };
+  expect(npmEnvironment(npm)).toEqual(npm);
+  expect(
+    npmEnvironment({ NPM_CONFIG_GLOBALCONFIG: 'pnpm/rc', npm_config_npm_globalconfig: 'npmrc' })
+  ).toEqual(npm);
+});
 const { GAME_MOUNTS, locate } = await load<MountsModule>('./game-mounts.mjs');
 const mountOf = (id: string): Mount => GAME_MOUNTS.find((m) => m.id === id)!;
 const WILD = mountOf('wild-haggis-survivors'),

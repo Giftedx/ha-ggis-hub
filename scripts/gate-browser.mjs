@@ -1123,7 +1123,7 @@ await report('browser', set, {
     const was = await size();
     await page.keyboard.press('b');
     await page.getByRole('button', { name: 'Make a postcard' }).press('Enter');
-    await page.waitForTimeout(3000);
+    await page.getByRole('button', { name: 'It won’t come out. Try again?' }).waitFor();
     assert.deepEqual(await size(), was);
   },
   async 'sounds that nobody could hear are not kept for later'() {
