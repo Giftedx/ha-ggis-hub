@@ -83,12 +83,20 @@ const firstPicture = (page) =>
   page.waitForFunction(() => performance.getEntriesByName('hubFirstFrame').length > 0, null, {
     timeout: 60000,
   });
-const card = (page, what) =>
-  page.evaluate((what) => {
-    const gl = document.getElementById('view').getContext('webgl2');
+const card = async (page, what) => {
+  await page.evaluate((what) => {
+    const canvas = document.getElementById('view');
+    const gl = canvas.getContext('webgl2');
     window.card ??= gl.getExtension('WEBGL_lose_context');
+    // The driver can still be finishing a frame when loseContext returns.
+    // Restoring before the loss event has been delivered can leave it lost.
+    window.cardReady = false;
+    const event = what === 'loseContext' ? 'webglcontextlost' : 'webglcontextrestored';
+    canvas.addEventListener(event, () => (window.cardReady = true), { once: true });
     window.card[what]();
   }, what);
+  await page.waitForFunction(() => window.cardReady, null, { polling: 25 });
+};
 
 /** On the hub itself, a door goes straight to its game. */
 const goesTo = async (short, id, route, on = WIDE) => {
@@ -588,6 +596,16 @@ await report('browser', set, {
     // The browser says so in the console, as it should.
     const said = set.problems.findIndex((p) => p.includes('ERR_FAILED'));
     if (said >= 0) set.problems.splice(said, 1);
+  },
+  async 'a queued hop stays behind when the window loses focus'() {
+    const page = await open();
+    await page.keyboard.press('Space');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await run(page, 0.15);
+    assert.equal(await page.evaluate(() => window.bothy.room.grounded), true);
+    await page.keyboard.press('Space');
+    await run(page, 0.15);
+    assert.ok((await at(page)).y > 0.3);
   },
   async 'the picture comes back if the card is taken away'() {
     const page = await open();
