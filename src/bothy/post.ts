@@ -182,6 +182,10 @@ export class Lens {
     this.beams = [plain(), plain()];
     this.grow.blending = AdditiveBlending;
     this.grow.transparent = true;
+    // Retire the old context's render targets before three rebuilds its caches.
+    gl.domElement.addEventListener('webglcontextlost', () => {
+      for (const target of [this.film, this.print, ...this.down, ...this.beams]) target.dispose();
+    });
   }
 
   /** Get everything ready that the room, its shadows and its glow are drawn with. */

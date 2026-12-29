@@ -180,6 +180,10 @@ export class Doors {
     };
   }
 
+  releaseTarget(): void {
+    this.target.dispose();
+  }
+
   resize(w: number, h: number, scale: number): void {
     // Three doors take up little of the picture. When he is nearly through one it takes up all of
     // it, and for that half second it can be a shade softer.
