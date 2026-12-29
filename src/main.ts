@@ -209,6 +209,9 @@ async function start(): Promise<void> {
   const fire = new Fire(quality > 1);
   scene.add(fire.group);
   const doors = await Doors.hang(quality, occasion, breath);
+  canvas.addEventListener('webglcontextlost', () => {
+    doors.releaseTarget();
+  });
   await breath();
   scene.add(doors.group);
   const coo = new Coo();
@@ -691,6 +694,8 @@ async function start(): Promise<void> {
     introduced = false;
   fire.light.shadow.autoUpdate = false;
   const tick = (dt: number, draw = true): void => {
+    // A manual tick must not allocate new targets on the lost context.
+    if (broken) return;
     const then = time.value;
     time.value += calm ? dt * 0.4 : dt;
     if (night.update(dt, then)) sound.thud();

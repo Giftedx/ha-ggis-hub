@@ -134,7 +134,7 @@ async function showPostcard(picture: () => HTMLCanvasElement, back: () => void):
     { once: true }
   );
   const ways = (navigator as Partial<Navigator>).canShare?.({ files: [file] })
-    ? [send, keep]
+    ? [keep, send]
     : [keep];
   dialog.replaceChildren(
     closer(),
@@ -146,7 +146,7 @@ async function showPostcard(picture: () => HTMLCanvasElement, back: () => void):
       el('p', '', ...ways, button('quiet', 'Back to the book', back))
     )
   );
-  ways[0]!.focus();
+  keep.focus();
 }
 
 /** `torn` is called if they tear everything out. `picture` takes one of the room. `night` brings it on. */

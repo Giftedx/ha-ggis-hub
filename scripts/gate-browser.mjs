@@ -626,6 +626,14 @@ await report('browser', set, {
       return view.getContext('webgl2').isContextLost();
     });
     assert.equal(lost, false);
+    // A resize releases the old render targets and used to delete stale GL objects.
+    await page.setViewportSize({ width: 720, height: 480 });
+    await page.waitForFunction(() => window.innerWidth === 720);
+    const error = await page.evaluate(() => {
+      window.bothy.tick(0.016);
+      return document.querySelector('#view').getContext('webgl2').getError();
+    });
+    assert.equal(error, 0);
     await page.context().close(); // It would go on drawing.
   },
   async 'less motion: the camera stays put on the way through a door'() {
@@ -746,6 +754,10 @@ await report('browser', set, {
   },
   async 'a postcard is painted, kept, and the room is as it was'() {
     const page = await open({ viewport: { width: 320, height: 568 } });
+    // Enter should save the card even when the browser offers native sharing.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'canShare', { value: () => true });
+    });
     await page.evaluate(() => window.bothy.did('coo'));
     const size = () => page.evaluate(() => [window.view.width, window.view.height]);
     const was = await size();
@@ -765,6 +777,7 @@ await report('browser', set, {
     assert.ok(drawn.edge[0] > 235, `the edge is paper: ${drawn.edge}`);
     assert.ok(drawn.sun[0] > 120, `the lights are up: ${drawn.sun}`);
     assert.deepEqual(await size(), was);
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Keep it');
     const [kept] = await Promise.all([
       page.waitForEvent('download'),
       page.keyboard.press('Enter'), // The way to keep it is in hand already.
