@@ -51,9 +51,20 @@ export async function stage() {
       return current.getStore()?.problems ?? shared;
     },
     /** Opens the page. `at` pretends it is being served from another site. */
-    async open({ search = '?still&q=0', at = url, ready = true, init, ...context } = {}) {
-      const ctx = await browser.newContext({ viewport: { width: 400, height: 640 }, ...context });
+    async open({
+      search = '?still&q=0',
+      at = url,
+      ready = true,
+      init,
+      isolate = false,
+      ...context
+    } = {}) {
       const check = current.getStore();
+      // A forced WebGL loss can affect a subsequent page even after the
+      // restored context is closed. Give these checks a separate process.
+      const owner = isolate && check ? await browsers[BROWSER].launch(LAUNCH[BROWSER]) : browser;
+      if (owner !== browser) check.browsers.push(owner);
+      const ctx = await owner.newContext({ viewport: { width: 400, height: 640 }, ...context });
       check?.contexts.push(ctx);
       const problems = check?.problems ?? shared;
       const page = await ctx.newPage();
@@ -64,6 +75,10 @@ export async function stage() {
         if (!['http:', 'https:'].includes(asked.protocol)) return route.continue();
         if (GAMES.includes(asked.pathname))
           return route.fulfill({ contentType: 'text/html', body: '<title>A game</title>' });
+        // The page needs the production CSP. Its local assets can go straight
+        // to the preview, including favicon requests racing context teardown.
+        if (!route.request().isNavigationRequest() && asked.origin === new URL(url).origin)
+          return route.continue();
         // On a busy computer the preview server can drop a connection, or be slow to answer.
         const from = new URL(asked.pathname + asked.search, url).href;
         const res = await route.fetch({ url: from, maxRetries: 3, timeout: 60_000 });
@@ -97,6 +112,8 @@ export const run = (page, secs) =>
 
 /** Runs named checks, a few at once, says how each went, and exits. */
 export async function report(name, set, checks, atOnce = 4) {
+  // Parallel graphics resets can take down a shared software renderer.
+  if (process.env.HAGGIS_SERIAL === '1') atOnce = 1;
   const only = new RegExp(process.env.HAGGIS_ONLY ?? '', 'i'); // To run a few by name.
   const queue = Object.entries(checks).filter(([k]) => only.test(k));
   let failed = 0;
@@ -104,12 +121,18 @@ export async function report(name, set, checks, atOnce = 4) {
     Array.from({ length: atOnce }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         try {
-          const check = { contexts: [], problems: [] };
+          const check = { contexts: [], problems: [], browsers: [] };
           let note;
           try {
             note = await current.run(check, next[1]);
           } finally {
-            await Promise.all(check.contexts.map((ctx) => ctx.close()));
+            await Promise.all(
+              check.contexts.map(async (ctx) => {
+                await Promise.all(ctx.pages().map((page) => page.unrouteAll({ behavior: 'wait' })));
+                await ctx.close();
+              })
+            );
+            await Promise.all(check.browsers.map((b) => b.close()));
             set.problems.push(...check.problems);
           }
           console.log('ok  ', next[0], note ?? '');

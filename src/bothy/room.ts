@@ -88,7 +88,8 @@ export interface RoomParts {
 /** `breath` is taken between one wall and the next, so the page can answer while it is built. */
 export async function buildRoom(
   maxAnisotropy: number,
-  breath: () => Promise<void>
+  breath: () => Promise<void>,
+  software = false
 ): Promise<RoomParts> {
   const r = rng(1807);
   const group = new Group();
@@ -514,15 +515,20 @@ export async function buildRoom(
     }
     group.add(o);
   };
-  const stoneMat = matter({ kind: 'stone', grain: 0.62 });
+  const stoneMat = matter({ kind: 'stone', grain: 0.62, software });
   stoneMat.side = DoubleSide;
-  const oak = matter({ kind: 'wood', grain: 0.62, rough: 0.74 });
+  const oak = matter({ kind: 'wood', grain: 0.62, rough: 0.74, software });
   // Not `blocks`: what stands on the floor darkens it pixel by pixel, not corner by corner.
-  put(floor, matter({ kind: 'stone', grain: 0.6, relief: 0.7, house: HOUSE }), 'none', walls);
+  put(
+    floor,
+    matter({ kind: 'stone', grain: 0.6, relief: 0.7, house: HOUSE, software }),
+    'none',
+    walls
+  );
   await breath();
   put(stone, stoneMat, 'sun');
   await breath();
-  put(hearth, matter({ kind: 'stone', grain: 0.62, relief: 0.35 }), 'both');
+  put(hearth, matter({ kind: 'stone', grain: 0.62, relief: 0.35, software }), 'both');
   put(roof, oak, 'sun');
   await breath();
   put(wood, oak, 'both');
