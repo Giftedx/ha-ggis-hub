@@ -437,6 +437,7 @@ body:not(.lit) .tools {
   visibility: hidden;
 }
 body.flat #view,
+body.flat #view + canvas,
 body.flat .tools {
   display: none;
 }

@@ -1,7 +1,9 @@
 import './style.css';
+import { copyStill, softwareDisplay } from './bothy/present.ts';
 import {
   Matrix4,
   NoToneMapping,
+  BasicShadowMap,
   PCFShadowMap,
   PerspectiveCamera,
   Quaternion,
@@ -143,7 +145,11 @@ async function start(): Promise<void> {
     return new Pacer(readPace(pace.read()) ?? { quality: touchy ? 1 : 2, scale: 1 });
   })();
   let { quality, scale } = pacer.pace;
-  const finely = (): number => Math.min(devicePixelRatio, [1, 1.5, 2][quality]!) * scale;
+  let software = false;
+  const finely = (): number => {
+    const limit = software ? Math.sqrt(129600 / Math.max(1, innerWidth * innerHeight)) : Infinity;
+    return Math.min(devicePixelRatio, [1, 1.5, 2][quality]!, limit) * scale;
+  };
   // The size it will be. Once the card has hold of it, a change of size keeps everybody waiting.
   canvas.width = innerWidth * finely();
   canvas.height = innerHeight * finely();
@@ -153,9 +159,21 @@ async function start(): Promise<void> {
     preserveDrawingBuffer: query.has('still'),
     powerPreference: 'high-performance',
   });
+  // Start within a CPU renderer's budget. Its first frames can be longer than
+  // the pacer's pause threshold. Explicit quality settings still take priority.
+  let drawn = false;
+  const firstPicture = (): void => {
+    if (drawn) return;
+    drawn = true;
+    document.body.classList.add('ready');
+    performance.mark('hubFirstFrame');
+  };
+  const present = softwareDisplay(canvas, query.has('still'), firstPicture);
+  software = !query.has('q') && !!present;
+  if (software) quality = pacer.pace.quality = 0;
   gl.toneMapping = NoToneMapping;
   gl.shadowMap.enabled = true;
-  gl.shadowMap.type = PCFShadowMap;
+  gl.shadowMap.type = software ? BasicShadowMap : PCFShadowMap;
   const dark = (): void => {
     gl.setClearColor(0x13090f);
   };
@@ -201,14 +219,18 @@ async function start(): Promise<void> {
   const camera = new PerspectiveCamera(40, 1, 0.1, 460),
     shot = new Shot(camera, calm);
   await breath();
-  const built = await buildRoom(Math.min(8, gl.capabilities.getMaxAnisotropy()), breath);
+  const built = await buildRoom(
+    software ? 1 : Math.min(8, gl.capabilities.getMaxAnisotropy()),
+    breath,
+    software
+  );
   await breath();
   const outside = buildOutside(season),
     beams = buildBeams();
   scene.add(built.group, outside.group, beams.group);
   const fire = new Fire(quality > 1);
   scene.add(fire.group);
-  const doors = await Doors.hang(quality, occasion, breath);
+  const doors = await Doors.hang(quality, occasion, breath, software);
   canvas.addEventListener('webglcontextlost', () => {
     doors.releaseTarget();
   });
@@ -225,6 +247,16 @@ async function start(): Promise<void> {
   await breath();
 
   const light = new Light(built.lanterns, quality > 1);
+  if (software) {
+    const shadow = light.sun.shadow;
+    shadow.mapSize.setScalar(512);
+    // On restore three switches from its default PCF to Basic and rebuilds
+    // this target. Retire the old context's objects before that switch.
+    canvas.addEventListener('webglcontextlost', () => {
+      shadow.map?.dispose();
+      shadow.map = null;
+    });
+  }
   scene.add(light.group);
   const night = new Night(scene, outside, beams.dark, light, occasion === 'hogmanay', calm);
   const stir = new Stir(built.lanterns, built.plates, built.kettle);
@@ -553,8 +585,9 @@ async function start(): Promise<void> {
   });
 
   /* ---------- the lens ---------- */
-  const lens = new Lens(gl, scene, camera, quality > 1 ? 4 : 2);
-  let veil = 1,
+  const lens = new Lens(gl, scene, camera, software ? 0 : quality > 1 ? 4 : 2);
+  // Make the first software frame visible even if the next one takes a while.
+  let veil = software ? 0.6 : 1,
     W = 1,
     H = 1;
   const resize = (w = innerWidth, h = innerHeight, dots = finely()): void => {
@@ -671,7 +704,7 @@ async function start(): Promise<void> {
     const raw = (now - last) / 1000,
       dt = Math.min(0.05, raw);
     last = now;
-    if (!dozing && !going && !document.hidden && pacer.took(raw)) {
+    if (drawn && !dozing && !going && !document.hidden && pacer.took(raw)) {
       ({ quality, scale } = pacer.pace);
       fire.light.castShadow = false;
       resize();
@@ -679,7 +712,7 @@ async function start(): Promise<void> {
     }
     // After any change of size, which wipes the last picture.
     try {
-      tick(dt);
+      tick(dt, !present || present.ready());
     } catch (e) {
       giveUp(e);
       return;
@@ -690,8 +723,7 @@ async function start(): Promise<void> {
   const side = (x: number): number => clamp((x - shot.eye.x) / 8, -0.7, 0.7);
   /** Doors he has been told about. */
   const told = new Set<string>();
-  let drawn = false,
-    introduced = false;
+  let introduced = false;
   fire.light.shadow.autoUpdate = false;
   const tick = (dt: number, draw = true): void => {
     // A manual tick must not allocate new targets on the lost context.
@@ -802,7 +834,7 @@ async function start(): Promise<void> {
       dog.speed > 0 ||
       dog.y > 0 ||
       room.loose.some((t) => t.away <= 0 && Math.hypot(t.vx, t.vz) + t.y > 0.01);
-    const redraw = beat++ % 6 === 0 || stirring;
+    const redraw = beat++ % 6 === 0 || (stirring && (!software || beat % 3 === 1));
     light.sun.shadow.needsUpdate = redraw;
     fire.light.shadow.needsUpdate = redraw && beat % 2 === 1 && fire.light.castShadow;
     if (going && across.z < SILL_Z + 0.12) {
@@ -813,12 +845,9 @@ async function start(): Promise<void> {
       lens.look(scene, camera, true);
     }
     lens.render();
+    if (present) present.send();
+    else firstPicture();
     blank = false;
-    if (!drawn) {
-      drawn = true;
-      document.body.classList.add('ready');
-      performance.mark('hubFirstFrame');
-    }
   };
   /** The room as it is now, for a postcard. The window goes back to its own size after. */
   const picture = (): HTMLCanvasElement => {
@@ -835,7 +864,7 @@ async function start(): Promise<void> {
       resize(PICTURE.w, PICTURE.h, 1);
       draw();
       // Straight away: a drawing is only there until the page is next painted.
-      copy.getContext('2d')!.drawImage(canvas, 0, 0);
+      copyStill(canvas, copy);
     } finally {
       resize();
       draw();

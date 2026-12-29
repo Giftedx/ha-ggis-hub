@@ -86,9 +86,11 @@ export class Doors {
   static async hang(
     quality: number,
     day: Occasion | null,
-    breath: () => Promise<void>
+    breath: () => Promise<void>,
+    software = false
   ): Promise<Doors> {
     const all = new Doors(quality);
+    if (software) all.target.samples = 0;
     for (const d of DOORS) {
       await breath();
       const beyond = all.beyond(d, quality, day);

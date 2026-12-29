@@ -17,6 +17,7 @@ is in [the other documents](../README.md).
 | [0009](0009-chap-knock-sfx.md) | Music only when asked for; sounds on until turned off | Accepted |
 | [0010](0010-3d-bothy.md) | The hub is a 3D room, in TypeScript and three.js | Accepted |
 | [0011](0011-bothy-book.md) | A book in the room keeps what has been done there; a later version's save is never written over | Accepted |
+| [0012](0012-software-display.md) | Show completed frames on SwiftShader | Accepted |
 
 ## Adding one
 

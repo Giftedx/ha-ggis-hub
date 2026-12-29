@@ -572,6 +572,8 @@ export const SEEN = /* glsl */ `
 export function matter(
   opts: {
     kind?: keyof typeof CLOSE_UP;
+    /** Skip subpixel grain and relief on the small CPU surface. */
+    software?: boolean;
     rough?: number;
     metal?: number;
     grain?: number;
@@ -619,7 +621,7 @@ export function matter(
         '#include <color_fragment>',
         `#include <color_fragment>
         ${SEEN}
-        ${CLOSE_UP[kind]}
+        ${opts.software ? 'float gritty = 0.6;' : CLOSE_UP[kind]}
         ${opts.house ? HOUSE_PAINT : ''}`
       )
       .replace(
@@ -627,12 +629,13 @@ export function matter(
         `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + (gritty - .6) * .35, .08, 1.);`
       );
-    if (kind !== 'plain')
+    if (kind !== 'plain' && !opts.software)
       sh.fragmentShader = sh.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>\n${RELIEF}`
       );
   };
-  m.customProgramCacheKey = () => `matter ${kind}${opts.house ? ', painted' : ''}`;
+  m.customProgramCacheKey = () =>
+    `matter ${opts.software ? 'smooth' : kind}${opts.house ? ', painted' : ''}`;
   return m;
 }

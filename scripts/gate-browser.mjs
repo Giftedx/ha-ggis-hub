@@ -608,7 +608,7 @@ await report('browser', set, {
     assert.ok((await at(page)).y > 0.3);
   },
   async 'the picture comes back if the card is taken away'() {
-    const page = await open();
+    const page = await open({ search: '?still', isolate: true });
     const lost = await page.evaluate(async () => {
       const view = document.getElementById('view'),
         card = view.getContext('webgl2').getExtension('WEBGL_lose_context'),
@@ -634,6 +634,16 @@ await report('browser', set, {
       return document.querySelector('#view').getContext('webgl2').getError();
     });
     assert.equal(error, 0);
+    await page.waitForFunction(() => {
+      const source = document.querySelector('#view');
+      const gl = source.getContext('webgl2');
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (!info || !/SwiftShader/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) return true;
+      const screen = source.nextElementSibling;
+      if (screen.width !== source.width || screen.height !== source.height) return false;
+      const data = screen.getContext('2d').getImageData(0, 0, screen.width, screen.height).data;
+      return data.some((v, i) => i % 4 !== 3 && v > 90);
+    });
     await page.context().close(); // It would go on drawing.
   },
   async 'less motion: the camera stays put on the way through a door'() {
@@ -940,7 +950,7 @@ await report('browser', set, {
     await page.getByText('1 of 12 written in').waitFor();
   },
   async 'a card that stays away leaves the plain page, and the room is back when it is'() {
-    const page = await open({ ...WIDE, search: '?q=0' + '&awake', ready: false });
+    const page = await open({ ...WIDE, search: '?q=0' + '&awake', ready: false, isolate: true });
     await page.waitForFunction(
       () => performance.getEntriesByName('hubFirstFrame').length > 0,
       null,
@@ -968,6 +978,7 @@ await report('browser', set, {
   },
   async 'music does not start again on the plain page, where nothing can stop it'() {
     const page = await open({
+      isolate: true,
       ...WIDE,
       search: '?q=0' + '&awake',
       ready: false,
@@ -1008,6 +1019,7 @@ await report('browser', set, {
   },
   async 'music and the dark behind the room come back with the graphics card'() {
     const page = await open({
+      isolate: true,
       ...WIDE,
       search: '?q=0' + '&awake',
       ready: false,
@@ -1056,7 +1068,13 @@ await report('browser', set, {
     await page.context().close(); // It would go on drawing.
   },
   async 'the room behind the book is drawn again if the window changes, or the card comes back'() {
-    const page = await open({ ...WIDE, search: '?q=0' + '&awake', ready: false, init: count });
+    const page = await open({
+      ...WIDE,
+      search: '?q=0' + '&awake',
+      ready: false,
+      init: count,
+      isolate: true,
+    });
     await firstPicture(page);
     await page.keyboard.press('b');
     const settle = async () => {
@@ -1085,18 +1103,56 @@ await report('browser', set, {
       init: count,
     });
     await firstPicture(page);
-    await page.evaluate(() => (window.slow = 60));
+    const buffered = await page.evaluate(() => {
+      window.slow = 60;
+      const source = document.querySelector('#view');
+      const screen = document.querySelector('#view + canvas');
+      if (!screen) return false;
+      // The visible surface must never go blank, even on refreshes where
+      // the hidden WebGL canvas is still working on its next picture.
+      const ctx = screen.getContext('2d');
+      window.visible = [];
+      window.resized = 0;
+      const { putImageData } = ctx;
+      ctx.putImageData = function (...args) {
+        putImageData.apply(this, args);
+        if (screen.width < 320 && screen.width === source.width && screen.height === source.height)
+          window.resized++;
+      };
+      const sample = () => {
+        const rgba = ctx.getImageData(0, 0, screen.width, screen.height).data;
+        const lit = rgba.some((v, i) => i % 4 !== 3 && v > 70);
+        window.visible.push(lit);
+        requestAnimationFrame(sample);
+      };
+      sample();
+      return true;
+    });
     await page.waitForFunction(() => sessionStorage.getItem('ggis_hub_pace'), null, {
       timeout: 60000,
     });
-    const seen = await page.evaluate(() => window.pictures.length);
+    const [seen, start] = await page.evaluate(() => [
+      window.pictures.length,
+      window.visible?.length,
+    ]);
     await page.waitForFunction((n) => window.pictures.length > n + 2, seen);
-    const least = await page.evaluate((n) => Math.min(...window.pictures.slice(n - 5)), seen);
-    assert.ok(least > 0, 'every one of them has the room in it');
+    if (buffered) {
+      await page.waitForFunction(
+        (n) => window.resized >= 3 && window.visible.length > n + 2,
+        start
+      );
+      assert.ok(
+        await page.evaluate((n) => n >= 5 && window.visible.slice(n - 5).every(Boolean), start),
+        'every displayed frame during the quality change has the room in it'
+      );
+    } else {
+      const least = await page.evaluate((n) => Math.min(...window.pictures.slice(n - 5)), seen);
+      assert.ok(least > 0, 'every one of them has the room in it');
+    }
     await page.context().close(); // It would go on drawing.
   },
   async 'shadows are there in the first picture after the card comes back'() {
-    const page = await open({ ...WIDE, init: count });
+    const page = await open({ ...WIDE, init: count, isolate: true });
     await run(page, 3);
     const one = () =>
       page.evaluate(() => {
@@ -1124,7 +1180,11 @@ await report('browser', set, {
     const page = await open({
       ...WIDE,
       init: () => {
-        const { drawImage } = CanvasRenderingContext2D.prototype;
+        const { drawImage, putImageData } = CanvasRenderingContext2D.prototype;
+        CanvasRenderingContext2D.prototype.putImageData = function (pixels, ...where) {
+          if (this.canvas.height === 806 && !this.canvas.isConnected) throw new Error('no');
+          return putImageData.call(this, pixels, ...where);
+        };
         CanvasRenderingContext2D.prototype.drawImage = function (what, ...where) {
           if (what.id === 'view') throw new Error('no');
           return drawImage.call(this, what, ...where);
